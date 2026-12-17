@@ -4,6 +4,7 @@ import { pickSurface } from "./pick.js";
 import { graticule } from "./graticule.js";
 import { createImagery } from "./imagery.js";
 import { tileLayer } from "./tile-mesh.js";
+import { projectGrid } from "./grid.js";
 
 export const equator = 6378137;
 const pole = wgs84ToECEF(90,0)[2];
@@ -148,8 +149,8 @@ function setSurface(mesh, view, inset) {
   u.alpha.value = inset ? inset.alpha : 1;
 }
 
-// Two sets of eight meshes share a unit box and its twelve edge segments.
-function makeBox(geometry, edges) {
+// The two banks of translucent faces share the same unit box.
+function makeBox(geometry) {
   const shell = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false,
     uniforms: {
@@ -176,12 +177,6 @@ function makeBox(geometry, edges) {
         gl_FragColor = vec4(tint, (alpha * light + glow) * fade);
       }`,
   }));
-  const lines = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
-    transparent: true, depthTest: false, depthWrite: false,
-  }));
-  shell.renderOrder = 1;
-  lines.renderOrder = 2;
-  shell.add(lines);
   return shell;
 }
 
@@ -190,9 +185,8 @@ export function createWorld(canvas, fallback, invalidate) {
   camera.up.copy(north);
   const scene = new THREE.Scene();
   const unit = new THREE.BoxGeometry();
-  const edges = new THREE.EdgesGeometry(unit);
-  const boxes = Array.from({length:8}, () => makeBox(unit,edges));
-  const nextBoxes = Array.from({length:8}, () => makeBox(unit,edges));
+  const boxes = Array.from({length:8}, () => makeBox(unit));
+  const nextBoxes = Array.from({length:8}, () => makeBox(unit));
   scene.add(...boxes,...nextBoxes);
   let renderer, earth, software, mini, miniCanvas;
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
@@ -284,41 +278,28 @@ export function createWorld(canvas, fallback, invalidate) {
     return {focus,scale};
   }
 
-  // Browsers without WebGL2 use the same projected geometry on the overlay.
-  function wire(ctx,box,selected) {
+  function fillSelected(ctx,box,opacity) {
     ctx.save();
-    ctx.strokeStyle = selected ? "#78edff" : "#6cb8e4aa";
-    ctx.lineWidth = selected ? 2.4 : 1;
+    ctx.globalAlpha = opacity;
     ctx.fillStyle = "#008bc840";
     const corner = new THREE.Vector3();
     function at(i) {
       corner.fromBufferAttribute(unit.attributes.position,i).multiply(box.scale).add(box.position);
       return project(corner);
     }
-    if (selected) {
-      for (let face=0; face<6; face++) {
-        ctx.beginPath();
-        for (const i of [0,1,3,2]) {
-          const p = at(face*4+i);
-          ctx.lineTo(p.x,p.y);
-        }
-        ctx.closePath();
-        ctx.fill();
+    for (let face=0; face<6; face++) {
+      ctx.beginPath();
+      for (const i of [0,1,3,2]) {
+        const p = at(face*4+i);
+        ctx.lineTo(p.x,p.y);
       }
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.beginPath();
-    const positions = edges.attributes.position;
-    for (let i=0; i<positions.count; i++) {
-      corner.fromBufferAttribute(positions,i).multiply(box.scale).add(box.position);
-      const p = project(corner);
-      if (i%2) ctx.lineTo(p.x,p.y);
-      else ctx.moveTo(p.x,p.y);
-    }
-    ctx.stroke();
     ctx.restore();
   }
 
-  function cells(ctx,split,bank,opacity,labelled) {
+  function cells(ctx,split,bank,opacity,labelled,grids) {
     const {children,octant} = split;
     const labels = [];
     for (const child of children) {
@@ -334,18 +315,12 @@ export function createWorld(canvas, fallback, invalidate) {
       uniforms.alpha.value = selected ? .54 : .055;
       uniforms.highlight.value = selected ? 1 : .045;
       uniforms.fade.value = opacity;
-      const outline = box.children[0];
-      outline.material.color.set(selected ? "#9df6ff" : "#81cfff");
-      outline.material.opacity = opacity*(selected ? 1 : .61);
       box.renderOrder = selected ? 3 : 1;
-      outline.renderOrder = selected ? 4 : 2;
     }
-    if (!renderer && opacity>0) {
-      ctx.save();
-      ctx.globalAlpha = opacity;
-      for (const [i,box] of bank.entries()) if (i !== octant) wire(ctx,box,false);
-      wire(ctx,bank[octant],true);
-      ctx.restore();
+    if (!renderer && opacity>0) fillSelected(ctx,bank[octant],opacity);
+    if (opacity>0) {
+      const grid = projectGrid(split.parent,octant,target,project);
+      grids.push({grid,opacity,labelled});
     }
     return labels;
   }
@@ -387,7 +362,7 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom}) {
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -401,7 +376,7 @@ export function createWorld(canvas, fallback, invalidate) {
     const short = Math.min(frame.w,frame.h);
     const r = THREE.MathUtils.clamp(Math.round(short*.108),21,74);
     const start = fit(transition?.from ?? split,polarRadius,r,frame);
-    let scale = transition?.fromScale ?? start.scale;
+    let scale = transition?.fromScale ?? fixedScale ?? start.scale;
     target.copy(pan ?? transition?.fromFocus ?? start.focus);
     if (transition) {
       const end = fit(transition.to,polarRadius,r,frame);
@@ -460,20 +435,21 @@ export function createWorld(canvas, fallback, invalidate) {
     // During a split, reveal the next eight subdivisions inside the previous
     // highlighted cell, keeping the point and both grids in one camera frame.
     let labels;
+    const grids = [];
     if (transition && transition.blend!==undefined) {
       const {from,to,blend} = transition;
-      const first = cells(ctx,from,boxes,1-blend,split===from);
-      const second = cells(ctx,to,nextBoxes,blend,split===to);
+      const first = cells(ctx,from,boxes,1-blend,split===from,grids);
+      const second = cells(ctx,to,nextBoxes,blend,split===to,grids);
       labels = split===from ? first : second;
     } else {
-      labels = cells(ctx,split,boxes,1,true);
+      labels = cells(ctx,split,boxes,1,true,grids);
       for (const box of nextBoxes) box.visible = false;
     }
     if (renderer) renderer.render(scene,camera);
     if (view.tiles.length) view.detail *= 1-Math.max(...view.tiles.map(tile=>tile.opacity));
     graticule(ctx,view,right,up);
     if (inset) locator(ctx,view,split.surface);
-    return {labels,marker:project(split.point.clone().sub(target)),inset,
+    return {labels,grids,marker:project(split.point.clone().sub(target)),inset,
       focus:zoom ? target.clone() : null};
   }
   return {draw, pick, beginPan, inOverview, anchorAt};

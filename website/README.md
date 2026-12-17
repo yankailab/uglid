@@ -8,7 +8,9 @@ Drag to rotate the globe at L1–L6. From L7 onward, drag with a mouse or one fi
 
 Use the mouse wheel to zoom around the location under the pointer. On a touchscreen, spread or pinch two fingers around the location you want to inspect. It follows the midpoint between your fingers as they move. When you lift them, the view settles at the nearest octree level.
 
-Panning and zooming preserve the selected coordinates. Click or tap to select a new point at the current level. **Back to point** brings the selected cell back into view without changing the level.
+Panning and zooming preserve the selected coordinates. From L7 onward, clicking or tapping the map updates the pin and grid while the imagery stays in place. Use **Back to point** to centre the selected cell at the current level.
+
+The X, Y and Z axes meet at the centre of the immediate parent. At L20, for example, each axis spans the 256 m L19 cube. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces.
 
 When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** returns to the selected point at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
 
@@ -21,6 +23,8 @@ When the globe grows beyond the screen, an overview in the upper right shows the
 With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. Hold **Shift** while dragging or using the arrow keys to rotate at any level. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
 
 ## Geometry
+
+[The grid](grid.js) uses the Earth-centred, Earth-fixed (ECEF) axis directions. The origin of the displayed axes is local to the parent cube. The eight children share 27 vertices and 54 edges. The renderer projects each vertex through the Three.js camera, then shades each edge from end to end according to its depth within the parent.
 
 [Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the camera target before sending vertices to the GPU to retain precision down to L40. The surface shader uses the same ellipsoid intersection as point selection. It evaluates the visible portion of Earth in a screen-sized buffer. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
 
