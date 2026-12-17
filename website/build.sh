@@ -12,9 +12,10 @@ out=$1
 
 # Refresh only the published files, preserving unrelated destination content.
 mkdir -p -- "$out"/{assets,guide,specifications,explorer}
-cp -- "$site"/{index.html,*.js,style.css,snapshot.json} "$out/"
+cp -- "$site"/{index.html,*.js,*.css} "$out/"
 cp -R -- "$site/assets/." "$out/assets/"
 cp -- "$root"/guide/{uglid-overview.svg,*.pdf} "$out/guide/"
 cp -- "$root"/specifications/*.pdf "$out/specifications/"
-cp -- "$root"/guide/*.html "$out/explorer/index.html"
+# Keep the URL used by the Draft 1.3 guide and earlier bookmarks.
+cp -- "$site/explorer.html" "$out/explorer/index.html"
 : > "$out/.nojekyll"

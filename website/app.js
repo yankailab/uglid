@@ -1,18 +1,8 @@
-import { sources } from "./bikes.js";
-import { startFeeds } from "./data.js";
-import { createGlobe } from "./globe.js";
-import { cellSize } from "./uglid.js";
+import { createGlobe, length } from "./globe.js";
 
 const $ = id => document.getElementById(id);
 const panel = $("panel"), content = $("content");
-const globe = createGlobe(inspect);
-const layers = { bike: true, quake: true };
-const format = new Intl.NumberFormat("en-US");
-const clock = time => new Date(time).toISOString().slice(11,19) + " UTC";
-const date = time => new Date(time).toISOString().slice(0,10);
-const timestamp = time => date(time) + " · " + clock(time);
-const visible = cell => layers[cell.kind];
-let data;
+const globe = createGlobe(details,copy);
 
 function el(tag, text, className) {
   const item = document.createElement(tag);
@@ -30,14 +20,6 @@ function icon(name) {
   return svg;
 }
 
-function link(text, href) {
-  const a = el("a",text);
-  a.href = href;
-  a.target = "_blank";
-  a.rel = "noopener";
-  return a;
-}
-
 function show(title) {
   content.replaceChildren();
   $("panel-title").textContent = title;
@@ -46,204 +28,63 @@ function show(title) {
   $("close").focus({ preventScroll: true });
 }
 
-function update() {
-  const {feeds, snapshot, cells} = data;
-  for (const [kind,on] of Object.entries(layers)) {
-    const relevant = feeds.filter(f => (f.name === "USGS") === (kind === "quake"));
-    const loaded = relevant.some(f => f.time);
-    const total = format.format(cells.filter(c => c.kind === kind).length);
-    const label = kind === "bike" ? "Shared vehicles" : snapshot ? "Earthquakes · snapshot" : "Earthquakes · 24h";
-    $(kind).querySelector("span").textContent = label;
-    $(kind).querySelector("b").textContent = loaded ? total : "–";
-    $(kind).title = label + (loaded ? " · " + total + " occupied cells" : " · No feed connected");
-    $(kind).setAttribute("aria-pressed",on);
+async function copy(button,value) {
+  const use = button.querySelector("use");
+  try {
+    await navigator.clipboard.writeText(value);
+    use.setAttribute("href","#tick");
+    setTimeout(() => use.setAttribute("href","#copy"),1500);
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(button.querySelector("code"));
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    button.title = "Selected for copying";
   }
-  const active = feeds.filter(f => f.name === "USGS" ? layers.quake : layers.bike);
-  const live = active.filter(f => f.status === "ok");
-  const archived = snapshot && layers.quake;
-  const pending = active.some(f => f.status === "loading");
-  const missing = active.some(f => f.status === "failed");
-  const latest = Math.max(...live.map(f => f.time));
-  let title = "Live occupancy";
-  let message;
-  if (!active.length) {
-    title = "Occupancy";
-    message = "Select a layer";
-  } else if (live.length) {
-    message = "Updated " + clock(latest);
-    if (missing) message += " · Partial";
-  } else if (archived) {
-    title = "Snapshot";
-    message = timestamp(feeds[0].time);
-  } else if (pending) {
-    message = "Connecting to public feeds…";
-  } else {
-    title = "Feeds unavailable";
-    message = "Reconnecting automatically";
+}
+
+function field(title,value) {
+  const button = el("button",undefined,"copy");
+  button.append(el("code",value),icon("copy"));
+  button.title = "Copy " + title;
+  button.setAttribute("aria-label",button.title);
+  button.onclick = () => copy(button,value);
+  content.append(el("small",title),button);
+}
+
+function details({code,level,octant,parent},xyz,position) {
+  show("Address & Morton path");
+  content.append(el("p","Level " + level + " · " + length(parent.size/2) + " per side"));
+  field("Canonical UGLID",code.id);
+  field("128-bit wire ID and row key · Hex",code.hex);
+  content.append(el("h3","Child " + octant + " of eight"),
+    el("p","Each digit adds the X, Y and Z bits in order. A zero selects the lower half and a one selects the upper half."));
+  const table = el("table");
+  const row = table.insertRow();
+  for (const text of ["Level","X","Y","Z","Child"]) row.append(el("th",text));
+  // Lead with the selected split in long paths.
+  for (let n=level; n>0; n--) {
+    const digit = code.path[n-1];
+    const bits = Number(digit).toString(2).padStart(3,"0");
+    const parts = ["L"+n,...bits,digit];
+    const line = table.insertRow();
+    for (const text of parts) line.append(el("td",text));
   }
-  document.querySelector(".live-title h2").textContent = title;
-  $("pulse").classList.toggle("on", !!live.length);
-  $("last").textContent = message;
-  globe.update(cells.filter(visible));
-  if ($("seismic-status")) feedStatus();
-}
-
-for (const kind of Object.keys(layers)) {
-  $(kind).onclick = () => {
-    layers[kind] = !layers[kind];
-    update();
-  };
-}
-
-function status(feed) {
-  if (feed.status === "snapshot") return "Snapshot · " + timestamp(feed.time);
-  if (feed.status === "failed") return "Unavailable";
-  if (feed.status === "loading") return "Connecting…";
-  return "Updated " + timestamp(feed.time);
-}
-
-function feedStatus() {
-  $("network-list").replaceChildren();
-  for (const source of sources) {
-    const item = el("li");
-    const feed = data.feeds.find(f => f.name === source.city);
-    item.append(source.city + " · ",link(source.provider,source.url)," · ",
-      link(source.license,source.licenseUrl),el("small",status(feed)));
-    $("network-list").append(item);
-  }
-  $("seismic-status").textContent = status(data.feeds[0]);
-}
-
-function credits() {
-  show("Data sources & credits");
-  content.append($("credits").content.cloneNode(true));
-  feedStatus();
-}
-
-function copyField(value, label) {
-  const button = el("button",value,"copy");
-  button.title = "Copy " + label;
-  button.setAttribute("aria-label", "Copy " + label + " " + value);
-  button.append(icon("copy"));
-  button.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      button.replaceChildren(value,icon("tick"));
-      button.setAttribute("aria-label", "Copied " + label);
-      setTimeout(() => {
-        button.replaceChildren(value,icon("copy"));
-        button.setAttribute("aria-label","Copy " + label + " " + value);
-      },1700);
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(button.firstChild);
-      const selection = getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      button.title = "Selected for copying";
-    }
-  };
-  return button;
-}
-
-function heading(cell) {
-  if (cell.kind === "bike") return cell.title;
-  const m = cell.records[0].mag;
-  return (m == null ? "" : "M" + m.toFixed(1) + " · ") + cell.title;
-}
-
-function inspect(cell, back) {
-  const bike = cell.kind === "bike";
-  show(heading(cell));
-  const count = format.format(cell.count);
-  const unit = bike ? "available vehicle" : "earthquake";
-  const n = cell.records.length;
-  const source = bike ? sources.find(s => s.city === cell.title).provider : "USGS";
-  const size = cellSize(cell.level);
-  const dimension = size < 1000 ? size + " m" : size/1000 + " km";
-  content.append(el("p",count + " " + unit + (cell.count === 1 ? "" : "s") +
-    (bike ? (n === 1 ? " at one station or zone" : " across " + n + " stations or zones") : " within 24 hours")),
-    el("small",source + " · " + (cell.snapshotTime ? "Snapshot · " + timestamp(cell.snapshotTime) : timestamp(cell.time))),
-    el("h3","Voxel address"),el("p","Level " + cell.level + " · " + dimension + " per side"),
-    copyField(cell.id,"UGLID"),el("small","128-bit wire ID and row key"),copyField(cell.hex,"hexadecimal key"));
-  if (back) {
-    const path = el("button","Show cell hierarchy","button primary");
-    path.prepend(icon("box"));
-    path.onclick = () => { panel.close(); globe.follow(cell) };
-    content.append(path);
-  }
-  const locate = el("button","Locate on globe",back ? "read" : "button primary");
-  locate.prepend(icon("target"));
-  locate.onclick = () => {
-    panel.close();
-    if (!layers[cell.kind]) $(cell.kind).click();
-    globe.locate(cell);
-  };
-  content.append(locate, el("h3","Reports"),el("p","WGS 84 latitude and longitude, mapped at height 0 m."));
-  for (const report of cell.records) {
-    const row = el("div",undefined,"row " + cell.kind);
-    const label = el("span",report.name);
-    label.append(el("code",report.lat.toFixed(5) + "°, " + report.lon.toFixed(5) + "°"),el("small",timestamp(report.time)));
-    row.append(label,el("b",bike ? report.count : report.mag == null ? "–" : "M" + report.mag.toFixed(1)));
-    content.append(row);
-  }
-  const browseButton = el("button","Browse cells","read");
-  browseButton.append(icon("forward"));
-  browseButton.onclick = back || (() => browse());
-  content.append(browseButton);
-}
-
-function browse(query = "", page = 0) {
-  show("Browse occupied cells");
-  const search = el("input");
-  search.type = "search";
-  search.placeholder = "Place, station, UGLID or hex key";
-  search.setAttribute("aria-label",search.placeholder);
-  search.value = query;
-  const results = el("div"), number = el("small");
-  number.setAttribute("role","status");
-  const available = data.cells.filter(visible).sort((a,b) => b.time - a.time);
-  const pageSize = 12;
-  function render() {
-    const q = search.value.toLowerCase().trim();
-    const filtered = available.filter(c => !q || [c.title,c.id,c.hex,...c.records.map(r => r.name)]
-      .some(t => t.toLowerCase().includes(q)));
-    const start = page*pageSize;
-    results.replaceChildren();
-    number.textContent = filtered.length ? (start+1) + "–" + Math.min(start+pageSize,filtered.length) +
-      " of " + format.format(filtered.length) + " cells in visible layers" :
-      !layers.bike && !layers.quake ? "Select a layer on the globe to browse its cells." :
-      !available.length ? "No reports available in the selected layers." : "No matching cells.";
-    for (const cell of filtered.slice(start,start+pageSize)) {
-      const row = el("button",undefined,"row " + cell.kind);
-      const label = el("span");
-      label.append(el("strong",heading(cell)),el("code",cell.id));
-      const unit = cell.kind === "bike" ? "vehicle" : cell.snapshotTime ? "archived event" : "event";
-      row.append(el("i",undefined,"marker"),label,el("b",cell.count+" "+unit+(cell.count===1 ? "" : "s")));
-      row.onclick = () => inspect(cell,() => browse(search.value,page));
-      results.append(row);
-    }
-    if (filtered.length > pageSize) {
-      const nav = el("div",undefined,"pages");
-      for (const flip of [-1,1]) {
-        const button = el("button",flip<0 ? "← Previous" : "Next →");
-        button.disabled = flip<0 ? page===0 : start+pageSize >= filtered.length;
-        button.onclick = () => { page += flip; render(); panel.scrollTop = 0; search.focus() };
-        nav.append(button);
-      }
-      results.append(nav);
-    }
-  }
-  content.append(search,number,results);
-  search.oninput = () => { page = 0; render() };
-  render();
-  search.focus();
+  content.append(el("h3","Point and cell"),el("p","WGS 84 · " + position.lat.toFixed(9) +
+    "°, " + position.lon.toFixed(9) + "° · " + Number(position.h.toFixed(6)) + " m"));
+  field("ECEF coordinates · X, Y, Z in metres",xyz.join(", "));
+  field("Grid indices · i, j, k",[code.i,code.j,code.k].join(", "));
+  field("Parent cell",parent.id);
+  content.append(el("h3","Morton digits"),table);
 }
 
 $("close").onclick = () => panel.close();
 panel.onclick = event => { if (event.target === panel) panel.close() };
-$("browse").onclick = () => browse();
-$("about").onclick = $("sources").onclick = credits;
+$("sources").onclick = () => {
+  show("Imagery & credits");
+  content.append($("credits").content.cloneNode(true));
+};
 
 const enlarge = $("enlarge");
 enlarge.onclick = () => {
@@ -268,5 +109,3 @@ document.addEventListener("keydown",event => {
     nav(false);
   }
 });
-
-startFeeds(next => { data = next; update() });

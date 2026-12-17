@@ -1,35 +1,22 @@
 # UGLID portal
 
-The [portal](https://yankailab.github.io/uglid/) runs in the browser. Drag Earth to rotate it. Use the mouse wheel or pinch with two fingers to zoom. Select a cube or its label to explore the cell hierarchy. **Browse cells** also lets you find a report by place, station, UGLID or hex key.
+The [portal](https://yankailab.github.io/uglid/) and [voxel explorer](https://yankailab.github.io/uglid/#explorer) share one Three.js scene. Click or tap Earth to select a point. You can also enter latitude, longitude and ellipsoidal height. The initial point is near New York City. All calculations run in the browser.
 
-## Follow a report through the grid
+## Explore a split
 
-Each wireframe is the actual bounding cube of a prefix of the selected Morton path. **L0** is the 134,217.728 km root cube, centred at Earth's centre. Each successive cube has half its parent's edge length. The labels show the nearest levels as the camera moves. The globe fades at close range so the wireframes remain visible. The dot marks the selected cell's most recent report.
+Drag to rotate. On Earth, scroll or pinch to zoom around the pointer or pinch midpoint. In the explorer, the same gestures move between octree levels. The explorer starts at L5 so the grid and Earth are visible together. The globe fades at close range to keep the smaller cells visible.
 
-The tour stops at the feed's indexed resolution. Pause it by dragging, scrolling or pinching. Use the slider or arrows to explore a particular level, or select **Root** and **Occupied cell** to jump to either end. **View report** shows the records and the exact 128-bit key. With reduced motion enabled, the tour waits at the root until you press **Play path**.
+- **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
+- **Play splits** follows the selected point from the current level. The orange dot stays with the blue child. Each label is its XYZ Morton digit, from 0 to 7.
+- **Separate** moves the eight cubes apart for inspection. **Join** restores their positions. The selected coordinates and address stay the same.
+- **Edit XY & Z** lets you move the point within its 8 m L24 cube. Try the [guide example](https://yankailab.github.io/uglid/#guide-example) to follow children 3, 2 and 5.
+- **Address & Morton path** shows the exact canonical address, hexadecimal wire ID, parent address, grid indices and the bits behind every digit.
 
-When the globe has keyboard focus, the arrow keys rotate it, **+** and **−** zoom, **Space** toggles playback and **Enter** selects the highlighted cell or opens its report. In the hierarchy, **Home** returns to the root, **End** goes to the occupied cell and **Escape** restores the previous globe view.
+With the globe focused, use the arrow keys to rotate, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to choose the centre point or open the address. In the explorer, **Home** frames the root split, **End** goes to L40 and **Escape** returns to Earth.
 
-## How the globe measures occupancy
+## Geometry
 
-Each source position is projected to WGS 84 ellipsoidal height zero. [uglid.js](uglid.js) converts it to ECEF and encodes a Draft 1.3 voxel. [data.js](data.js) groups the reports by that UGLID in memory. Counts beside the layer buttons are distinct occupied cells. For a selected cell, the globe shows the latest report's position and the total number of vehicles or events in the cell.
-
-| Layer | Cell edge | What gets counted | Refresh |
-| --- | --- | --- | --- |
-| Shared vehicles | L18 · 512 m | Rentable vehicles reported available at stations and virtual parking zones within five minutes | Every two minutes |
-| Earthquakes | L14 · 8.192 km | [USGS earthquake](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson) epicentres in the preceding 24 hours | Every minute |
-
-Only places covered by the feeds have reports. An empty area can mean missing coverage. Cubes are enlarged for visibility and nearby markers can overlap. The cell list retains every occupied address in the selected layers.
-
-[The vehicle feeds](bikes.js) use public GBFS station information and status data. Their reported counts are aggregated by cell. Station totals do not identify individual vehicles.
-
-- [Bike Share Toronto](https://open.toronto.ca/dataset/bike-share-toronto/) · Contains information licensed under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-licence/).
-- [AMBici in metropolitan Barcelona](https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_bs/gbfs.json) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-- [Oslo City Bike](https://oslobysykkel.no/en/open-data) · Contains data under the [Norwegian licence for Open Government data (NLOD)](https://data.norge.no/nlod/en/2.0) distributed by Oslo City Bike.
-- [DOCOMO Bike Share in Tokyo via ODPT](https://api-public.odpt.org/api/v4/gbfs/docomo-cycle-tokyo/gbfs.json) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- Flamingo in [Auckland](https://data.rideflamingo.com/gbfs/3/auckland/gbfs.json) and [Wellington](https://data.rideflamingo.com/gbfs/3/wellington/gbfs.json) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-
-The **Data sources & credits** panel shows each feed's status and UTC timestamp. A failed or stale vehicle feed is omitted. If the USGS feed is unavailable, the earthquake layer is labelled **Snapshot** and displays a [saved USGS sample](snapshot.json) with its original timestamp and 24-hour window.
+[Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the parent centre before sending vertices to the GPU to retain precision down to L40. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
 
 ## Artwork
 
@@ -42,10 +29,10 @@ The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue
 From the repository root, run the following commands with Bash, Python 3 and Node.js 22.7 or later.
 
 ```sh
-node --test website/tests.mjs
+node --test website/tests.mjs website/pick.test.mjs
 output=$(mktemp -d)
 website/build.sh "$output/uglid"
 python3 -m http.server 4173 --bind 127.0.0.1 --directory "$output"
 ```
 
-Open [the local portal](http://127.0.0.1:4173/uglid/). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build uses the repository PDFs and copies the standalone explorer to `explorer/index.html`.
+Open [the local portal](http://127.0.0.1:4173/uglid/). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build uses the repository PDFs and redirects older `/explorer/` bookmarks to the integrated explorer. The standalone HTML in `guide/` remains available for offline use.

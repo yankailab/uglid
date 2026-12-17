@@ -1,5 +1,6 @@
 import * as THREE from "./assets/three/three.module.min.js";
 import { wgs84ToECEF } from "./uglid.js";
+import { pickSurface } from "./pick.js";
 
 export const equator = 6378137;
 const origin = new THREE.Vector3();
@@ -67,8 +68,7 @@ function makeEarth(invalidate) {
   return new THREE.Mesh(geometry, material);
 }
 
-// One unit cube is instanced at each octree prefix. A subtle translucent
-// shell behind its twelve edges helps distinguish the active level.
+// Eight reusable meshes share a unit box and its twelve edge segments.
 function makeBox(geometry, edges) {
   const shell = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false,
@@ -110,7 +110,8 @@ export function createWorld(canvas, fallback, invalidate) {
   const scene = new THREE.Scene();
   const unit = new THREE.BoxGeometry();
   const edges = new THREE.EdgesGeometry(unit);
-  const boxes = [];
+  const boxes = Array.from({length:8}, () => makeBox(unit,edges));
+  scene.add(...boxes);
   let renderer, earth, software;
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
   if (gl) {
@@ -134,110 +135,142 @@ export function createWorld(canvas, fallback, invalidate) {
     return {x:(p.x+1)*width/2, y:(1-p.y)*height/2, z:p.z};
   }
 
-  function draw({ctx, w, h, lat, lon, radius, frame, trace, moving}) {
+  let view;
+  function pick(x,y) {
+    if (!view || !view.pickable) return null;
+    const {center,planetRadius,lat,lon,clip} = view;
+    const dx = x-center.x, dy = center.y-y;
+    if (dx*dx+dy*dy > clip*clip) return null;
+    return pickSurface(dx/planetRadius,dy/planetRadius,lat,lon);
+  }
+
+  // Browsers without WebGL2 use the same projected geometry on the overlay.
+  function wire(ctx,box,selected) {
+    ctx.save();
+    ctx.strokeStyle = selected ? "#78edff" : "#6cb8e4aa";
+    ctx.lineWidth = selected ? 2.4 : 1;
+    ctx.fillStyle = "#008bc840";
+    const corner = new THREE.Vector3();
+    function at(i) {
+      corner.fromBufferAttribute(unit.attributes.position,i).multiply(box.scale).add(box.position);
+      return project(corner);
+    }
+    if (selected) {
+      for (let face=0; face<6; face++) {
+        ctx.beginPath();
+        for (const i of [0,1,3,2]) {
+          const p = at(face*4+i);
+          ctx.lineTo(p.x,p.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.beginPath();
+    const positions = edges.attributes.position;
+    for (let i=0; i<positions.count; i++) {
+      corner.fromBufferAttribute(positions,i).multiply(box.scale).add(box.position);
+      const p = project(corner);
+      if (i%2) ctx.lineTo(p.x,p.y);
+      else ctx.moveTo(p.x,p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw({ctx, w, h, lat, lon, radius, frame, split, exploring, moving}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
       renderer?.setSize(w,h,false);
     }
-    const depth = trace?.depth ?? 0;
-    const level = Math.round(depth);
-    const size = 2 ** (27-depth);
-    const opacity = trace ? THREE.MathUtils.clamp((5.6-depth)/2.2, 0, 1) : 1;
-    const scale = trace ? Math.min(w,h)*.51 / size : radius / equator;
+    // Subtract the parent's centre in double precision before uploading to
+    // the GPU. At L40 a cube is only 0.122 mm wide, even near Earth's limb.
+    const {parent,level,octant,children,point,spread} = split;
+    const spacing = exploring && spread ? 1.47 : 1;
+    const size = exploring ? split.viewSize : 2*equator;
+    const scale = exploring ? Math.min(w,h)*.52/(size*(1+spacing)/2) : radius/equator;
+    // A separated child no longer coincides with its geographical position.
+    const opacity = !exploring ? 1 : spread ? 0 : THREE.MathUtils.clamp((6.8-level)/1.8,0,1);
     const half = h / (2*scale);
-    target.set(0,0,0);
-    if (trace) {
-      const index = Math.floor(depth);
-      const a = trace.path[index], b = trace.path[index+1] || a;
-      target.copy(a.center3).lerp(b.center3, depth-index).lerp(trace.point,.16);
-    }
-    // Looking at a local target keeps sub-kilometre cells steady even at L18.
-    const distance = Math.max(half * 4, opacity ? equator*3 : 0);
-    const direction = vector.set(Math.cos(lat)*Math.cos(lon), Math.cos(lat)*Math.sin(lon), Math.sin(lat));
-    camera.position.copy(direction).multiplyScalar(distance).add(target);
-    camera.lookAt(target);
+    if (exploring) target.copy(split.viewCenter);
+    else target.copy(origin);
+    const distance = Math.max(half*4, opacity ? equator*3 : 0);
+    const direction = vector.set(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat));
+    camera.position.copy(direction).multiplyScalar(distance);
+    camera.lookAt(origin);
     camera.top = half;
     camera.bottom = -half;
     camera.left = -w/(2*scale);
     camera.right = -camera.left;
-    camera.near = 1;
+    camera.near = half*.001;
     camera.far = 2*distance;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
-    const center = project(origin);
-    const planetRadius = Math.min(equator*scale,trace ? Infinity : frame);
-    const diameter = 2 * planetRadius;
-    canvas.style.clipPath = trace ? "none" : "circle(" + frame + "px at center)";
+    const center = project(target.clone().negate());
+    const planetRadius = equator*scale;
+    const clip = exploring ? Infinity : frame;
+    view = {center,planetRadius,lat,lon,clip,pickable:opacity>.38 && spacing===1};
+    const diameter = 2*Math.min(planetRadius,clip);
+    canvas.style.clipPath = exploring ? "none" : "circle(" + frame + "px at center)";
     const halo = document.querySelector(".halo");
-    for (const layer of [halo, fallback]) {
+    for (const layer of [halo,fallback]) {
+      layer.hidden = !opacity || (layer === fallback && !!renderer);
+      if (layer.hidden) continue;
       layer.style.left = center.x+"px";
       layer.style.top = center.y+"px";
       layer.style.width = layer.style.height = diameter+"px";
       layer.style.opacity = opacity;
-      layer.hidden = !opacity || (layer === fallback && !!renderer);
     }
     if (renderer) {
       earth.visible = opacity > 0;
+      earth.position.copy(target).negate();
       earth.material.uniforms.visibility.value = opacity;
-      earth.material.uniforms.grid.value = trace ? .54 : 1;
+      earth.material.uniforms.grid.value = exploring ? .5 : 1;
     } else if (opacity) {
-      software?.draw(lat,lon,diameter,Math.max(1, equator*scale/planetRadius),moving);
+      software?.draw(lat,lon,diameter,Math.max(1,planetRadius/clip),moving);
     }
-
-    for (const box of boxes) box.visible = false;
-    if (trace) {
-      for (const cell of trace.path) {
-        const {center3, size: side, level: l} = cell;
-        const delta = l - depth;
-        const leaf = l === trace.cell.level;
-        const color = leaf ? (trace.cell.kind === "quake" ? "#ffae57" : "#63edff") :
-          l === level ? "#9eeaff" : delta > 0 ? "#22c4ff" : "#008BC8";
-        const alpha = THREE.MathUtils.clamp(1.12-Math.abs(delta)*.21,.09,1);
-        // Keep every prefix in the scene. Sub-pixel children converge at the report.
-        if (!boxes[l]) {
-          boxes[l] = makeBox(unit,edges);
-          scene.add(boxes[l]);
-        }
-        const box = boxes[l];
-        box.visible = true;
-        box.position.copy(center3);
-        box.scale.setScalar(side);
-        const highlight = Math.max(0,1-Math.abs(delta));
-        const uniforms = box.material.uniforms;
-        uniforms.alpha.value = (.02+.11*highlight) * alpha;
-        uniforms.highlight.value = highlight;
-        uniforms.tint.value.set(leaf ? color : "#008BC8").convertLinearToSRGB();
-        const outline = box.children[0];
-        outline.material.color.set(color);
-        outline.material.opacity = alpha;
-        if (!renderer && Math.abs(delta) < 7) {
-          ctx.save();
-          ctx.strokeStyle = color;
-          ctx.globalAlpha = alpha;
-          ctx.lineWidth = l === level ? 2 : 1;
-          ctx.beginPath();
-          const positions = edges.attributes.position;
-          const corner = new THREE.Vector3();
-          for (let i=0; i<positions.count; i++) {
-            corner.fromBufferAttribute(positions,i).multiplyScalar(side).add(center3);
-            const p = project(corner);
-            if (i%2) ctx.lineTo(p.x,p.y);
-            else ctx.moveTo(p.x,p.y);
-          }
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
+    const position = point.clone().sub(target);
+    const original = project(position);
+    const visible = exploring || (original.z < -.003 && Math.hypot(original.x-w/2,original.y-h/2)<frame);
+    const labels = [];
+    if (!renderer && !exploring) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(w/2,h/2,frame,0,2*Math.PI);
+      ctx.clip();
     }
-    renderer?.render(scene,camera);
+    for (const child of children) {
+      const i = child.octant;
+      const box = boxes[i];
+      const selected = i === octant;
+      box.visible = visible;
+      if (!visible) continue;
+      const offset = vector.fromArray(child.center).sub(parent.center3).multiplyScalar(spacing-1);
+      box.position.fromArray(child.center).sub(target).add(offset);
+      if (selected) position.add(offset);
+      box.scale.setScalar(child.size);
+      const uniforms = box.material.uniforms;
+      uniforms.alpha.value = selected ? (exploring ? .54 : .35) : (exploring ? .055 : .018);
+      uniforms.highlight.value = selected ? 1 : .045;
+      uniforms.tint.value.set("#008BC8").convertLinearToSRGB();
+      const outline = box.children[0];
+      outline.material.color.set(selected ? "#9df6ff" : "#81cfff");
+      outline.material.opacity = selected ? 1 : (exploring ? .61 : .36);
+      box.renderOrder = selected ? 3 : 1;
+      outline.renderOrder = selected ? 4 : 2;
+      labels.push({...project(box.position),i});
+    }
+    if (renderer) renderer.render(scene,camera);
+    else if (visible) {
+      for (const [i,box] of boxes.entries()) if (i !== octant) wire(ctx,box,false);
+      wire(ctx,boxes[octant],true);
+    }
+    if (!renderer && !exploring) ctx.restore();
+    return {visible,labels,marker:project(position)};
   }
-  return { draw, project };
-}
-
-export function makePoint(cell) {
-  return new THREE.Vector3(...wgs84ToECEF(cell.lat,cell.lon));
+  return {draw, pick};
 }
 
 export function vectorAt(center) {

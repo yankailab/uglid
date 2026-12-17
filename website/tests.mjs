@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fromECEF, fromWGS84, wgs84ToECEF, cellHierarchy, cellSize } from "./uglid.js";
-import { startFeeds } from "./data.js";
+import {
+  fromECEF, fromWGS84, wgs84ToECEF, ecefToWGS84, cellHierarchy, childCells, cellSize,
+} from "./uglid.js";
 
 test("Draft 1.3 wire IDs and the illustrated guide example", () => {
   assert.equal(fromECEF(0,0,0,0).hex, "40000000000000000000000000000000");
@@ -42,6 +43,38 @@ test("ECEF metres, zero default height, cardinal meridians and poles", () => {
   assert.throws(() => fromWGS84(0,0,undefined,18), RangeError);
 });
 
+test("Inverse WGS 84 conversion at the guide point and after local movement", () => {
+  const guide = [6378137.25, 6.5, 5.75];
+  const marker = ecefToWGS84(...guide);
+  assert.ok(Math.abs(marker.lat - 0.000052001242878357) < 1e-14);
+  assert.ok(Math.abs(marker.lon - 0.000058390491179052) < 1e-14);
+  assert.ok(Math.abs(marker.h - 0.250005921425) < 1e-8);
+  for (const origin of [guide, wgs84ToECEF(89.99999,172), wgs84ToECEF(-35.4,-114.2)]) {
+    for (const dx of [-8,0,8]) for (const dy of [-8,0,8]) for (const dz of [-8,0,8]) {
+      const point = [origin[0] + dx, origin[1] + dy, origin[2] + dz];
+      const {lat,lon,h} = ecefToWGS84(...point);
+      const back = wgs84ToECEF(lat,lon,h);
+      point.forEach((v, i) => assert.ok(Math.abs(v - back[i]) < 1e-8));
+    }
+  }
+});
+
+test("Globe markers recover latitude, normalized longitude and ellipsoidal height", () => {
+  for (const lat of [-90,-89.999999,-32.5,0,56.7,89.999999,90]) {
+    for (const lon of [-180,-95.3,0,74.1,180]) {
+      for (const h of [-425,0,8850]) {
+        const marker = ecefToWGS84(...wgs84ToECEF(lat,lon,h));
+        const expectedLon = Math.abs(lat) === 90 ? 0 : lon === 180 ? -180 : lon;
+        assert.ok(Math.abs(marker.lat - lat) < 1e-12);
+        assert.ok(Math.abs(marker.lon - expectedLon) < 1e-12);
+        assert.ok(Math.abs(marker.h - h) < 1e-8);
+      }
+    }
+  }
+  assert.throws(() => ecefToWGS84(0,0,0), RangeError);
+  assert.throws(() => ecefToWGS84(0,NaN,6378137), RangeError);
+});
+
 test("Canonical root, signed octants and significant zero digits", () => {
   const root = {level:0, id:"UGLID1-L0", center:[0,0,0], size:2 ** 27};
   assert.deepEqual(cellHierarchy(root.id), [root]);
@@ -50,9 +83,13 @@ test("Canonical root, signed octants and significant zero digits", () => {
     [-d,-d,-d], [-d,-d,d], [-d,d,-d], [-d,d,d],
     [ d,-d,-d], [ d,-d,d], [ d,d,-d], [ d,d,d],
   ];
+  const children = childCells(root);
+  assert.equal(children.length, 8);
   centers.forEach((center, digit) => {
     const id = `UGLID1-L1-${digit}`;
-    assert.deepEqual(cellHierarchy(id), [root,{level:1,id,center,size:2 ** 26}]);
+    const cell = {level:1,id,center,size:2 ** 26};
+    assert.deepEqual(cellHierarchy(id), [root,cell]);
+    assert.deepEqual(children[digit], {...cell, octant:digit});
   });
   const chain = cellHierarchy("UGLID1-L3-070");
   assert.equal(chain[2].id, "UGLID1-L2-07");
@@ -89,54 +126,43 @@ test("Every ancestor contains the selected point and maps back to its own ID", (
   }
 });
 
-test("Group reports, reject stale feeds and flag the original snapshot window", async t => {
-  const now = Date.now();
-  const archive = now - 7 * 86400000;
-  let offline = false;
-  const event = (name,time) => ({
-    geometry: {type:"Point", coordinates:[2,1]},
-    properties: {place:name, type:"earthquake", time},
-  });
-  const json = value => new Response(JSON.stringify(value));
-  t.mock.method(globalThis,"fetch", async input => {
-    const url = String(input);
-    if (url.endsWith("snapshot.json")) {
-      return json({metadata:{generated:archive}, features:[event("historic",archive-100)]});
+test("The guide point follows octants 3, 2, 5 and then 3 on the Y split", () => {
+  const point = [6378137.25, 6.5, 5.75];
+  const chain = cellHierarchy(fromECEF(...point, 28).id);
+  let parent = chain[24];
+  for (const digit of [3, 2, 5, 3]) {
+    const inside = childCells(parent).filter(({center, size}) =>
+      center.every((c, axis) => c - size/2 <= point[axis] && point[axis] < c + size/2)
+    );
+    assert.deepEqual(inside, [{...chain[parent.level + 1], octant:digit}]);
+    parent = inside[0];
+  }
+  assert.deepEqual(parent.center, [6378137.25, 6.75, 5.75]);
+});
+
+test("Eight children tile each parent exactly through L40, including split planes", () => {
+  for (const path of ["0".repeat(40), "7".repeat(40), "01234567".repeat(5)]) {
+    const chain = cellHierarchy("UGLID1-L40-" + path);
+    for (const parent of chain.slice(0, -1)) {
+      const children = childCells(parent);
+      assert.equal(children.length, 8);
+      assert.equal(fromECEF(...parent.center, parent.level + 1).id, children[7].id);
+      children.forEach(({id, level, size, center, octant}, digit) => {
+        assert.equal(octant, digit);
+        assert.equal(level, parent.level + 1);
+        assert.equal(size, parent.size / 2);
+        assert.equal(id, fromECEF(...center, level).id);
+        assert.equal(fromECEF(...center, parent.level).id, parent.id);
+        const lower = center.map((c, axis) => {
+          const mid = parent.center[axis];
+          const upperHalf = digit & (4 >> axis);
+          assert.equal(c - size/2, upperHalf ? mid : mid - parent.size/2);
+          assert.equal(c + size/2, upperHalf ? mid + parent.size/2 : mid);
+          return c - size/2;
+        });
+        assert.equal(fromECEF(...lower, level).id, id);
+      });
     }
-    if (url.includes("usgs.gov")) {
-      if (offline) throw new Error("offline");
-      return json({metadata:{generated:now}, features:[
-        event("first",now-5000), event("latest",now-1000), event("old",now-90000000),
-      ]});
-    }
-    if (!url.includes("tor.publicbikesystem.net")) return new Response(null,{status:503});
-    const station = url.includes("information") ?
-      {station_id:"a",name:"Test",lat:1,lon:2} :
-      {station_id:"a",is_installed:1,is_renting:1,num_bikes_available:7,last_reported:now/1000};
-    return json({last_updated:now/1000,ttl:30,data:{stations:[station]}});
-  });
-  let tick;
-  t.mock.method(globalThis,"setInterval",(fn,ms) => {
-    if (ms === 60_000) tick = fn;
-    return undefined;
-  });
-  let result;
-  const stop = startFeeds(data => { result = data });
-  t.after(stop);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(result.snapshot,false);
-  assert.equal(result.cells.length,2);
-  const quake = result.cells.find(c => c.kind === "quake");
-  assert.equal(quake.count,2);
-  assert.equal(quake.title,"latest");
-  const bike = result.cells.find(c => c.kind === "bike");
-  assert.equal(bike.id,fromWGS84(1,2,0,18).id);
-  assert.equal(bike.count,7);
-  offline = true;
-  await tick();
-  assert.equal(result.snapshot,true);
-  assert.equal(result.cells.find(c => c.kind === "quake").snapshotTime,archive);
-  offline = false;
-  await tick();
-  assert.equal(result.snapshot,false);
+    assert.throws(() => childCells(chain.at(-1)), RangeError);
+  }
 });

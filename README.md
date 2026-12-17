@@ -2,19 +2,19 @@
 
 **Uniform GeoLocation ID** gives each cubic cell (voxel) in a global 3D grid a 128-bit address. The same 16 bytes identify the cell on the wire and serve as its database key. An occupancy map can store point counts, timestamps and other observations separately under that key.
 
-**[Explore the live globe](https://yankailab.github.io/uglid/)** · [Voxel explorer](https://yankailab.github.io/uglid/explorer/) · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+**[Explore Earth](https://yankailab.github.io/uglid/)** · [Voxel explorer](https://yankailab.github.io/uglid/#explorer) · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
 
-Blue cubes show shared vehicles available at stations or parking zones. Orange cubes mark earthquake epicentres reported by USGS in a 24-hour window. Coverage depends on the [public feeds](website/README.md).
+Choose a point on Earth or enter its WGS 84 coordinates. At every split, the [globe explorer](https://yankailab.github.io/uglid/#explorer) displays all eight children. The orange dot marks your point and the blue cube contains it. Scroll or pinch to move through the levels. **Separate** pulls the cubes apart so you can see the far side.
 
-Select a cube on the globe to follow its nested wireframes from the root to the occupied cell. Use the mouse wheel or pinch with two fingers to zoom. **View report** shows the observations and the 128-bit key. **Browse cells** lets you search by location or UGLID.
+**Edit XY & Z** moves the point within an 8 m cube. **Address & Morton path** shows the XYZ bits, grid indices and copyable 128-bit key.
 
-[![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/explorer/)
+[![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/#guide-example)
 
 ## From a point to a voxel
 
 UGLID uses WGS 84 Earth-centred, Earth-fixed (ECEF) coordinates. The root cube spans 2²⁷ metres on each axis. Each octree split halves the side length along X, Y and Z, creating eight children. A level-`L` voxel measures 2<sup>27 − L</sup> metres per side.
 
-In the explorer, leave the orange point in its starting position. Select **L24** and step through **L25**, **L26** and **L27**. Watch the blue cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
+Open the [guide example](https://yankailab.github.io/uglid/#guide-example), step back to **L24**, then advance through **L25**, **L26** and **L27**. Watch the blue cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
 
 Each digit combines three bits in X, Y, Z order. A lower half contributes `0` and an upper half contributes `1`. The last split selects upper X, lower Y and upper Z, so its bits are `101` (octant `5`).
 
