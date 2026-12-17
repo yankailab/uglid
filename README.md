@@ -1,0 +1,42 @@
+# UGLID
+
+**Uniform GeoLocation ID** gives each cubic cell (voxel) in a global 3D grid a 128-bit address. The same 16 bytes identify the cell on the wire and serve as its database key. An occupancy map can store point counts, timestamps and other observations separately under that key.
+
+**[Open the interactive voxel explorer](https://yankailab.github.io/uglid/explorer/)** · [Read the illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+
+[![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/explorer/)
+
+## From a point to a voxel
+
+UGLID uses WGS 84 Earth-centred, Earth-fixed (ECEF) coordinates. The root cube spans 2²⁷ metres on each axis. Each octree split halves the side length along X, Y and Z, creating eight children. A level-`L` voxel measures 2<sup>27 − L</sup> metres per side.
+
+In the explorer, leave the orange point in its starting position. Select **L24** and step through **L25**, **L26** and **L27**. Watch the teal cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
+
+Each digit combines three bits in X, Y, Z order. A lower half contributes `0` and an upper half contributes `1`. The last split selects upper X, lower Y and upper Z, so its bits are `101` (octant `5`).
+
+| Address of the example voxel | Value |
+| --- | --- |
+| Canonical text | `UGLID1-L27-700044000040404004040044325` |
+| Wire ID and row key in hexadecimal | `7802400082080410091AA0000000001B` |
+
+## How the 128 bits fit together
+
+| Version · 2 bits | Morton path · 120 bits | Max Validity · 6 bits |
+| --- | --- | --- |
+| `01` for Version 1 | Up to 40 octant digits, left-aligned and padded with zeros | Cell depth `L` from 0 to 40 |
+
+With big-endian keys, Bigtable can read a cell and all its descendants in a single range scan. To find every overlapping cell, also check the ancestors. A coarser occupied voxel may cover the entire query cell.
+
+## Draft 1.3 specifications
+
+| Specification | What it covers |
+| --- | --- |
+| [Coordinate System (PDF)](specifications/UGLID_Coordinate_System_Specification_Draft_1.3.pdf) | Convert WGS 84 positions to grid indices and voxel bounds. |
+| [Protocol, Encoding and API (PDF)](specifications/UGLID_Protocol_Encoding_API_Specification_Draft_1.3.pdf) | Encode, validate and compare identifiers using the reference test vectors. |
+| [Spatial Topology and Query (PDF)](specifications/UGLID_Spatial_Topology_Query_Specification_Draft_1.3.pdf) | Combine regions, find neighbours and calculate exact scan bounds. |
+
+For offline use, download the [standalone explorer](guide/UGLID_Voxel_Explorer_Draft_1.3.html) and open it in a browser.
+
+## License
+
+[MIT](LICENSE)
