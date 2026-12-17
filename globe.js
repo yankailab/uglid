@@ -11,7 +11,9 @@ function resizeCanvas(canvas, w, h) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
-  const ctx = canvas.getContext("2d");
+  // Keep the small label overlay independent of WebGL compositing. Some
+  // accelerated Canvas implementations retain a stale pin on rapid zooms.
+  const ctx = canvas.getContext("2d",{willReadFrequently:canvas.id==="markers"});
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return ctx;
 }
@@ -59,8 +61,9 @@ function splitAt(xyz,level,spread=false) {
   parent.center3 = vectorAt(parent.center);
   const children = childCells(parent);
   const octant = Number(code.path.at(-1));
+  const {lat,lon} = ecefToWGS84(...xyz);
   return {code,level,parent,children,octant,spread,point:vectorAt(xyz),
-    viewCenter:parent.center3.clone(),viewSize:parent.size};
+    surface:vectorAt(wgs84ToECEF(lat,lon))};
 }
 
 export function createGlobe(showDetails,copy) {
@@ -74,13 +77,14 @@ export function createGlobe(showDetails,copy) {
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
-  let ctx,w,h,drag,pinch,anim;
+  let ctx,w,h,drag,pinch,transition;
   let auto = false, playing = false;
-  let visible = false, dirty = true, lastFrame = 0, nextStep = 0;
+  let visible = false, dirty = true, lastFrame = 0;
   let wheel = 0, wheelTime = 0;
 
   function setAuto(value) {
     auto = value;
+    dirty = true;
     spin.title = auto ? "Pause rotation" : "Start rotation";
     spin.setAttribute("aria-label",spin.title);
     spin.querySelector("use").setAttribute("href",auto ? "#pause" : "#rotate");
@@ -106,7 +110,7 @@ export function createGlobe(showDetails,copy) {
     ctx.restore();
   }
 
-  function labelCells(labels,point) {
+  function labelCells(labels,point,inset) {
     // Project each centre and make small label offsets only when two labels
     // coincide or the selected point would be hidden at this orientation.
     const used = [point];
@@ -120,7 +124,8 @@ export function createGlobe(showDetails,copy) {
       const selected = p.i === split.octant;
       let x = p.x, y = p.y;
       for (let j=0; j<32; j++) {
-        if (used.every(q => Math.hypot(x-q.x,y-q.y) > 2*r+4)) break;
+        if (used.every(q => Math.hypot(x-q.x,y-q.y) > 2*r+4) &&
+            (!inset || Math.hypot(x-inset.x,y-inset.y)>inset.r+r+2)) break;
         const angle = j * Math.PI/4;
         const d = (1+Math.floor(j/8)) * (2*r+6);
         x = clamp(p.x+d*Math.cos(angle),r+3,w-r-3);
@@ -150,8 +155,15 @@ export function createGlobe(showDetails,copy) {
     if (!w || !h) return;
     dirty = false;
     ctx.clearRect(0,0,w,h);
-    const view = world.draw({ctx,w,h,lat,lon,split,moving:drag?.moved || !!anim});
-    labelCells(view.labels,view.marker);
+    const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
+    const view = world.draw({ctx,w,h,lat,lon,split,transition,moving});
+    ctx.save();
+    // Ease out the old digits and in the new ones as subdivisions appear.
+    if (transition?.automatic && !motion.matches) {
+      ctx.globalAlpha = .25 + .75*Math.abs(2*transition.blend-1);
+    }
+    labelCells(view.labels,view.marker,view.inset);
+    ctx.restore();
     pin(view.marker);
   }
 
@@ -177,24 +189,68 @@ export function createGlobe(showDetails,copy) {
     byId("spread").querySelector("span").textContent = spread ? "Join" : "Separate";
     byId("spread").title = spread ? "Join the eight cells" : "Separate the eight cells";
     byId("spread").setAttribute("aria-label",byId("spread").title);
-    byId("play-path").querySelector("span").textContent = playing ? "Pause" : level===40 ? "Replay" : "Play splits";
+    byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Play splits";
     byId("play-path").querySelector("use").setAttribute("href",playing ? "#pause" : "#play");
     dirty = true;
   }
 
-  function levelAt(level,advance=false,animate=true) {
+  function levelAt(level,animate=true) {
     level = clamp(level,1,40);
-    playing = advance && level<40;
-    anim = animate && !motion.matches && Math.abs(split.level-level)<=1
-      ? {from:split.viewCenter, size:split.viewSize, start:performance.now()} : null;
-    split = splitAt(xyz,level,split.spread);
+    playing = false;
+    const from = split;
+    split = splitAt(xyz,level,from.spread);
+    transition = animate && !motion.matches && Math.abs(level-from.level)<=1 &&
+      split.point.distanceTo(from.point)<2*from.parent.size
+      ? {from,to:split,progress:0,elapsed:0} : null;
     readout();
   }
+
+  function nextSplit() {
+    const to = splitAt(xyz,split.level+1,split.spread);
+    return {from:split,to,automatic:true,progress:0,blend:0,elapsed:0};
+  }
+
   function play(on) {
+    if (on && !transition?.automatic) {
+      if (split.level===40) levelAt(1,false);
+      transition = nextSplit();
+    }
     playing = on;
-    if (on && split.level===40) levelAt(1,true,false);
-    nextStep = performance.now()+960;
     readout();
+  }
+
+  function advance(dt) {
+    if (!transition || (transition.automatic && !playing)) return;
+    const tr = transition;
+    tr.elapsed += dt;
+    if (!tr.automatic) {
+      const t = Math.min(1,tr.elapsed/300);
+      tr.progress = t*t*(3-2*t);
+      if (t===1) transition = null;
+      dirty = true;
+      return;
+    }
+
+    // Carry fractional time across boundaries, including on displays that
+    // refresh more slowly than 60 Hz. Pause freezes the exact current frame.
+    const duration = 1150;
+    if (tr.elapsed>=duration) {
+      split = tr.to;
+      playing = split.level<40;
+      transition = playing ? nextSplit() : null;
+      readout();
+      if (transition) advance(tr.elapsed-duration);
+      return;
+    }
+    if (motion.matches) return;
+    tr.progress = tr.elapsed/duration;
+    const t = clamp((tr.progress-.12)/.4,0,1);
+    tr.blend = t*t*(3-2*t);
+    if (tr.blend>=.5 && split===tr.from) {
+      split = tr.to;
+      readout();
+    }
+    dirty = true;
   }
 
   function aim() {
@@ -217,7 +273,7 @@ export function createGlobe(showDetails,copy) {
     position = ecefToWGS84(...xyz);
     aim();
     split.spread = false;
-    levelAt(level,false,false);
+    levelAt(level,false);
   }
 
   // Normal section links only scroll. The illustrated guide explicitly loads
@@ -248,7 +304,7 @@ export function createGlobe(showDetails,copy) {
     position = {lat,lon,h};
     xyz = wgs84ToECEF(lat,lon,h);
     aim();
-    levelAt(split.level,false,false);
+    levelAt(split.level,false);
   };
   byId("copy-id").onclick = () => copy(byId("copy-id"),split.code.id);
   byId("details").onclick = () => { play(false); showDetails(split,xyz,position) };
@@ -257,8 +313,8 @@ export function createGlobe(showDetails,copy) {
     openLocalEditor(xyz,p => localPoint(p,clamp(split.level,25,27)));
   };
   byId("play-path").onclick = () => play(!playing);
-  byId("spread").onclick = () => { split.spread = !split.spread; play(false) };
-  slider.oninput = () => levelAt(slider.valueAsNumber,false,false);
+  byId("spread").onclick = () => { transition = null; split.spread = !split.spread; play(false) };
+  slider.oninput = () => levelAt(slider.valueAsNumber,false);
   slider.onpointerdown = () => play(false);
   byId("path-root").onclick = () => levelAt(1);
   byId("path-metre").onclick = () => levelAt(27);
@@ -268,24 +324,16 @@ export function createGlobe(showDetails,copy) {
 
   function loop(time) {
     if (visible && !document.hidden && !document.querySelector("dialog[open]")) {
-      if (playing && time>=nextStep) {
-        levelAt(split.level+1,true);
-        nextStep = time+960;
-      }
-      if (anim) {
-        const t = clamp((time-anim.start)/250,0,1);
-        const s = t*t*(3-2*t);
-        split.viewCenter.copy(anim.from).lerp(split.parent.center3,s);
-        split.viewSize = anim.size*(1-s) + split.parent.size*s;
-        if (t>=1) anim = null;
-        dirty = true;
-      }
-      if (auto && !drag && time-lastFrame>=40) {
-        lon += Math.min(time-lastFrame,100)*rad*.0015;
-        lastFrame = time;
+      const dt = lastFrame ? clamp(time-lastFrame,0,120) : 0;
+      lastFrame = time;
+      advance(dt);
+      if (auto && !drag) {
+        lon += dt*rad*.0015;
         dirty = true;
       }
       if (dirty) draw();
+    } else {
+      lastFrame = 0;
     }
     requestAnimationFrame(loop);
   }
