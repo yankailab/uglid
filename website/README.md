@@ -4,7 +4,9 @@ The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxe
 
 ## Explore a split
 
-Drag to rotate. Scroll over the scene or pinch to move between octree levels. When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** brings the selected point back into view at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
+Drag to rotate the globe at L1–L6. Scroll over the scene or pinch to move between octree levels. From L7 onward, drag with a mouse or one finger to pan. The grid and orange dot move with the imagery, and the selected coordinates and UGLID stay unchanged. Click or tap to select a new point at the current level. **Back to point** brings the selected cell back into view without changing the level.
+
+When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** returns to the selected point at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
 
 - **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
 - **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** jumps to street scale. Try L20 through L22 to inspect city blocks and buildings where detailed surveys are available.
@@ -12,7 +14,7 @@ Drag to rotate. Scroll over the scene or pinch to move between octree levels. Wh
 - **Edit XY & Z** lets you move the point within its 8 m L24 cube. Try the [guide example](https://yankailab.github.io/uglid/#guide-example) to follow children 3, 2 and 5.
 - **Address & Morton path** shows the exact canonical address, hexadecimal wire ID, parent address, grid indices and the bits behind every digit.
 
-With the scene focused, use the arrow keys to rotate, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
+With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. Hold **Shift** while dragging or using the arrow keys to rotate at any level. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
 
 ## Geometry
 

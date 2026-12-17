@@ -10,6 +10,21 @@ const pole = wgs84ToECEF(90,0)[2];
 const origin = new THREE.Vector3();
 const north = new THREE.Vector3(0, 0, 1);
 
+// An orthographic drag translates the camera in its own right/up plane.
+// Keep the focus in ECEF metres so that zooming or resizing preserves it.
+export function panFrom(target,right,up,scale) {
+  const start = target.clone(), across = right.clone(), vertical = up.clone();
+  const x = start.dot(across), y = start.dot(vertical);
+  const radiusY = Math.hypot(equator*vertical.x,equator*vertical.y,pole*vertical.z);
+  // Stop at the projected limb so a long drag can't lose the Earth.
+  const limit = Math.max(.995,Math.hypot(x/equator,y/radiusY));
+  return (dx,dy) => {
+    const u = x-dx/scale, v = y+dy/scale;
+    const k = Math.max(1,Math.hypot(u/equator,v/radiusY)/limit);
+    return start.clone().addScaledVector(across,u/k-x).addScaledVector(vertical,v/k-y);
+  };
+}
+
 // Sample the WGS 84 surface directly under each pixel. Projecting a giant
 // sphere mesh loses the sub-metre offsets between Earth and the selected cell.
 function makeEarth(invalidate) {
@@ -193,10 +208,17 @@ export function createWorld(canvas, fallback, invalidate) {
   }
 
   let view;
+  function beginPan() {
+    return view && panFrom(target,right,up,view.planetRadius/equator);
+  }
+  function inOverview(x,y) {
+    const inset = view?.inset;
+    return inset?.alpha>.5 && Math.hypot(x-inset.x,y-inset.y)<=inset.r;
+  }
   function pick(x,y) {
     if (!view) return null;
     const {center,planetRadius,lat,lon,inset} = view;
-    if (inset?.alpha>.5 && Math.hypot(x-inset.x,y-inset.y)<=inset.r) {
+    if (inOverview(x,y)) {
       return pickSurface((x-inset.x)/inset.r,(inset.y-y)/inset.r,lat,lon);
     }
     return pickSurface((x-center.x)/planetRadius,(center.y-y)/planetRadius,lat,lon);
@@ -344,7 +366,7 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx,w,h,frame,lat,lon,split,transition,moving}) {
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -359,14 +381,14 @@ export function createWorld(canvas, fallback, invalidate) {
     const r = THREE.MathUtils.clamp(Math.round(short*.108),21,74);
     const start = fit(transition?.from ?? split,polarRadius,r,frame);
     let scale = start.scale;
-    target.copy(start.focus);
+    target.copy(pan ?? transition?.fromFocus ?? start.focus);
     if (transition) {
       const end = fit(transition.to,polarRadius,r,frame);
       const t = transition.progress;
       // A constant change of log scale gives the same zoom rate at every
       // depth. Ease just the pan as the selected child changes direction.
       scale *= (end.scale/scale)**t;
-      target.lerp(end.focus,THREE.MathUtils.smoothstep(t,0,1));
+      if (!pan) target.lerp(end.focus,THREE.MathUtils.smoothstep(t,0,1));
     }
     const half = h/(2*scale);
     camera.position.copy(direction).multiplyScalar(half*6);
@@ -399,7 +421,8 @@ export function createWorld(canvas, fallback, invalidate) {
       halo.style.height = 2*polarRadius*scale+"px";
       halo.style.opacity = 1-THREE.MathUtils.smoothstep(overflow,0,short);
     }
-    view.tiles = imagery.update(view,moving);
+    // Panning at a fixed scale can reuse the sharp tiles already on screen.
+    view.tiles = imagery.update(view,moving && !panning);
     if (renderer) {
       satellite.draw(view,right,up);
       setSurface(earth.surface,view);
@@ -427,7 +450,7 @@ export function createWorld(canvas, fallback, invalidate) {
     if (inset) locator(ctx,view,split.surface);
     return {labels,marker:project(split.point.clone().sub(target)),inset};
   }
-  return {draw, pick};
+  return {draw, pick, beginPan, inOverview};
 }
 
 export function vectorAt(center) {
