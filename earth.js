@@ -2,6 +2,8 @@ import * as THREE from "./assets/three/three.module.min.js";
 import { wgs84ToECEF } from "./uglid.js";
 import { pickSurface } from "./pick.js";
 import { graticule } from "./graticule.js";
+import { createImagery } from "./imagery.js";
+import { tileLayer } from "./tile-mesh.js";
 
 export const equator = 6378137;
 const pole = wgs84ToECEF(90,0)[2];
@@ -179,6 +181,8 @@ export function createWorld(canvas, fallback, invalidate) {
     });
   }
 
+  const satellite = tileLayer(scene);
+  const imagery = createImagery(invalidate,satellite.dispose);
   let width, height;
   const target = new THREE.Vector3(), vector = new THREE.Vector3();
   const right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -201,7 +205,7 @@ export function createWorld(canvas, fallback, invalidate) {
   // The radius of an axis-aligned cube projected onto a screen axis equals
   // half its side times the sum of the absolute axis components. Fit its
   // union with the ellipsoid, then ease into a close-up from L5 to L6.
-  function frame({parent,spread,children,octant},polarRadius,insetRadius) {
+  function fit({parent,spread,children,octant},polarRadius,insetRadius,{w:width,h:height}) {
     const viewCenter = parent.center3, viewSize = parent.size;
     const spacing = spread ? 1.47 : 1;
     const side = viewSize*(1+spacing)/2;
@@ -350,7 +354,7 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx,w,h,lat,lon,split,transition,moving}) {
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -361,13 +365,13 @@ export function createWorld(canvas, fallback, invalidate) {
     right.set(-Math.sin(lon),Math.cos(lon),0);
     up.crossVectors(direction,right);
     const polarRadius = Math.hypot(equator*s,pole*c);
-    const short = Math.min(w,h);
+    const short = Math.min(frame.w,frame.h);
     const r = THREE.MathUtils.clamp(Math.round(short*.108),21,74);
-    const start = frame(transition?.from ?? split,polarRadius,r);
+    const start = fit(transition?.from ?? split,polarRadius,r,frame);
     let scale = start.scale;
     target.copy(start.focus);
     if (transition) {
-      const end = frame(transition.to,polarRadius,r);
+      const end = fit(transition.to,polarRadius,r,frame);
       const t = transition.progress;
       // A constant change of log scale gives the same zoom rate at every
       // depth. Ease just the pan as the selected child changes direction.
@@ -377,23 +381,23 @@ export function createWorld(canvas, fallback, invalidate) {
     const half = h/(2*scale);
     camera.position.copy(direction).multiplyScalar(half*6);
     camera.lookAt(origin);
-    camera.top = half;
-    camera.bottom = -half;
-    camera.left = -w/(2*scale);
-    camera.right = -camera.left;
+    camera.top = frame.y/scale;
+    camera.bottom = (frame.y-h)/scale;
+    camera.left = -frame.x/scale;
+    camera.right = (w-frame.x)/scale;
     camera.near = half*.001;
     camera.far = half*12;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
-    const center = {x:w/2-target.dot(right)*scale,y:h/2+target.dot(up)*scale};
+    const center = {x:frame.x-target.dot(right)*scale,y:frame.y+target.dot(up)*scale};
     const planetRadius = equator*scale;
     const overflow = Math.max(planetRadius-center.x,center.x+planetRadius-w,
       polarRadius*scale-center.y,center.y+polarRadius*scale-h);
     const alpha = THREE.MathUtils.smoothstep(overflow,0,.24*short);
     const inset = alpha>0 ? {x:w-r-10,y:r+10,r,alpha} : null;
     const detail = THREE.MathUtils.smoothstep(Math.log2(planetRadius/short),.5,4.2);
-    view = {w,h,lat,lon,center,planetRadius,inset,detail,pickable:!split.spread};
+    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail,pickable:!split.spread};
 
     // Only the atmospheric halo is a CSS circle. Bound it to a few screen
     // widths while the surface itself remains an opaque viewport-sized layer.
@@ -405,7 +409,9 @@ export function createWorld(canvas, fallback, invalidate) {
       halo.style.height = 2*polarRadius*scale+"px";
       halo.style.opacity = 1-THREE.MathUtils.smoothstep(overflow,0,short);
     }
+    view.tiles = imagery.update(view,moving);
     if (renderer) {
+      satellite.draw(view,right,up);
       setSurface(earth.surface,view);
       earth.overview.visible = !!inset;
       if (inset) setSurface(earth.overview,view,inset);
@@ -426,6 +432,7 @@ export function createWorld(canvas, fallback, invalidate) {
       for (const box of nextBoxes) box.visible = false;
     }
     if (renderer) renderer.render(scene,camera);
+    if (view.tiles.length) view.detail *= 1-Math.max(...view.tiles.map(tile=>tile.opacity));
     graticule(ctx,view,right,up);
     if (inset) locator(ctx,view,split.surface);
     return {labels,marker:project(split.point.clone().sub(target)),inset};
