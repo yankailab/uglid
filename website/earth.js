@@ -194,7 +194,7 @@ export function createWorld(canvas, fallback, invalidate) {
 
   let view;
   function pick(x,y) {
-    if (!view?.pickable) return null;
+    if (!view) return null;
     const {center,planetRadius,lat,lon,inset} = view;
     if (inset?.alpha>.5 && Math.hypot(x-inset.x,y-inset.y)<=inset.r) {
       return pickSurface((x-inset.x)/inset.r,(inset.y-y)/inset.r,lat,lon);
@@ -205,18 +205,16 @@ export function createWorld(canvas, fallback, invalidate) {
   // The radius of an axis-aligned cube projected onto a screen axis equals
   // half its side times the sum of the absolute axis components. Fit its
   // union with the ellipsoid, then ease into a close-up from L5 to L6.
-  function fit({parent,spread,children,octant},polarRadius,insetRadius,{w:width,h:height}) {
-    const viewCenter = parent.center3, viewSize = parent.size;
-    const spacing = spread ? 1.47 : 1;
-    const side = viewSize*(1+spacing)/2;
-    const globe = !spread && viewSize>=2**23 ? 1 : 0;
+  function fit({parent},polarRadius,insetRadius,{w:width,h:height}) {
+    const viewCenter = parent.center3, side = parent.size;
+    const globe = side>=2**23;
     function bounds(axis,pixels,radius) {
       const mid = axis.dot(viewCenter);
       const extent = side*.5*axis.manhattanLength();
       const lo = mid-extent, hi = mid+extent;
       return {axis,mid,pixels:pixels*.92,
-        min:lo-globe*Math.max(0,lo+radius),
-        max:hi+globe*Math.max(0,radius-hi)};
+        min:globe ? Math.min(lo,-radius) : lo,
+        max:globe ? Math.max(hi,radius) : hi};
     }
     const horizontal = bounds(right,width,equator);
     const vertical = bounds(up,height,polarRadius);
@@ -232,9 +230,8 @@ export function createWorld(canvas, fallback, invalidate) {
     // Use spare space to keep Earth centred as the selected octant changes.
     // At close range retain the exact local centre for precision.
     const focus = viewCenter.clone();
-    if (spread) focus.sub(vectorAt(children[octant].center).sub(viewCenter).multiplyScalar(spacing-1));
-    if (globe > 0) {
-      const bias = globe*Math.min(1,2**23/viewSize);
+    if (globe) {
+      const bias = 2**23/side;
       for (const {axis,mid,pixels,min,max} of [horizontal,vertical]) {
         const half = pixels/(2*scale);
         const midView = THREE.MathUtils.clamp(mid*(1-bias),max-half,min+half);
@@ -278,14 +275,8 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  // In separated mode move the other cells away from the selected child.
-  // Its point stays at the real geographic position on the globe.
-  function offset(split,child) {
-    return vectorAt(child.center).sub(vectorAt(split.children[split.octant].center)).multiplyScalar(.47);
-  }
-
   function cells(ctx,split,bank,opacity,labelled) {
-    const {children,octant,spread} = split;
+    const {children,octant} = split;
     const labels = [];
     for (const child of children) {
       const i = child.octant;
@@ -293,7 +284,6 @@ export function createWorld(canvas, fallback, invalidate) {
       const selected = i === octant;
       box.visible = opacity>0;
       box.position.fromArray(child.center).sub(target);
-      if (spread) box.position.add(offset(split,child));
       box.scale.setScalar(child.size);
       if (labelled) labels.push({...project(box.position),i});
       if (!box.visible) continue;
@@ -397,7 +387,7 @@ export function createWorld(canvas, fallback, invalidate) {
     const alpha = THREE.MathUtils.smoothstep(overflow,0,.24*short);
     const inset = alpha>0 ? {x:w-r-10,y:r+10,r,alpha} : null;
     const detail = THREE.MathUtils.smoothstep(Math.log2(planetRadius/short),.5,4.2);
-    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail,pickable:!split.spread};
+    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail};
 
     // Only the atmospheric halo is a CSS circle. Bound it to a few screen
     // widths while the surface itself remains an opaque viewport-sized layer.

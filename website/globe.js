@@ -54,7 +54,7 @@ function coordinates({lat,lon},digits=5) {
     Math.abs(lon).toFixed(digits) + "° " + (lon<0 ? "W" : "E");
 }
 
-function splitAt(xyz,level,spread=false) {
+function splitAt(xyz,level) {
   const code = fromECEF(...xyz,level);
   const path = cellHierarchy(code.id);
   const parent = path[level-1];
@@ -62,7 +62,7 @@ function splitAt(xyz,level,spread=false) {
   const children = childCells(parent);
   const octant = Number(code.path.at(-1));
   const {lat,lon} = ecefToWGS84(...xyz);
-  return {code,level,parent,children,octant,spread,point:vectorAt(xyz),
+  return {code,level,parent,children,octant,point:vectorAt(xyz),
     surface:vectorAt(wgs84ToECEF(lat,lon))};
 }
 
@@ -168,7 +168,7 @@ export function createGlobe(showDetails,copy) {
   }
 
   function readout() {
-    const {level,octant,code,children,spread} = split;
+    const {level,octant,code,children} = split;
     byId("path-name").textContent = coordinates(position,6);
     byId("zoom-in").disabled = level===40;
     byId("zoom-out").disabled = level===1;
@@ -185,10 +185,6 @@ export function createGlobe(showDetails,copy) {
     document.querySelectorAll(".bits b").forEach((b,i) => b.textContent = (octant >> (2-i)) & 1);
     byId("step-in").disabled = level===40;
     byId("step-out").disabled = level===1;
-    byId("spread").setAttribute("aria-pressed",spread);
-    byId("spread").querySelector("span").textContent = spread ? "Join" : "Separate";
-    byId("spread").title = spread ? "Join the eight cells" : "Separate the eight cells";
-    byId("spread").setAttribute("aria-label",byId("spread").title);
     byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Play splits";
     byId("play-path").querySelector("use").setAttribute("href",playing ? "#pause" : "#play");
     dirty = true;
@@ -198,7 +194,7 @@ export function createGlobe(showDetails,copy) {
     level = clamp(level,1,40);
     playing = false;
     const from = split;
-    split = splitAt(xyz,level,from.spread);
+    split = splitAt(xyz,level);
     transition = animate && !motion.matches && Math.abs(level-from.level)<=1 &&
       split.point.distanceTo(from.point)<2*from.parent.size
       ? {from,to:split,progress:0,elapsed:0} : null;
@@ -206,7 +202,7 @@ export function createGlobe(showDetails,copy) {
   }
 
   function nextSplit() {
-    const to = splitAt(xyz,split.level+1,split.spread);
+    const to = splitAt(xyz,split.level+1);
     return {from:split,to,automatic:true,progress:0,blend:0,elapsed:0};
   }
 
@@ -272,7 +268,6 @@ export function createGlobe(showDetails,copy) {
     xyz = point;
     position = ecefToWGS84(...xyz);
     aim();
-    split.spread = false;
     levelAt(level,false);
   }
 
@@ -320,7 +315,6 @@ export function createGlobe(showDetails,copy) {
     openLocalEditor(xyz,p => localPoint(p,clamp(split.level,25,27)));
   };
   byId("play-path").onclick = () => play(!playing);
-  byId("spread").onclick = () => { transition = null; split.spread = !split.spread; play(false) };
   slider.oninput = () => levelAt(slider.valueAsNumber,false);
   slider.onpointerdown = () => play(false);
   byId("path-root").onclick = () => levelAt(1);
@@ -462,7 +456,6 @@ export function createGlobe(showDetails,copy) {
   byId("recenter").onclick = () => {
     setAuto(false);
     aim();
-    split.spread = false;
     levelAt(5);
   };
   setAuto(false);

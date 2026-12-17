@@ -9,7 +9,6 @@ Drag to rotate. Scroll over the scene or pinch to move between octree levels. Wh
 - **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
 - **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** jumps to street scale. Try L20 through L22 to inspect city blocks and buildings where detailed surveys are available.
 - **Play splits** zooms continuously into the selected child. Pause and resume at any time. With reduced motion enabled, playback steps through the levels. The orange dot stays with the blue child. Each label is its XYZ Morton digit, from 0 to 7.
-- **Separate** moves the eight cubes apart for inspection. **Join** restores their positions. The selected coordinates and address stay the same.
 - **Edit XY & Z** lets you move the point within its 8 m L24 cube. Try the [guide example](https://yankailab.github.io/uglid/#guide-example) to follow children 3, 2 and 5.
 - **Address & Morton path** shows the exact canonical address, hexadecimal wire ID, parent address, grid indices and the bits behind every digit.
 
