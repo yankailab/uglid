@@ -4,7 +4,9 @@
 
 **[Open the voxel explorer](https://yankailab.github.io/uglid/)** · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
 
-The homepage opens directly in the voxel explorer. Pick a point on Earth or use **Edit coordinates** to enter a WGS 84 position. At every split, the eight children fit together inside their parent cube. The X, Y and Z axes meet at its centre. Near edges appear brighter, and the blue cube contains the orange point. Scroll or pinch to move through the levels. **Earth view** returns to L5 with your point selected.
+The homepage opens directly in the voxel explorer. Pick a point on Earth or use **Edit coordinates** to enter a WGS 84 position. At every split, the eight children fit together inside their parent cube. The blue cube contains the orange point. Near edges appear brighter than distant edges. The X, Y and Z axes span the L0 root and meet at Earth’s centre at every zoom level.
+
+Right-drag with a mouse or drag two fingers together to orbit the selected point. Move sideways to rotate and up or down to tilt. Scroll or pinch to move through the levels. **Earth view** returns to L5 with your point selected.
 
 Try **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** to see streets and rooftops beneath the cells in New York. Drag the map to explore nearby blocks. To zoom in on a building, place the pointer over its roof and scroll, or spread two fingers with the roof between them. Click or tap a new point to update the grid while the map stays still. **Back to point** centres the view on your selection. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
 

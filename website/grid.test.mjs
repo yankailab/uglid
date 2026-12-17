@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { vectorAt, zoomAnchor, zoomFocus } from "./earth.js";
-import { projectGrid } from "./grid.js";
-import { cellHierarchy, fromWGS84, wgs84ToECEF } from "./uglid.js";
+import { clipAxis, drawEdges, projectGrid, rootAxes } from "./grid.js";
+import { cellHierarchy, cellSize, fromWGS84, wgs84ToECEF } from "./uglid.js";
 
 const project = ({x,y,z}) => ({x,y,z});
 const zero = vectorAt([0,0,0]);
@@ -23,30 +23,56 @@ test("The joined grid has 54 distinct segments and 12 edges bounding the selecte
   }
 });
 
-test("The axes span the immediate parent through its centre at every UGLID level", () => {
+test("XYZ always spans the L0 cube around Earth’s centre, even at L40", () => {
   const path = cellHierarchy(fromWGS84(40.7128,-74.006,0,40).id);
+  const right = vectorAt([.8,.6,0]), up = vectorAt([-.36,.48,.8]);
   for (let level=1;level<=40;level++) {
-    const parent = path[level-1], target = vectorAt(path[level].center);
-    const {axes,origin} = projectGrid({...parent,center3:vectorAt(parent.center)},0,target,project);
+    const target = vectorAt(path[level].center);
+    const scale = 240/cellSize(level);
+    const origin = {x:500-target.dot(right)*scale,y:380+target.dot(up)*scale};
+    const {axes} = rootAxes(origin,right,up,scale);
     assert.equal(axes.map(a=>a.name).join(""),"XYZ");
-    for (const {name,minus,plus} of axes) {
-      for (const [d,key] of ["x","y","z"].entries()) {
-        assert.equal(origin[key],parent.center[d]-target.getComponent(d));
-        assert.equal((minus[key]+plus[key])/2,origin[key]);
-        assert.equal(plus[key]-minus[key],name===key.toUpperCase() ? parent.size : 0);
+    for (const [i,{minus,plus}] of axes.entries()) {
+      for (const [end,sign] of [[minus,-1],[plus,1]]) {
+        const endpoint = vectorAt([0,0,0]).setComponent(i,sign*2**26).sub(target);
+        assert.ok(Math.abs((end.x-500)/scale-endpoint.dot(right))<1e-7);
+        assert.ok(Math.abs((380-end.y)/scale-endpoint.dot(up))<1e-7);
       }
     }
   }
 });
 
+test("L0 axes clip to the view for both central and deep off-centre projections", () => {
+  const frame = {x:500,y:300,w:800,h:400};
+  const across = clipAxis(frame,{x:1500,y:300},frame,10);
+  assert.deepEqual(across.minus,{x:110,y:300});
+  assert.deepEqual(across.plus,{x:890,y:300});
+  const vertical = clipAxis({x:500,y:1e13},{x:500,y:1e14},frame);
+  assert.ok(vertical.hi<0);
+  assert.ok(Math.abs(vertical.minus.y-100)<.01 && Math.abs(vertical.plus.y-500)<.01);
+  assert.equal(clipAxis({x:-1e13,y:30},{x:1e14,y:30},frame),null);
+});
+
+test("Each visible edge gets just one depth gradient stroke", () => {
+  const grid = projectGrid({center3:zero,size:2},5,zero,({x,y,z})=>({x:x+4,y:y+4,z}));
+  let count = 0;
+  const ctx = {
+    save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},
+    createLinearGradient(){ return {stops:[],addColorStop(t){ this.stops.push(t) }} },
+    stroke(){ assert.deepEqual(this.strokeStyle.stops,[0,1]); count++ }
+  };
+  drawEdges(ctx,grid,1,10,10);
+  assert.equal(count,54);
+});
+
 test("Front and rear edges reverse brightness when the camera turns around", () => {
   const parent = {center3:zero,size:256};
   for (const sign of [1,-1]) {
-    const {lines,origin,axes} = projectGrid(parent,3,zero,p=>({x:p.x,y:p.y,z:sign*p.z}));
-    assert.equal(origin.light,.5);
-    assert.equal(axes[2].plus.light,sign===1 ? 0 : 1);
-    assert.equal(axes[2].minus.light,sign===1 ? 1 : 0);
-    for (const {a,b} of lines) assert.equal(Math.sign(a.light-b.light),Math.sign(b.z-a.z));
+    const {lines} = projectGrid(parent,3,zero,p=>({x:p.x,y:p.y,z:sign*p.z}));
+    for (const {a,b} of lines) {
+      assert.equal(a.light,.5-a.z/parent.size);
+      assert.equal(b.light,.5-b.z/parent.size);
+    }
   }
 });
 
