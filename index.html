@@ -20,13 +20,10 @@
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
-    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
-    <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
     <symbol id="gh" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8A11.5 11.5 0 0 0 8.4 23.2c.58.1.79-.25.79-.55v-2.15c-3.2.69-3.87-1.35-3.87-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.75 2.69 1.25 3.35.96.11-.74.41-1.25.74-1.54-2.55-.28-5.24-1.27-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.39-5.26 5.67.42.36.78 1.06.78 2.14v3.14c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4c0-.6-.5-1-1-1H4c-.55 0-1 .4-1 1v10c0 .5.4 1 1 1h1"/></symbol>
-    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v5m0-9v.7"/></symbol>
-    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/></symbol>
+    <symbol id="rotate" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/><path d="m10.5 9 4 3-4 3z" fill="currentColor"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z" fill="currentColor"/></symbol>
     <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
@@ -37,13 +34,14 @@
   </svg>
   <a href="#specifications" class="skip">Skip to specifications</a>
   <div class="universe" id="globe">
+    <span id="explorer" aria-hidden="true"></span>
     <canvas id="stars" aria-hidden="true"></canvas>
     <header>
       <div class="wrap header-row">
-        <a class="brand" href="./" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID</a>
+        <a class="brand" href="#explorer" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID <span>Uniform GeoLocation ID</span></a>
         <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
         <nav aria-label="Main" id="nav">
-          <a href="#globe" aria-current="page">Globe</a>
+          <a href="#explorer" aria-current="page">Explorer</a>
           <a href="#specifications">Specifications</a>
           <a href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener">Illustrated guide <svg><use href="#out"/></svg></a>
           <a href="https://github.com/yankailab/uglid" class="git" target="_blank" rel="noopener"><svg><use href="#gh"/></svg> GitHub</a>
@@ -51,84 +49,61 @@
       </div>
     </header>
     <main class="wrap" id="intro">
-      <section class="hero" aria-label="UGLID introduction">
-        <div class="intro">
-          <div class="eyebrow">Draft 1.3</div>
-          <h1>Uniform<br>GeoLocation <span>ID</span></h1>
-          <p>UGLID gives every cube in a 3D grid around Earth a unique 128-bit address. Pick a point on Earth to see which of eight child cells contains it at each split.</p>
-          <div class="actions">
-            <a class="button primary" href="#explorer"><svg><use href="#box"/></svg>Voxel explorer<svg><use href="#out"/></svg></a>
-            <a class="button" href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener"><svg><use href="#book"/></svg>Illustrated guide</a>
+      <div class="explorer-intro">
+        <div class="eyebrow">Draft 1.3</div>
+        <h1>Voxel explorer</h1>
+        <p>Pick a point on Earth. Follow the blue cell through each split to see how its 128-bit address changes.</p>
+      </div>
+      <div id="scene" role="region" aria-label="Interactive Earth and child cells">
+        <span id="expanded-level"></span>
+        <div id="map">
+          <div class="halo"></div>
+          <canvas id="earth" aria-hidden="true"></canvas>
+          <canvas id="planet" aria-hidden="true"></canvas>
+          <canvas id="markers" tabindex="0" role="application" aria-label="Pick a point on Earth. Drag or use arrows to rotate. Scroll, pinch or use plus and minus to change level. Enter opens the address."></canvas>
+        </div>
+        <div class="tools" aria-label="View controls" role="group">
+          <button id="spin"><svg><use href="#rotate"/></svg></button>
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+          <button id="recenter" title="Centre Earth on the selected point at L5"><svg><use href="#target"/></svg><span>Earth view</span></button>
+          <button id="spread" aria-pressed="false" title="Separate the eight cells" aria-label="Separate the eight cells"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="15" y="2" width="7" height="7" rx="1"/><rect x="2" y="15" width="7" height="7" rx="1"/><rect x="15" y="15" width="7" height="7" rx="1"/></svg><span>Separate</span></button>
+          <button id="enlarge" title="Expand explorer" aria-label="Expand explorer" aria-expanded="false"><svg><use href="#expand"/></svg></button>
+        </div>
+        <p class="hint">Drag to rotate · Scroll or pinch to change level</p>
+      </div>
+      <section class="trace-card" aria-label="Voxel controls">
+        <div class="trace-source">
+          <div class="eyebrow"><i class="pin"></i>Selected point</div>
+          <div id="path-name"></div>
+          <div class="links">
+            <button class="read" id="edit-point">Edit coordinates</button>
+            <button class="read" id="local-point">Edit XY &amp; Z</button>
           </div>
         </div>
-        <div id="scene" role="region" aria-label="Interactive Earth">
-          <div class="trace-top">
-            <div><img src="assets/mark.svg" alt="" width="32" height="32"> UGLID <span>Voxel explorer</span></div>
-            <button id="exit-path">Back to globe <svg><use href="#cross"/></svg></button>
+        <div class="trace-level">
+          <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
+          <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
+          <div class="path-labels">
+            <button id="path-root" title="Show the eight children of the root">Root split</button>
+            <button id="path-metre">L27 · 1 m</button>
+            <button id="path-leaf">L40</button>
           </div>
-          <div id="map">
-            <div class="halo"></div>
-            <canvas id="earth" aria-hidden="true"></canvas>
-            <canvas id="planet" aria-hidden="true"></canvas>
-            <canvas id="markers" tabindex="0" role="application" aria-label="Choose a point on Earth. Drag or use arrows to rotate. Scroll or pinch to zoom. Enter selects the centre of the view."></canvas>
-            <div id="locator" hidden>
-              <svg id="leader" aria-hidden="true"><path/></svg>
-              <button id="callout" aria-label="Explore the selected point">
-                <span class="place"><i class="pin"></i><strong></strong><svg><use href="#out"/></svg></span>
-                <span class="address"></span>
-              </button>
-            </div>
+          <div class="path-actions">
+            <button id="step-out" class="button" title="Previous split" aria-label="Previous split"><svg><use href="#forward"/></svg></button>
+            <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Play splits</span></button>
+            <button id="step-in" class="button" title="Next split" aria-label="Next split"><svg><use href="#forward"/></svg></button>
           </div>
-          <div class="tools" aria-label="Globe controls" role="group">
-            <button id="spin"><svg><use href="#pause"/></svg></button>
-            <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
-            <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
-            <button id="recenter" title="Reset view" aria-label="Reset view"><svg><use href="#reset"/></svg></button>
-            <button id="spread" aria-pressed="false" title="Separate the eight cells" aria-label="Separate the eight cells"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="15" y="2" width="7" height="7" rx="1"/><rect x="2" y="15" width="7" height="7" rx="1"/><rect x="15" y="15" width="7" height="7" rx="1"/></svg><span>Separate</span></button>
-            <button id="enlarge" title="Expand globe" aria-label="Expand globe" aria-expanded="false"><svg><use href="#expand"/></svg></button>
+        </div>
+        <div class="trace-result">
+          <div id="octant-row" role="status">
+            <b id="octant"></b>
+            <span class="bits"><span>X <b></b></span><span>Y <b></b></span><span>Z <b></b></span></span>
           </div>
-          <section class="trace-card" aria-label="Voxel controls">
-            <div class="trace-source">
-              <div class="eyebrow"><i class="pin"></i>Selected point</div>
-              <div id="path-name"></div>
-              <div class="links">
-                <button class="read" id="new-point">Pick on Earth</button>
-                <button class="read" id="local-point">Edit XY &amp; Z</button>
-              </div>
-            </div>
-            <div class="trace-level">
-              <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
-              <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
-              <div class="path-labels">
-                <button id="path-root" title="Show the eight children of the root">Root split</button>
-                <button id="path-metre">L27 · 1 m</button>
-                <button id="path-leaf">L40</button>
-              </div>
-              <div class="path-actions">
-                <button id="step-out" class="button" title="Previous split" aria-label="Previous split"><svg><use href="#forward"/></svg></button>
-                <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Play splits</span></button>
-                <button id="step-in" class="button" title="Next split" aria-label="Next split"><svg><use href="#forward"/></svg></button>
-              </div>
-            </div>
-            <div class="trace-result">
-              <div id="octant-row" role="status">
-                <b id="octant"></b>
-                <span class="bits"><span>X <b></b></span><span>Y <b></b></span><span>Z <b></b></span></span>
-              </div>
-              <button class="copy" id="copy-id" title="Copy canonical UGLID" aria-label="Copy canonical UGLID"><code id="path-id"></code><svg><use href="#copy"/></svg></button>
-              <button class="read" id="details">Address &amp; Morton path <svg><use href="#forward"/></svg></button>
-            </div>
-            <p>Drag to orbit. Scroll or pinch to change level.</p>
-          </section>
+          <button class="copy" id="copy-id" title="Copy canonical UGLID" aria-label="Copy canonical UGLID"><code id="path-id"></code><svg><use href="#copy"/></svg></button>
+          <button class="read" id="details">Address &amp; Morton path <svg><use href="#forward"/></svg></button>
         </div>
       </section>
-      <form id="coordinates">
-        <div class="form-title"><svg><use href="#target"/></svg><div><h2>Choose a point</h2><span>WGS 84 coordinates</span></div></div>
-        <label>Latitude (°)<input id="latitude" type="number" step="any" min="-90" max="90" value="40.7128" required></label>
-        <label>Longitude (°)<input id="longitude" type="number" step="any" min="-180" max="180" value="-74.006" required></label>
-        <label>Height (m)<input id="height" title="Ellipsoidal height in metres" type="number" step="any" min="-20000" max="60000000" value="0" required></label>
-        <button type="submit" id="go">Explore point <svg><use href="#forward"/></svg></button>
-      </form>
       <noscript>Enable JavaScript to explore the globe and voxel grid.</noscript>
     </main>
   </div>
@@ -173,6 +148,18 @@
     <a href="https://github.com/yankailab/uglid">GitHub <svg><use href="#out"/></svg></a>
   </div></footer>
 
+  <dialog id="position-dialog" aria-labelledby="position-title">
+    <form id="coordinates" class="sheet">
+      <div class="sheet-head">
+        <h2 id="position-title">WGS 84 coordinates</h2>
+        <button type="button" aria-label="Close" id="close-position"><svg><use href="#cross"/></svg></button>
+      </div>
+      <label>Latitude (°)<input id="latitude" type="number" step="any" min="-90" max="90" value="40.7128" required></label>
+      <label>Longitude (°)<input id="longitude" type="number" step="any" min="-180" max="180" value="-74.006" required></label>
+      <label>Ellipsoidal height (m)<input id="height" title="Ellipsoidal height in metres" type="number" step="any" min="-20000" max="60000000" value="0" required></label>
+      <button type="submit" class="button primary" id="go">Apply point <svg><use href="#forward"/></svg></button>
+    </form>
+  </dialog>
   <dialog id="panel" aria-labelledby="panel-title">
     <div class="sheet">
       <div class="sheet-head"><h2 id="panel-title"></h2><button aria-label="Close" id="close"><svg><use href="#cross"/></svg></button></div>

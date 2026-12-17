@@ -3,6 +3,7 @@ import { wgs84ToECEF } from "./uglid.js";
 import { pickSurface } from "./pick.js";
 
 export const equator = 6378137;
+const pole = wgs84ToECEF(90,0)[2];
 const origin = new THREE.Vector3();
 const north = new THREE.Vector3(0, 0, 1);
 
@@ -28,7 +29,7 @@ function makeEarth(invalidate) {
     transparent: true,
     uniforms: {
       terrain: { value: map("earth") }, lights: { value: map("lights") },
-      visibility: { value: 1 }, grid: { value: 1 },
+      visibility: { value: 1 },
     },
     vertexShader: `
       varying vec3 viewNormal;
@@ -40,7 +41,7 @@ function makeEarth(invalidate) {
       }`,
     fragmentShader: `
       uniform sampler2D terrain, lights;
-      uniform float visibility, grid;
+      uniform float visibility;
       varying vec3 viewNormal;
       varying vec2 coords;
       void main() {
@@ -61,7 +62,7 @@ function makeEarth(invalidate) {
         vec2 lines = coords * vec2(24.,12.);
         vec2 d = abs(fract(lines + .5) - .5) / max(fwidth(lines), vec2(.00001));
         float rule = 1. - smoothstep(.02,.84,min(d.x,d.y));
-        color = mix(color,vec3(.57,.86,1.),.175*rule*grid*smoothstep(.08,.3,n.z));
+        color = mix(color,vec3(.57,.86,1.),.0875*rule*smoothstep(.08,.3,n.z));
         gl_FragColor = vec4(color, visibility);
       }`,
   });
@@ -130,6 +131,8 @@ export function createWorld(canvas, fallback, invalidate) {
 
   let width, height;
   const target = new THREE.Vector3(), vector = new THREE.Vector3();
+  const right = new THREE.Vector3(), up = new THREE.Vector3();
+  const halo = document.querySelector(".halo");
   function project(point) {
     const p = vector.copy(point).project(camera);
     return {x:(p.x+1)*width/2, y:(1-p.y)*height/2, z:p.z};
@@ -137,11 +140,43 @@ export function createWorld(canvas, fallback, invalidate) {
 
   let view;
   function pick(x,y) {
-    if (!view || !view.pickable) return null;
-    const {center,planetRadius,lat,lon,clip} = view;
-    const dx = x-center.x, dy = center.y-y;
-    if (dx*dx+dy*dy > clip*clip) return null;
-    return pickSurface(dx/planetRadius,dy/planetRadius,lat,lon);
+    if (!view) return null;
+    const {center,planetRadius,lat,lon} = view;
+    return pickSurface((x-center.x)/planetRadius,(center.y-y)/planetRadius,lat,lon);
+  }
+
+  // The radius of an axis-aligned cube projected onto a screen axis equals
+  // half its side times the sum of the absolute axis components. Fit its
+  // union with the ellipsoid, then ease into a close-up from L5 to L6.
+  function frame({viewCenter,viewSize,spread},spacing,polarRadius) {
+    const side = viewSize*(1+spacing)/2;
+    const globe = spread ? 0 : THREE.MathUtils.smoothstep(viewSize,2**22,2**23);
+    function bounds(axis,pixels,radius) {
+      const mid = axis.dot(viewCenter);
+      const extent = side*.5*axis.manhattanLength();
+      const lo = mid-extent, hi = mid+extent;
+      return {axis,mid,pixels:pixels*.92,
+        min:lo-globe*Math.max(0,lo+radius),
+        max:hi+globe*Math.max(0,radius-hi)};
+    }
+    const horizontal = bounds(right,width,equator);
+    const vertical = bounds(up,height,polarRadius);
+    const scale = Math.min(.65*Math.min(width,height)/side,
+      horizontal.pixels/(horizontal.max-horizontal.min),
+      vertical.pixels/(vertical.max-vertical.min));
+
+    // Use spare space to keep Earth centred as the selected octant changes.
+    // At close range retain the exact local centre for precision.
+    target.copy(viewCenter);
+    if (globe > 0) {
+      const bias = globe*Math.min(1,2**23/viewSize);
+      for (const {axis,mid,pixels,min,max} of [horizontal,vertical]) {
+        const half = pixels/(2*scale);
+        const focus = THREE.MathUtils.clamp(mid*(1-bias),max-half,min+half);
+        target.addScaledVector(axis,focus-mid);
+      }
+    }
+    return scale;
   }
 
   // Browsers without WebGL2 use the same projected geometry on the overlay.
@@ -178,25 +213,25 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx, w, h, lat, lon, radius, frame, split, exploring, moving}) {
+  function draw({ctx,w,h,lat,lon,split,moving}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
       renderer?.setSize(w,h,false);
     }
-    // Subtract the parent's centre in double precision before uploading to
-    // the GPU. At L40 a cube is only 0.122 mm wide, even near Earth's limb.
-    const {parent,level,octant,children,point,spread} = split;
-    const spacing = exploring && spread ? 1.47 : 1;
-    const size = exploring ? split.viewSize : 2*equator;
-    const scale = exploring ? Math.min(w,h)*.52/(size*(1+spacing)/2) : radius/equator;
-    // A separated child no longer coincides with its geographical position.
-    const opacity = !exploring ? 1 : spread ? 0 : THREE.MathUtils.clamp((6.8-level)/1.8,0,1);
+    const {parent,octant,children,point,spread,viewSize} = split;
+    const spacing = spread ? 1.47 : 1;
+    const s = Math.sin(lat), c = Math.cos(lat);
+    const direction = vector.set(c*Math.cos(lon),c*Math.sin(lon),s);
+    right.set(-Math.sin(lon),Math.cos(lon),0);
+    up.crossVectors(direction,right);
+    const polarRadius = Math.hypot(equator*s,pole*c);
+    const scale = frame(split,spacing,polarRadius);
+    const level = 28-Math.log2(viewSize);
+    // Separated children no longer coincide with their geographic position.
+    const opacity = spread ? 0 : THREE.MathUtils.clamp((6.8-level)/1.8,0,1);
     const half = h / (2*scale);
-    if (exploring) target.copy(split.viewCenter);
-    else target.copy(origin);
-    const distance = Math.max(half*4, opacity ? equator*3 : 0);
-    const direction = vector.set(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat));
+    const distance = Math.max(half*4,opacity ? Math.abs(target.dot(direction))+equator*1.1 : 0);
     camera.position.copy(direction).multiplyScalar(distance);
     camera.lookAt(origin);
     camera.top = half;
@@ -210,65 +245,53 @@ export function createWorld(canvas, fallback, invalidate) {
 
     const center = project(target.clone().negate());
     const planetRadius = equator*scale;
-    const clip = exploring ? Infinity : frame;
-    view = {center,planetRadius,lat,lon,clip,pickable:opacity>.38 && spacing===1};
-    const diameter = 2*Math.min(planetRadius,clip);
-    canvas.style.clipPath = exploring ? "none" : "circle(" + frame + "px at center)";
-    const halo = document.querySelector(".halo");
+    view = opacity>.38 ? {center,planetRadius,lat,lon} : null;
+    const diameter = 2*planetRadius;
     for (const layer of [halo,fallback]) {
       layer.hidden = !opacity || (layer === fallback && !!renderer);
       if (layer.hidden) continue;
       layer.style.left = center.x+"px";
       layer.style.top = center.y+"px";
-      layer.style.width = layer.style.height = diameter+"px";
+      layer.style.width = diameter+"px";
+      layer.style.height = 2*polarRadius*scale+"px";
       layer.style.opacity = opacity;
     }
     if (renderer) {
       earth.visible = opacity > 0;
       earth.position.copy(target).negate();
       earth.material.uniforms.visibility.value = opacity;
-      earth.material.uniforms.grid.value = exploring ? .5 : 1;
     } else if (opacity) {
-      software?.draw(lat,lon,diameter,Math.max(1,planetRadius/clip),moving);
+      software?.draw(lat,lon,diameter,1,moving);
     }
+    // Subtract the target in double precision before uploading to the GPU.
+    // At L40 a cube is only 0.122 mm wide, even near Earth's limb.
     const position = point.clone().sub(target);
-    const original = project(position);
-    const visible = exploring || (original.z < -.003 && Math.hypot(original.x-w/2,original.y-h/2)<frame);
     const labels = [];
-    if (!renderer && !exploring) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(w/2,h/2,frame,0,2*Math.PI);
-      ctx.clip();
-    }
     for (const child of children) {
       const i = child.octant;
       const box = boxes[i];
       const selected = i === octant;
-      box.visible = visible;
-      if (!visible) continue;
       const offset = vector.fromArray(child.center).sub(parent.center3).multiplyScalar(spacing-1);
       box.position.fromArray(child.center).sub(target).add(offset);
       if (selected) position.add(offset);
       box.scale.setScalar(child.size);
       const uniforms = box.material.uniforms;
-      uniforms.alpha.value = selected ? (exploring ? .54 : .35) : (exploring ? .055 : .018);
+      uniforms.alpha.value = selected ? .54 : .055;
       uniforms.highlight.value = selected ? 1 : .045;
       uniforms.tint.value.set("#008BC8").convertLinearToSRGB();
       const outline = box.children[0];
       outline.material.color.set(selected ? "#9df6ff" : "#81cfff");
-      outline.material.opacity = selected ? 1 : (exploring ? .61 : .36);
+      outline.material.opacity = selected ? 1 : .61;
       box.renderOrder = selected ? 3 : 1;
       outline.renderOrder = selected ? 4 : 2;
       labels.push({...project(box.position),i});
     }
     if (renderer) renderer.render(scene,camera);
-    else if (visible) {
+    else {
       for (const [i,box] of boxes.entries()) if (i !== octant) wire(ctx,box,false);
       wire(ctx,boxes[octant],true);
     }
-    if (!renderer && !exploring) ctx.restore();
-    return {visible,labels,marker:project(position)};
+    return {labels,marker:project(position)};
   }
   return {draw, pick};
 }

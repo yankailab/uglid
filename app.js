@@ -2,7 +2,7 @@ import { createGlobe, length } from "./globe.js";
 
 const $ = id => document.getElementById(id);
 const panel = $("panel"), content = $("content");
-const globe = createGlobe(details,copy);
+createGlobe(details,copy);
 
 function el(tag, text, className) {
   const item = document.createElement(tag);
@@ -90,7 +90,7 @@ const enlarge = $("enlarge");
 enlarge.onclick = () => {
   const expanded = document.body.classList.toggle("expanded");
   enlarge.setAttribute("aria-expanded",expanded);
-  enlarge.title = expanded ? "Exit expanded view" : "Expand globe";
+  enlarge.title = expanded ? "Exit expanded view" : "Expand explorer";
   enlarge.setAttribute("aria-label",enlarge.title);
   enlarge.querySelector("use").setAttribute("href",expanded ? "#cross" : "#expand");
 };
@@ -103,8 +103,7 @@ document.addEventListener("click",event => {
   nav(menu.contains(event.target) && !$("nav").classList.contains("visible"));
 });
 document.addEventListener("keydown",event => {
-  if (event.key === "Escape" && !panel.open) {
-    if (document.body.classList.contains("tracing")) { globe.exitPath(); return }
+  if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
     if (document.body.classList.contains("expanded")) enlarge.click();
     nav(false);
   }
