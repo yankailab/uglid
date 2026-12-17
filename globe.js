@@ -1,6 +1,7 @@
 import { createWorld, vectorAt } from "./earth.js";
 import { cellHierarchy, childCells, fromECEF, wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
 import { openLocalEditor } from "./local.js";
+import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
 
 const rad = Math.PI / 180;
 const tau = Math.PI * 2;
@@ -79,7 +80,7 @@ export function createGlobe(showDetails,copy) {
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
-  let pan = null, zoom = null;
+  let pan = null, zoom = null, fixedScale = null;
   let ctx,w,h,frame,drag,pinch,transition;
   let auto = false, playing = false;
   let visible = false, dirty = true, lastFrame = 0;
@@ -87,6 +88,7 @@ export function createGlobe(showDetails,copy) {
 
   function setPan(focus) {
     zoom = null;
+    if (!focus) fixedScale = null;
     if (Boolean(pan) !== Boolean(focus)) back.hidden = !focus;
     pan = focus;
     dirty = true;
@@ -121,11 +123,10 @@ export function createGlobe(showDetails,copy) {
     ctx.restore();
   }
 
-  function labelCells(labels,point,inset) {
+  function labelCells(labels,used,inset,axes) {
     // Project each centre and make small label offsets only when two labels
     // coincide or the selected point would be hidden at this orientation.
-    const used = [point];
-    const r = Math.min(w,h) < 360 ? 10 : 12;
+    const r = Math.min(w,h) < 400 ? 10 : 12;
     ctx.save();
     ctx.font = "600 " + (r+1) + "px monospace";
     ctx.textAlign = "center";
@@ -136,7 +137,8 @@ export function createGlobe(showDetails,copy) {
       const selected = p.i === split.octant;
       let x = p.x, y = p.y;
       for (let j=0; j<32; j++) {
-        if (used.every(q => Math.hypot(x-q.x,y-q.y) > 2*r+4) &&
+        if ((j>=16 || clearOfAxes(axes,x,y,r)) &&
+            used.every(q => Math.hypot(x-q.x,y-q.y) > 2*r+4) &&
             (!inset || Math.hypot(x-inset.x,y-inset.y)>inset.r+r+2)) break;
         const angle = j * Math.PI/4;
         const d = (1+Math.floor(j/8)) * (2*r+6);
@@ -169,7 +171,7 @@ export function createGlobe(showDetails,copy) {
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
     const panning = !!drag?.pan && drag.moved && fingers.size===1;
-    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom});
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale});
     if (zoom) {
       // Keep the final focus as a normal pan after the gesture settles.
       pan = view.focus;
@@ -184,11 +186,14 @@ export function createGlobe(showDetails,copy) {
       ctx.arc(x,y,r+1,0,tau);
       ctx.clip("evenodd");
     }
+    for (const {grid,opacity} of view.grids) drawEdges(ctx,grid,opacity,w,h);
     // Ease out the old digits and in the new ones as subdivisions appear.
     if (transition?.automatic && !motion.matches) {
       ctx.globalAlpha = .25 + .75*Math.abs(2*transition.blend-1);
     }
-    labelCells(view.labels,view.marker,view.inset);
+    const active = view.grids.find(layer=>layer.labelled);
+    const used = active ? drawAxes(ctx,active.grid,view.marker,view.inset,w,h) : [view.marker];
+    labelCells(view.labels,used,view.inset,active?.grid.axes ?? []);
     ctx.globalAlpha = 1;
     const {x,y} = view.marker;
     if (x>=-24 && y>=-24 && x<=w+24 && y<=h+24) pin(view.marker);
@@ -223,6 +228,7 @@ export function createGlobe(showDetails,copy) {
 
   function levelAt(level,animate=true,{recenter=false,anchor=null}={}) {
     level = clamp(level,1,40);
+    fixedScale = null;
     playing = false;
     const from = split, fromFocus = pan;
     if (recenter || (!anchor && level<panLevel)) setPan(null);
@@ -292,11 +298,19 @@ export function createGlobe(showDetails,copy) {
     lat = (position.lat < 0 ? -25 : 25)*rad;
     dirty = true;
   }
-  function choose(point,overview) {
+  function choose(point,xy) {
     setAuto(false);
     position = {h:0,...point};
     xyz = wgs84ToECEF(position.lat,position.lon,position.h);
-    levelAt(split.level,!overview,{recenter:true});
+    // Keep the surface under the tap fixed, even mid-zoom or after a long
+    // pan. The new parent supplies depth, while the map keeps its projection.
+    const anchor = split.level>=panLevel && world.anchorAt(...xy);
+    if (anchor) {
+      levelAt(split.level,false,{anchor});
+      fixedScale = anchor.scale;
+    } else {
+      levelAt(split.level,!world.inOverview(...xy),{recenter:true});
+    }
   }
 
   function localPoint(point,level) {
@@ -378,6 +392,7 @@ export function createGlobe(showDetails,copy) {
   // Fill the entire hero, but place the optical centre in the clear area
   // between the panel, toolbar and edges. The expanded view uses the same math.
   const resize = new ResizeObserver(() => {
+    fixedScale = null;
     const map = scene.getBoundingClientRect(), safe = framing.getBoundingClientRect();
     w = scene.clientWidth;
     h = scene.clientHeight;
@@ -487,7 +502,7 @@ export function createGlobe(showDetails,copy) {
       if (dirty && pan) draw();
       const xy = locationOnCanvas(event);
       const point = world.pick(...xy);
-      if (point) choose(point,world.inOverview(...xy));
+      if (point) choose(point,xy);
     }
     dirty = true;
   }
