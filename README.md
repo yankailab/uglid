@@ -6,7 +6,7 @@
 
 The homepage opens directly in the voxel explorer. Pick a point on Earth or use **Edit coordinates** to enter a WGS 84 position. At every split, the eight children fit together inside their parent cube. The orange dot marks your point and the blue cube contains it. Scroll or pinch to move through the levels. **Earth view** returns to L5 with your point selected.
 
-Try **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** to see streets and rooftops beneath the cells in New York. Drag the map with a mouse or one finger to explore nearby blocks. Click or tap to select a new point at the same level, or choose **Back to point** to return to your selection. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
+Try **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** to see streets and rooftops beneath the cells in New York. Drag the map to explore nearby blocks. To zoom in on a building, place the pointer over its roof and scroll, or spread two fingers with the roof between them. Click or tap to select a new point, or choose **Back to point** to return to your selection. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
 
 **Edit XY & Z** moves the point within an 8 m cube. **Address & Morton path** shows the XYZ bits, grid indices and copyable 128-bit key.
 

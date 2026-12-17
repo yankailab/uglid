@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { equator, panFrom, vectorAt } from "./earth.js";
+import { equator, panFrom, vectorAt, zoomAnchor, zoomFocus } from "./earth.js";
 import { pickSurface } from "./pick.js";
 import { wgs84ToECEF } from "./uglid.js";
 
@@ -48,5 +48,36 @@ test("Long drags keep the map centre inside the projected WGS 84 limb", () => {
       const target = move(x,y);
       assert.ok(pickSurface(target.dot(right)/equator,target.dot(up)/equator,lat,0));
     }
+  }
+});
+
+test("Off-centre wheel zoom holds the same WGS 84 location through an animated split", () => {
+  const lat = 25*rad, lon = -58*rad;
+  const {right,up} = camera(lat,lon);
+  const frame = {x:935.25,y:388.5};
+  const target = vectorAt(wgs84ToECEF(40.7128,-74.006));
+  const start = panFrom(target,right,up,1.8)(-90,38);
+  const anchor = zoomAnchor(start,right,up,frame,1.8,812,301);
+  const before = pickSurface(anchor.u/equator,anchor.v/equator,lat,lon);
+  const parent = target.clone().add(vectorAt([64,-64,64]));
+  for (const scale of [1.8,2.1,2.7,3.6,14.4,.9]) {
+    const focus = zoomFocus(parent,right,up,frame,scale,anchor);
+    const x = focus.dot(right)+(812-frame.x)/scale;
+    const y = focus.dot(up)+(frame.y-301)/scale;
+    const p = pickSurface(x/equator,y/equator,lat,lon);
+    assert.ok(Math.abs(p.lat-before.lat)<1e-10 && Math.abs(p.lon-before.lon)<1e-10);
+  }
+});
+
+test("A moving pinch midpoint carries the original point through release", () => {
+  const {right,up} = camera(.4,-1);
+  const frame = {x:195,y:146};
+  const target = vectorAt(wgs84ToECEF(40.7128,-74.006));
+  const anchor = zoomAnchor(target,right,up,frame,.75,135,110);
+  for (const [x,y,scale] of [[147,106,.85],[153,102,1.25],[153,102,1.5]]) {
+    const focus = zoomFocus(target,right,up,frame,scale,{...anchor,x,y});
+    const px = frame.x+(anchor.u-focus.dot(right))*scale;
+    const py = frame.y-(anchor.v-focus.dot(up))*scale;
+    assert.ok(Math.hypot(px-x,py-y)<1e-7);
   }
 });
