@@ -166,7 +166,13 @@ function inspect(cell, back) {
     el("small",source + " · " + (cell.snapshotTime ? "Snapshot · " + timestamp(cell.snapshotTime) : timestamp(cell.time))),
     el("h3","Voxel address"),el("p","Level " + cell.level + " · " + dimension + " per side"),
     copyField(cell.id,"UGLID"),el("small","128-bit wire ID and row key"),copyField(cell.hex,"hexadecimal key"));
-  const locate = el("button","Locate on globe","button primary");
+  if (back) {
+    const path = el("button","Show cell hierarchy","button primary");
+    path.prepend(icon("box"));
+    path.onclick = () => { panel.close(); globe.follow(cell) };
+    content.append(path);
+  }
+  const locate = el("button","Locate on globe",back ? "read" : "button primary");
   locate.prepend(icon("target"));
   locate.onclick = () => {
     panel.close();
@@ -257,6 +263,7 @@ document.addEventListener("click",event => {
 });
 document.addEventListener("keydown",event => {
   if (event.key === "Escape" && !panel.open) {
+    if (document.body.classList.contains("tracing")) { globe.exitPath(); return }
     if (document.body.classList.contains("expanded")) enlarge.click();
     nav(false);
   }

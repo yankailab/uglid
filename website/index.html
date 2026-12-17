@@ -8,8 +8,10 @@
   <title>UGLID · Uniform GeoLocation ID</title>
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <link rel="preload" as="font" href="assets/space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" href="assets/lights.jpg">
-  <link rel="preload" as="image" href="assets/earth.jpg">
+  <link rel="preload" as="image" href="assets/lights.jpg" crossorigin>
+  <link rel="preload" as="image" href="assets/earth.jpg" crossorigin>
+  <link rel="modulepreload" href="assets/three/three.module.min.js">
+  <link rel="modulepreload" href="assets/three/three.core.min.js">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -52,17 +54,22 @@
         <div class="intro">
           <div class="eyebrow">Draft 1.3</div>
           <h1>Uniform<br>GeoLocation <span>ID</span></h1>
-          <p>UGLID divides the space around Earth into cubes. Each cube has a unique 128-bit address for mapping, tracking and querying occupancy.</p>
+          <p>UGLID gives every cube in a 3D grid around Earth a unique 128-bit address. Select a marker to follow its path from the root to the occupied cell.</p>
           <div class="actions">
             <a class="button primary" href="explorer/"><svg><use href="#box"/></svg>Voxel explorer<svg><use href="#out"/></svg></a>
             <a class="button" href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener"><svg><use href="#book"/></svg>Illustrated guide</a>
           </div>
         </div>
         <div id="scene" role="region" aria-label="Interactive Earth">
+          <div class="trace-top">
+            <div><img src="assets/mark.svg" alt="" width="32" height="32"> UGLID <span>Cell hierarchy</span></div>
+            <button id="exit-path">Back to globe <svg><use href="#cross"/></svg></button>
+          </div>
           <div id="map">
             <div class="halo"></div>
             <canvas id="earth" aria-hidden="true"></canvas>
-            <canvas id="markers" tabindex="0" role="application" aria-label="Occupied UGLID cells. Drag or use arrow keys to rotate. Use plus and minus to zoom. Press Enter to inspect a cell."></canvas>
+            <canvas id="planet" aria-hidden="true"></canvas>
+            <canvas id="markers" tabindex="0" role="application" aria-label="Occupied UGLID cells. Drag or use arrows to rotate. Scroll, pinch or press plus and minus to zoom. Press Enter to follow a cell from the root."></canvas>
             <div id="locator" hidden>
               <svg id="leader" aria-hidden="true"><path/></svg>
               <button id="callout" aria-label="Inspect the highlighted voxel">
@@ -78,6 +85,28 @@
             <button id="recenter" title="Reset view" aria-label="Reset view"><svg><use href="#reset"/></svg></button>
             <button id="enlarge" title="Expand globe" aria-label="Expand globe" aria-expanded="false"><svg><use href="#expand"/></svg></button>
           </div>
+          <section class="trace-card" aria-label="Selected cell hierarchy">
+            <div class="trace-source">
+              <div class="eyebrow"><i class="marker"></i><span id="path-kind"></span></div>
+              <h2 id="path-name"></h2>
+              <button class="read" id="report">View report <svg><use href="#out"/></svg></button>
+            </div>
+            <div class="trace-level">
+              <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
+              <input type="range" min="0" max="18" step="1" value="0" id="depth" aria-label="Cell level">
+              <div class="path-labels">
+                <button id="path-root">L0 · Root</button>
+                <button id="path-leaf"></button>
+              </div>
+              <code id="path-id"></code>
+            </div>
+            <div class="path-actions">
+              <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Play path</span></button>
+              <button id="step-out" class="button" title="Parent cell" aria-label="Parent cell"><svg><use href="#forward"/></svg></button>
+              <button id="step-in" class="button" title="Child cell" aria-label="Child cell"><svg><use href="#forward"/></svg></button>
+            </div>
+            <p>Drag to orbit. Scroll or pinch to zoom through the nested cells.</p>
+          </section>
         </div>
       </section>
       <div class="observations">
@@ -150,6 +179,7 @@
     <p>The <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php">USGS earthquake feed</a> is checked every minute. Each 8.192 km cell (L14) contains one or more reported epicentres in that window. These are historical events. If the feed is unavailable, a dated snapshot shows a past 24-hour window.</p>
     <small id="seismic-status"></small>
     <h3>Mapping and imagery</h3>
+    <p>Select a marker to see the nested grid. Each wireframe encloses the selected report at one level. The final cube is the smallest cell indexed by that feed. The globe fades at close range to reveal the grid. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
     <p>Both layers use WGS 84 latitude and longitude at ellipsoidal height zero. Markers are enlarged for visibility. Counts show distinct occupied cells per layer. Timestamps are UTC.</p>
     <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/Space-Grotesk-OFL.txt">Space Grotesk license</a>.</p>
   </template>

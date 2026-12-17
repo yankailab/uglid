@@ -4,7 +4,9 @@
 
 **[Explore the live globe](https://yankailab.github.io/uglid/)** · [Voxel explorer](https://yankailab.github.io/uglid/explorer/) · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
 
-On the globe, select a blue cube to see shared vehicles available at stations or parking zones in that cell. Orange cubes mark earthquake epicentres reported by USGS in a 24-hour window. **Browse cells** lets you search by location or UGLID and copy the 128-bit key. Coverage depends on the [public feeds](website/README.md).
+Blue cubes show shared vehicles available at stations or parking zones. Orange cubes mark earthquake epicentres reported by USGS in a 24-hour window. Coverage depends on the [public feeds](website/README.md).
+
+Select a cube on the globe to follow its nested wireframes from the root to the occupied cell. Use the mouse wheel or pinch with two fingers to zoom. **View report** shows the observations and the 128-bit key. **Browse cells** lets you search by location or UGLID.
 
 [![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/explorer/)
 

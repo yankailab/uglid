@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fromECEF, fromWGS84, cellSize } from "./uglid.js";
+import { fromECEF, fromWGS84, wgs84ToECEF, cellHierarchy, cellSize } from "./uglid.js";
 import { startFeeds } from "./data.js";
 
 test("Draft 1.3 wire IDs and the illustrated guide example", () => {
@@ -24,6 +24,68 @@ test("Half-open bounds, exact split planes and polar longitude", () => {
   for (let level = 0; level <= 40; level++) {
     assert.deepEqual(fromWGS84(90,75,0,level), fromWGS84(90,-130,0,level));
     assert.deepEqual(fromWGS84(0,180,0,level), fromECEF(-6378137,0,0,level));
+  }
+});
+
+test("ECEF metres, zero default height, cardinal meridians and poles", () => {
+  assert.deepEqual(wgs84ToECEF(0,0), [6378137,0,0]);
+  assert.deepEqual(wgs84ToECEF(0,90,250), [0,6378387,0]);
+  assert.deepEqual(wgs84ToECEF(0,-540), [-6378137,0,0]);
+  for (const pole of [-90,90]) {
+    const xyz = wgs84ToECEF(pole,0);
+    assert.deepEqual(xyz, wgs84ToECEF(pole,-125));
+    assert.deepEqual(xyz.slice(0,2), [0,0]);
+    assert.ok(Math.abs(xyz[2] - Math.sign(pole) * 6356752.314245) < 1e-6);
+  }
+  assert.throws(() => wgs84ToECEF(0,Infinity), RangeError);
+  assert.throws(() => wgs84ToECEF(0,0,NaN), RangeError);
+  assert.throws(() => fromWGS84(0,0,undefined,18), RangeError);
+});
+
+test("Canonical root, signed octants and significant zero digits", () => {
+  const root = {level:0, id:"UGLID1-L0", center:[0,0,0], size:2 ** 27};
+  assert.deepEqual(cellHierarchy(root.id), [root]);
+  const d = 2 ** 25;
+  const centers = [
+    [-d,-d,-d], [-d,-d,d], [-d,d,-d], [-d,d,d],
+    [ d,-d,-d], [ d,-d,d], [ d,d,-d], [ d,d,d],
+  ];
+  centers.forEach((center, digit) => {
+    const id = `UGLID1-L1-${digit}`;
+    assert.deepEqual(cellHierarchy(id), [root,{level:1,id,center,size:2 ** 26}]);
+  });
+  const chain = cellHierarchy("UGLID1-L3-070");
+  assert.equal(chain[2].id, "UGLID1-L2-07");
+  assert.deepEqual(chain[3].center, Array(3).fill(-3 * 2 ** 23));
+  for (const id of [null, "", "UGLID2-L0", "UGLID1-L0-0", "UGLID1-L01-0",
+    "UGLID1-L3-12", "UGLID1-L1-8", "UGLID1-L1-0 ", "UGLID1-L41-" + "0".repeat(41)]) {
+    assert.throws(() => cellHierarchy(id), RangeError);
+  }
+});
+
+test("Every ancestor contains the selected point and maps back to its own ID", () => {
+  const b = 2 ** 26;
+  const cases = [
+    [wgs84ToECEF(-35.4,174.2), 14, 8192],
+    [wgs84ToECEF(43.65,-79.38), 18, 512],
+    [[6378137.25,6.5,5.75], 27, 1],
+    [[-b,0,b - 2 ** -27], 40, 2 ** -13],
+  ];
+  for (const [point,depth,side] of cases) {
+    const cell = fromECEF(...point, depth);
+    const chain = cellHierarchy(cell.id);
+    assert.equal(chain.length, depth + 1);
+    assert.equal(chain.at(-1).size, side);
+    chain.forEach(({level,id,center,size}, index) => {
+      assert.equal(level, index);
+      assert.equal(id, fromECEF(...point, level).id);
+      assert.equal(id, fromECEF(...center, level).id);
+      assert.equal(size, 2 ** (27 - index));
+      center.forEach((c, axis) => {
+        assert.ok(c - size/2 <= point[axis] && point[axis] < c + size/2);
+        if (level) assert.equal(Math.abs(c - chain[level-1].center[axis]), size/2);
+      });
+    });
   }
 });
 

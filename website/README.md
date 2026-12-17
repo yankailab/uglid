@@ -1,6 +1,14 @@
 # UGLID portal
 
-The [portal](https://yankailab.github.io/uglid/) runs in the browser. Drag Earth to rotate it, select a cube to inspect its address, or use **Browse cells** to find a report by place, station, UGLID or hex key. The arrow keys rotate the focused globe, **+** and **−** zoom, **Space** toggles rotation and **Enter** opens the highlighted cell.
+The [portal](https://yankailab.github.io/uglid/) runs in the browser. Drag Earth to rotate it. Use the mouse wheel or pinch with two fingers to zoom. Select a cube or its label to explore the cell hierarchy. **Browse cells** also lets you find a report by place, station, UGLID or hex key.
+
+## Follow a report through the grid
+
+Each wireframe is the actual bounding cube of a prefix of the selected Morton path. **L0** is the 134,217.728 km root cube, centred at Earth's centre. Each successive cube has half its parent's edge length. The labels show the nearest levels as the camera moves. The globe fades at close range so the wireframes remain visible. The dot marks the selected cell's most recent report.
+
+The tour stops at the feed's indexed resolution. Pause it by dragging, scrolling or pinching. Use the slider or arrows to explore a particular level, or select **Root** and **Occupied cell** to jump to either end. **View report** shows the records and the exact 128-bit key. With reduced motion enabled, the tour waits at the root until you press **Play path**.
+
+When the globe has keyboard focus, the arrow keys rotate it, **+** and **−** zoom, **Space** toggles playback and **Enter** selects the highlighted cell or opens its report. In the hierarchy, **Home** returns to the root, **End** goes to the occupied cell and **Escape** restores the previous globe view.
 
 ## How the globe measures occupancy
 
@@ -24,6 +32,8 @@ Only places covered by the feeds have reports. An empty area can mean missing co
 The **Data sources & credits** panel shows each feed's status and UTC timestamp. A failed or stale vehicle feed is omitted. If the USGS feed is unavailable, the earthquake layer is labelled **Snapshot** and displays a [saved USGS sample](snapshot.json) with its original timestamp and 24-hour window.
 
 ## Artwork
+
+[Three.js 0.185.1](https://www.npmjs.com/package/three/v/0.185.1) renders the WGS 84 ellipsoid and wireframes in a shared ECEF coordinate system. The two minified ES modules are served locally under the [MIT license](assets/three/LICENSE), copyright © 2010–2026 three.js authors. Browsers without WebGL2 use a Canvas fallback with the same camera and cell bounds.
 
 The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) terrain by Reto Stöckli, NASA GSFC, with [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) lights by Joshua Stevens using Suomi NPP VIIRS data. Both images are static. The illumination is illustrative. [Space Grotesk](assets/Space-Grotesk-OFL.txt) is distributed under the SIL Open Font License.
 

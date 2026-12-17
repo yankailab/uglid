@@ -1,5 +1,6 @@
-// Orthographic projection. The base map and observation overlay share the same
-// centre, scale and rotation, including when WebGL is unavailable.
+import { createWorld, makePoint, vectorAt } from "./earth.js";
+import { cellHierarchy } from "./uglid.js";
+
 const rad = Math.PI / 180;
 const tau = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -36,92 +37,6 @@ function drawStars() {
       ctx.fillRect(x - 6, y - 6, 12, 12);
     }
   }
-}
-
-// Prepare static terrain and city-light colours once. A lookup table projects
-// the maps onto a sphere, so turning it about the polar axis only shifts u.
-const atlasW = 3600, atlasH = atlasW / 2;
-async function loadAtlas() {
-  const canvas = document.createElement("canvas");
-  canvas.width = atlasW;
-  canvas.height = atlasH;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  async function pixels(name) {
-    const img = new Image();
-    img.src = "assets/" + name + ".jpg";
-    await img.decode();
-    ctx.drawImage(img, 0, 0, atlasW, atlasH);
-    return ctx.getImageData(0, 0, atlasW, atlasH).data;
-  }
-  const [day, night] = await Promise.all([pixels("earth"), pixels("lights")]);
-  for (let i = 0; i < day.length; i += 4) {
-    const r = day[i], g = day[i+1], b = day[i+2];
-    const light = Math.max(0, night[i] - night[i+2] * .44 - 13);
-    const land = r + 1.6 * g > b * 1.95;
-    const relief = .55 * r + .45 * g;
-    day[i] = land ? .74 * r + 23 : .21 * r + 5;
-    day[i+1] = land ? .87 * g + 46 : .9 * g + 18;
-    day[i+2] = land ? relief * .65 + 81 : 1.18 * b + 27;
-    day[i+3] = light * 1.85;
-  }
-  return day;
-}
-
-function terrain(canvas) {
-  const ctx = canvas.getContext("2d");
-  let tex, image, offsets, shade, glow, cachedLat, cachedScale;
-  function project(size, lat, scale) {
-    if (image?.width === size && cachedLat === lat && cachedScale === scale) return;
-    cachedLat = lat;
-    cachedScale = scale;
-    if (!image || size !== image.width) {
-      canvas.width = canvas.height = size;
-      image = ctx.createImageData(size, size);
-      offsets = new Int32Array(size * size);
-      shade = new Float32Array(offsets.length);
-      glow = new Float32Array(offsets.length);
-    }
-    const cos = Math.cos(lat), sin = Math.sin(lat);
-    for (let p = 0; p < offsets.length; p++) {
-      const x = ((p % size + .5) * 2 / size - 1) / scale;
-      const y = (1 - (Math.floor(p / size) + .5) * 2 / size) / scale;
-      const z2 = 1 - x*x - y*y;
-      if (z2 <= 0) { offsets[p] = -1; continue }
-      const z = Math.sqrt(z2);
-      const u = Math.atan2(x, z*cos - y*sin) / tau + .5;
-      const v = .5 - Math.asin(clamp(y*cos + z*sin, -1, 1)) / Math.PI;
-      offsets[p] = (Math.min(atlasH-1, Math.floor(v*atlasH)) * atlasW + Math.floor(u*atlasW)) * 4;
-      // Artistic illumination, independent of the observation times.
-      const sun = Math.max(0, .38*x + .72*y + .43*z);
-      shade[p] = .18 + .83 * sun;
-      glow[p] = (.46 + sun) * ((1-z) ** 4 * 235 + (1-z) ** 1.6 * 31);
-    }
-  }
-  return {
-    async load() { tex = await loadAtlas() },
-    draw(lat, lon, diameter, scale, moving) {
-      if (!tex) return;
-      const max = moving ? 320 : 1080;
-      const size = Math.min(max, Math.round(diameter * Math.max(1.25, devicePixelRatio)));
-      project(size, lat, scale);
-      const out = image.data;
-      const shift = Math.round((lon / tau % 1 + 1) % 1 * atlasW) * 4;
-      const width = atlasW * 4;
-      for (let p = 0; p < offsets.length; p++) {
-        const start = offsets[p];
-        if (start < 0) continue;
-        const src = start + shift - (start % width + shift >= width ? width : 0);
-        const s = shade[p], edge = glow[p];
-        const lights = tex[src+3] * (1.38 - s * .7);
-        const i = p * 4;
-        out[i]   = tex[src]   * s + edge * .28 + lights;
-        out[i+1] = tex[src+1] * s + edge * .85 + lights * .79;
-        out[i+2] = tex[src+2] * s + edge * 1.5 + lights * .5 + 4;
-        out[i+3] = 255;
-      }
-      ctx.putImageData(image, 0, 0);
-    },
-  };
 }
 
 const colors = {
@@ -170,14 +85,18 @@ function cube(ctx, point, active) {
 
 export function createGlobe(inspect) {
   const scene = byId("map"), canvas = byId("markers");
-  const surface = terrain(byId("earth"));
+  const world = createWorld(byId("planet"),byId("earth"),() => { dirty = true });
+  const slider = byId("depth");
+  const normalLabel = canvas.getAttribute("aria-label");
+  const fingers = new Map();
+  let trace, pinch, saved, startDelay;
   const marker = byId("locator"), callout = byId("callout");
   const spin = byId("spin");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const initial = { lat: 24*rad, lon: -95*rad, zoom: 1 };
   let { lat, lon, zoom } = initial;
   let ctx, w, h, radius, frame, cells = [], points = [];
-  let picked, hovered, active, drag, auto = !motion.matches;
+  let hovered, active, picked, drag, auto = !motion.matches;
   let visible = false, dirty = true, lastFrame = 0;
 
   function setAuto(value) {
@@ -187,40 +106,7 @@ export function createGlobe(inspect) {
     spin.querySelector("use").setAttribute("href", auto ? "#pause" : "#play");
   }
 
-  function project(latPoint, lonPoint) {
-    const dl = lonPoint - lon;
-    const a = Math.cos(latPoint), b = Math.sin(latPoint), c = a * Math.cos(dl);
-    return {
-      x: w/2 + radius * a * Math.sin(dl),
-      y: h/2 - radius * (b*Math.cos(lat) - c*Math.sin(lat)),
-      z: b*Math.sin(lat) + c*Math.cos(lat),
-    };
-  }
-
-  function grid() {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(w/2,h/2,frame,0,tau);
-    ctx.clip();
-    ctx.strokeStyle = "#92dcff31";
-    ctx.lineWidth = .68;
-    ctx.beginPath();
-    function line(from, to, fn) {
-      let pen = false;
-      for (let a = from; a <= to; a += 2) {
-        const {x, y, z} = fn(a * rad);
-        if (z > 0) {
-          if (pen) ctx.lineTo(x, y);
-          else ctx.moveTo(x, y);
-        }
-        pen = z > 0;
-      }
-    }
-    for (let l = -75; l <= 75; l += 15) line(-180, 180, a => project(l * rad, a));
-    for (let l = 0; l < 360; l += 15) line(-90, 90, a => project(a, l * rad));
-    ctx.stroke();
-    ctx.restore();
-
+  function ring() {
     ctx.save();
     ctx.translate(w/2,h/2);
     ctx.strokeStyle = "#6ecfff48";
@@ -252,7 +138,7 @@ export function createGlobe(inspect) {
       callout.querySelector("strong").textContent = detail;
       callout.title = detail;
       callout.querySelector(".address").textContent = cell.id;
-      callout.setAttribute("aria-label", "Inspect " + cell.title + " · " + cell.id);
+      callout.setAttribute("aria-label", "Follow the cell path for " + cell.title + " · " + cell.id);
     }
     const bw = callout.offsetWidth, bh = callout.offsetHeight;
     const dir = x > w*.76 ? -1 : 1;
@@ -269,12 +155,12 @@ export function createGlobe(inspect) {
     const bins = new Set();
     points = [];
     let focus, best = -Infinity;
-    for (const cell of cells) {
-      const p = project(cell.lat*rad, cell.lon*rad);
-      if (p.z <= .04 || (p.x-w/2)**2 + (p.y-h/2)**2 > frame*frame) continue;
+    for (const {cell, point} of cells) {
+      const p = world.project(point);
+      if (p.z >= -.005 || (p.x-w/2)**2 + (p.y-h/2)**2 > frame*frame) continue;
       p.cell = cell;
       const priority = cell.id === hovered ? 1000 : cell.id === picked ? 500 :
-        (cell.kind === "bike" ? 3 : 0) + p.z + Math.min(1,cell.count/100) * .15;
+        (cell.kind === "bike" ? 3 : 0) - 3*p.z + Math.min(1,cell.count/100) * .15;
       if (priority > best) { best = priority; focus = p }
       const bin = Math.round(p.x/10) + "," + Math.round(p.y/10);
       if (bins.has(bin)) continue;
@@ -292,34 +178,194 @@ export function createGlobe(inspect) {
     label(focus);
   }
 
+  const length = metres => (metres < 1000 ? metres + " m" : (metres / 1000).toLocaleString("en-US") + " km");
+
+  function readout() {
+    const level = Math.round(trace.depth);
+    const cell = trace.path[level];
+    const progress = 100 * trace.depth / trace.cell.level;
+    slider.style.setProperty("--progress",progress+"%");
+    slider.value = level;
+    if (level !== trace.displayed) {
+      trace.displayed = level;
+      byId("path-level").textContent = "L" + level;
+      byId("path-size").textContent = length(cell.size) + " per side";
+      byId("path-id").textContent = cell.id;
+      slider.setAttribute("aria-valuetext","Level " + level + ", " + length(cell.size) + " per side");
+      byId("step-in").disabled = level === trace.cell.level;
+      byId("step-out").disabled = level === 0;
+      byId("play-path").querySelector("span").textContent =
+        trace.playing ? "Pause" : level === trace.cell.level ? "Replay path" : "Play path";
+    }
+    byId("zoom-in").disabled = trace.depth >= trace.cell.level;
+    byId("zoom-out").disabled = trace.depth <= 0;
+  }
+
+  // Labels are a screen-space overlay on the actual ECEF wireframe corners.
+  function annotations() {
+    const report = world.project(trace.point);
+    const [accent] = colors[trace.cell.kind];
+    ctx.save();
+    ctx.fillStyle = accent;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = accent;
+    const pointRadius = Math.min(5.5, 2.1 + trace.depth*1.4);
+    ctx.shadowBlur = pointRadius*2;
+    ctx.beginPath();
+    ctx.arc(report.x,report.y,pointRadius,0,tau);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.beginPath();
+    ctx.arc(report.x,report.y,pointRadius*2,0,tau);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    const level = Math.round(trace.depth);
+    const labels = [report];
+    const corner = vectorAt([0,0,0]);
+    ctx.font = "600 12px monospace";
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    for (const cell of trace.path.slice(level,level+4)) {
+      let anchor, best = -Infinity;
+      for (let i=0;i<8;i++) {
+        corner.set(i&4 ? .5 : -.5, i&2 ? .5 : -.5, i&1 ? .5 : -.5);
+        corner.multiplyScalar(cell.size).add(cell.center3);
+        const p = world.project(corner);
+        if (p.x<25 || p.x>w-25 || p.y<17 || p.y>h-17) continue;
+        const distance = Math.min(...labels.map(q => Math.hypot(q.x-p.x,q.y-p.y)));
+        if (distance > best) { best = distance; anchor = p }
+      }
+      if (best < 44) continue;
+      const {x,y} = anchor;
+      labels.push(anchor);
+      const current = cell.level === level;
+      ctx.fillStyle = current ? "#006699" : "#081c32";
+      ctx.strokeStyle = current ? "#84d8ff" : "#2181b4";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x-20,y-11,40,22,5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = current ? "white" : "#a5dcff";
+      ctx.fillText("L"+cell.level,x,y+.5);
+    }
+    ctx.restore();
+  }
+
   function draw() {
     if (!w || !h) return;
     dirty = false;
-    const base = Math.min(w*.433, h*.43);
+    const base = Math.min(w*.433,h*.43);
     radius = base * zoom;
-    frame = Math.min(base, radius);
-    scene.style.setProperty("--diameter", frame*2+"px");
-    surface.draw(lat,lon,frame*2,Math.max(1,zoom),drag?.moved);
+    frame = Math.min(base,radius);
     ctx.clearRect(0,0,w,h);
-    grid();
-    observations();
-    byId("zoom-in").disabled = zoom >= 5;
-    byId("zoom-out").disabled = zoom <= .7;
+    world.draw({ctx,w,h,lat,lon,radius,frame,trace,moving:drag?.moved || trace?.playing});
+    if (trace) {
+      readout();
+      annotations();
+    } else {
+      ring();
+      observations();
+      byId("zoom-in").disabled = zoom >= 12;
+      byId("zoom-out").disabled = zoom <= .7;
+    }
   }
 
+  function play(playing) {
+    trace.playing = playing;
+    trace.displayed = null;
+    if (playing && trace.depth >= trace.cell.level) trace.depth = 0;
+    startDelay = playing && trace.depth === 0 ? 1600 : 0;
+    byId("play-path").querySelector("use").setAttribute("href",playing ? "#pause" : "#play");
+    dirty = true;
+  }
+
+  function depth(value) {
+    if (trace.playing) play(false);
+    trace.depth = clamp(value,0,trace.cell.level);
+    dirty = true;
+  }
+
+  function aim() {
+    // Keep three faces visible in the starting view, including near the poles.
+    const angle = trace.cell.lon * rad;
+    const nearest = Math.round(angle / (Math.PI/2)) * Math.PI/2;
+    lon = nearest + (angle < nearest ? -34 : 34)*rad;
+    lat = (trace.cell.lat < 0 ? -26 : 26)*rad;
+    dirty = true;
+  }
+
+  function follow(cell) {
+    if (!trace) saved = {lat,lon,zoom,auto,scroll:window.scrollY};
+    setAuto(false);
+    hovered = null;
+    label(null);
+    document.body.classList.add("tracing");
+    const path = cellHierarchy(cell.id).map(o => ({...o, center3:vectorAt(o.center)}));
+    trace = {cell, path, point:makePoint(cell), depth:0};
+    aim();
+    const bike = cell.kind === "bike";
+    document.querySelector(".trace-source").className = "trace-source " + cell.kind;
+    const title = byId("path-name");
+    title.textContent = cell.title;
+    title.title = cell.title;
+    const unit = bike ? "vehicle" : "earthquake";
+    byId("path-kind").textContent = cell.count + " " + unit + (cell.count===1 ? "" : "s") +
+      (cell.snapshotTime ? " · snapshot" : "");
+    slider.max = cell.level;
+    byId("path-leaf").textContent = "L" + cell.level + " · Occupied cell";
+    canvas.setAttribute("aria-label","Cell hierarchy. Drag or use arrows to orbit. Scroll or pinch to zoom. Space pauses the path. Escape returns to Earth.");
+    canvas.style.cursor = "";
+    canvas.focus({preventScroll:true});
+    play(!motion.matches);
+    readout();
+  }
+
+  function exitPath() {
+    if (!trace) return;
+    trace = null;
+    document.body.classList.remove("tracing");
+    ({lat,lon,zoom} = saved);
+    setAuto(saved.auto);
+    canvas.setAttribute("aria-label",normalLabel);
+    window.scrollTo({top:saved.scroll,behavior:"instant"});
+    canvas.focus({preventScroll:true});
+    dirty = true;
+  }
+
+  byId("exit-path").onclick = exitPath;
+  byId("report").onclick = () => { play(false); inspect(trace.cell) };
+  byId("play-path").onclick = () => play(!trace.playing);
+  slider.oninput = () => depth(slider.valueAsNumber);
+  slider.onpointerdown = () => play(false);
+  byId("path-root").onclick = () => depth(0);
+  byId("path-leaf").onclick = () => depth(trace.cell.level);
+  byId("step-out").onclick = () => depth(Math.round(trace.depth)-1);
+  byId("step-in").onclick = () => depth(Math.round(trace.depth)+1);
+
   function loop(time) {
-    const dt = time - lastFrame;
+    const dt = Math.min(time-lastFrame,100);
     if (visible && !document.hidden && !byId("panel").open) {
-      const turning = auto && !drag && !hovered && !callout.matches(":hover, :focus-visible");
-      if (turning && dt >= 50) {
-        lon += Math.min(dt,100)*rad*.0015;
+      if (trace?.playing) {
+        if (startDelay > 0) startDelay -= dt;
+        else {
+          // Slow down at Earth scale, then continue down to the feed resolution.
+          trace.depth += dt * (trace.depth > 2.6 && trace.depth < 4.3 ? .00053 : .00118);
+          if (trace.depth >= trace.cell.level) depth(trace.cell.level);
+          dirty = true;
+        }
+      } else if (auto && !drag && !hovered && !callout.matches(":hover, :focus-visible") && dt >= 40) {
+        lon += dt*rad*.0015;
         dirty = true;
       }
-      if (dirty) { draw(); lastFrame = time }
+      if (dirty) draw();
+      if (dt >= 40 || trace?.playing) lastFrame = time;
     }
     requestAnimationFrame(loop);
   }
-
   new ResizeObserver(() => {
     w = scene.clientWidth;
     h = scene.clientHeight;
@@ -329,19 +375,72 @@ export function createGlobe(inspect) {
   new ResizeObserver(drawStars).observe(byId("globe"));
   new IntersectionObserver(entries => { visible = entries[0].isIntersecting }).observe(scene);
 
+  // Invert the orthographic projection before and after the zoom so that
+  // the geographic point beneath the mouse or pinch midpoint stays put.
+  function anchorZoom(clientX,clientY,next) {
+    const rect = canvas.getBoundingClientRect();
+    const base = Math.min(w*.433,h*.43);
+    const x = (clientX-rect.left-w/2)/base, y = (h/2-clientY+rect.top)/base;
+    const r = Math.hypot(x,y);
+    if (r >= Math.min(next,zoom)*.995) return;
+    const z = Math.sqrt(zoom*zoom-r*r), nz = Math.sqrt(next*next-r*r);
+    const sinPoint = (y*Math.cos(lat)+z*Math.sin(lat))/zoom;
+    const value = sinPoint*next/Math.hypot(y,nz);
+    if (Math.abs(value) >= 1) return;
+    const newLat = Math.asin(value)-Math.atan2(y,nz);
+    if (Math.abs(newLat-lat) > .6 || Math.abs(newLat)>1.56) return;
+    lon += Math.atan2(x,z*Math.cos(lat)-y*Math.sin(lat)) -
+           Math.atan2(x,nz*Math.cos(newLat)-y*Math.sin(newLat));
+    lat = newLat;
+  }
+  function magnify(factor,anchor) {
+    if (trace) depth(trace.depth + Math.log2(factor));
+    else {
+      const next = clamp(zoom*factor,.7,12);
+      if (anchor && next !== zoom) anchorZoom(anchor.clientX,anchor.clientY,next);
+      zoom = next;
+      setAuto(false);
+      dirty = true;
+    }
+  }
+
   function hit(event) {
+    if (trace) return;
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left, y = event.clientY - rect.top;
-    return points.find(p => Math.hypot(p.x-x,p.y-y)<14)?.cell;
+    const reach = event.pointerType === "touch" ? 21 : 14;
+    return points.find(p => Math.hypot(p.x-x,p.y-y)<reach)?.cell;
   }
-  canvas.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
+  function gesture() {
+    const [a,b] = fingers.values();
+    return {
+      span: Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),
+      clientX: (a.clientX+b.clientX)/2, clientY: (a.clientY+b.clientY)/2,
+    };
+  }
+  function start(event, moved) {
+    drag = { x:event.clientX, y:event.clientY, lat, lon, moved };
+  }
+  scene.onpointerdown = event => {
+    if (event.button !== 0) return;
+    const onLabel = callout.contains(event.target);
+    if (onLabel && event.pointerType !== "touch") return;
     canvas.setPointerCapture(event.pointerId);
-    drag = { x: event.clientX, y: event.clientY, lat, lon };
+    fingers.set(event.pointerId,event);
+    if (trace?.playing) play(false);
+    if (fingers.size === 1) {
+      start(event,false);
+      if (onLabel) drag.cell = active;
+    }
+    if (fingers.size === 2) {
+      drag.moved = true;
+      pinch = gesture();
+      hovered = null;
+    }
   };
   canvas.onpointermove = event => {
-    if (!event.isPrimary) return;
-    if (!drag) {
+    if (!fingers.has(event.pointerId)) {
+      if (drag || trace || event.pointerType === "touch") return;
       const next = hit(event)?.id;
       if (next !== hovered) {
         hovered = next;
@@ -350,68 +449,88 @@ export function createGlobe(inspect) {
       }
       return;
     }
+    fingers.set(event.pointerId,event);
+    if (fingers.size >= 2) {
+      const next = gesture().span;
+      magnify(next/pinch.span,pinch);
+      pinch.span = next;
+      return;
+    }
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
     setAuto(false);
-    picked = hovered = null;
-    lon = drag.lon - dx/radius;
-    lat = clamp(drag.lat + dy/radius,-Math.PI/2,Math.PI/2);
+    hovered = picked = null;
+    const distance = trace ? Math.min(w,h)*.4 : radius;
+    lon = drag.lon - dx/distance;
+    lat = clamp(drag.lat + dy/distance,-1.56,1.56);
     dirty = true;
   };
-  canvas.onpointerup = event => {
-    if (!event.isPrimary || !drag) return;
-    if (!drag.moved) {
-      const cell = hit(event);
-      if (cell) { picked = cell.id; inspect(cell) }
-    }
+  function release(event) {
+    if (!fingers.delete(event.pointerId)) return;
+    if (fingers.size === 2) pinch = gesture();
+    if (fingers.size === 1) start(fingers.values().next().value,true);
+    if (fingers.size) return;
+    const selected = event.type === "pointerup" && !drag.moved && (drag.cell || hit(event));
     drag = null;
-    dirty = true;
-  };
-  canvas.onpointercancel = () => { drag = null; dirty = true };
-  canvas.onpointerleave = () => { hovered = null; dirty = true };
-  callout.onclick = () => { if (active) inspect(active) };
-  function magnify(factor) {
-    zoom = clamp(zoom*factor,.7,5);
-    setAuto(false);
+    if (selected) follow(selected);
     dirty = true;
   }
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = release;
+  canvas.onpointerleave = () => { hovered = null; dirty = true };
+  callout.onclick = () => { if (active) follow(active) };
+  scene.addEventListener("wheel",event => {
+    if (!event.deltaY) return;
+    const rect = canvas.getBoundingClientRect();
+    const d = Math.hypot(event.clientX-rect.left-w/2,event.clientY-rect.top-h/2);
+    if (!trace && !callout.contains(event.target) && d > frame*1.1) return;
+    const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? h : 1;
+    const delta = clamp(event.deltaY*step,-300,300);
+    if (!trace && !event.ctrlKey && ((zoom >= 12 && delta<0) || (zoom <= .7 && delta>0))) return;
+    event.preventDefault();
+    magnify(2 ** (-delta / (event.ctrlKey ? 65 : trace ? 174 : 330)),event);
+  }, {passive:false});
+
   function reset() {
-    ({ lat, lon, zoom } = initial);
-    picked = hovered = null;
+    if (trace) { aim(); depth(0); return }
+    ({lat,lon,zoom} = initial);
+    hovered = picked = null;
     setAuto(!motion.matches);
     dirty = true;
   }
   canvas.onkeydown = event => {
+    const step = trace ? .17 : .17/zoom;
     switch (event.key) {
-      case "ArrowLeft": lon -= .17/zoom; break;
-      case "ArrowRight": lon += .17/zoom; break;
-      case "ArrowUp": lat = Math.min(Math.PI/2,lat+.17/zoom); break;
-      case "ArrowDown": lat = Math.max(-Math.PI/2,lat-.17/zoom); break;
-      case "Home": reset(); return;
-      case " ": spin.click(); event.preventDefault(); return;
-      case "+": case "=": magnify(1.32); return;
-      case "-": magnify(1/1.32); return;
-      case "Enter": callout.click(); return;
+      case "ArrowLeft": lon -= step; break;
+      case "ArrowRight": lon += step; break;
+      case "ArrowUp": lat = Math.min(1.56,lat+step); break;
+      case "ArrowDown": lat = Math.max(-1.56,lat-step); break;
+      case "Home": reset(); event.preventDefault(); return;
+      case "End": if (trace) { depth(trace.cell.level); event.preventDefault() } return;
+      case " ": if (trace) play(!trace.playing); else spin.click(); event.preventDefault(); return;
+      case "+": case "=": byId("zoom-in").click(); return;
+      case "-": byId("zoom-out").click(); return;
+      case "Enter": if (trace) byId("report").click(); else callout.click(); return;
       default: return;
     }
     event.preventDefault();
+    if (trace) play(false);
     setAuto(false);
-    picked = null;
     dirty = true;
   };
   spin.onclick = () => setAuto(!auto);
-  byId("zoom-in").onclick = () => magnify(1.32);
-  byId("zoom-out").onclick = () => magnify(1/1.32);
+  byId("zoom-in").onclick = () => magnify(trace ? 2 : 1.32);
+  byId("zoom-out").onclick = () => magnify(trace ? .5 : 1/1.32);
   byId("recenter").onclick = reset;
   setAuto(auto);
-  surface.load().then(() => { dirty = true }).catch(() => {
-    canvas.setAttribute("aria-description","Base map unavailable. Observations remain accessible in Browse cells.");
-  });
   requestAnimationFrame(loop);
   return {
-    update(rows) { cells = rows; dirty = true },
+    update(rows) {
+      cells = rows.map(cell => ({cell,point:makePoint(cell)}));
+      dirty = true;
+    },
     locate(cell) {
+      exitPath();
       setAuto(false);
       picked = cell.id;
       hovered = null;
@@ -422,5 +541,7 @@ export function createGlobe(inspect) {
       canvas.focus({preventScroll:true});
       if (!document.body.classList.contains("expanded")) scene.scrollIntoView({block:"center"});
     },
+    follow,
+    exitPath,
   };
 }
