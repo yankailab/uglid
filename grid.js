@@ -1,3 +1,5 @@
+import { cellSize } from "./uglid.js";
+
 // All eight children share 27 lattice points and 54 distinct edges.
 // Drawing shared edges once keeps internal seams from overpowering depth.
 const nodes = [];
@@ -7,7 +9,7 @@ const axes = [
   {name:"Y",color:"#65edac",step:3},
   {name:"Z",color:"#74baff",step:1}
 ];
-const centre = 13;
+const rootHalf = cellSize(0)/2;
 for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) {
   const i = nodes.length;
   const xyz = [x,y,z];
@@ -40,10 +42,38 @@ export function projectGrid(parent,octant,target,project) {
     return {a,b,selected:a.selected && b.selected,light:(a.light+b.light)/2};
   });
   lines.sort((a,b)=>Number(a.selected)-Number(b.selected) || a.light-b.light);
-  return {
-    lines, origin:points[centre],
-    axes:axes.map(({name,color,step})=>({name,color,minus:points[centre-step],plus:points[centre+step]}))
-  };
+  return {lines};
+}
+
+// L0 is centred at ECEF (0,0,0) and extends 2^26 metres in both
+// directions on each axis. Its projection is independent of the selection.
+export function rootAxes(origin,right,up,scale) {
+  const half = rootHalf*scale;
+  const projected = axes.map(({name,color},i) => {
+    const dx = half*right.getComponent(i), dy = -half*up.getComponent(i);
+    return {name,color,minus:{x:origin.x-dx,y:origin.y-dy},plus:{x:origin.x+dx,y:origin.y+dy}};
+  });
+  return {origin,axes:projected};
+}
+
+// Clip in doubles before sending a line to Canvas. At L40 the root
+// endpoints can be over a hundred trillion CSS pixels from the viewport.
+export function clipAxis(origin,plus,frame,pad=0) {
+  let lo = -1, hi = 1;
+  for (const [key,span] of [["x",frame.w],["y",frame.h]]) {
+    const delta = plus[key]-origin[key];
+    const offset = frame[key]-origin[key], half = span/2-pad;
+    if (Math.abs(delta)<1e-9) {
+      if (Math.abs(offset)>half) return null;
+      continue;
+    }
+    const a = (offset-half)/delta, b = (offset+half)/delta;
+    lo = Math.max(lo,Math.min(a,b));
+    hi = Math.min(hi,Math.max(a,b));
+    if (lo>hi) return null;
+  }
+  const at = t => ({x:origin.x+t*(plus.x-origin.x),y:origin.y+t*(plus.y-origin.y)});
+  return {lo,hi,minus:at(lo),plus:at(hi)};
 }
 
 function colour(t,selected) {
@@ -66,11 +96,7 @@ export function drawEdges(ctx,grid,opacity,w,h) {
     ctx.beginPath();
     ctx.moveTo(a.x,a.y);
     ctx.lineTo(b.x,b.y);
-    const width = (selected ? 1.7 : .75)+light*.8;
-    ctx.lineWidth = width+1.2;
-    ctx.strokeStyle = "#02112560";
-    ctx.stroke();
-    ctx.lineWidth = width;
+    ctx.lineWidth = (selected ? 1.7 : .75)+light*.8;
     ctx.strokeStyle = stroke;
     ctx.stroke();
   }
@@ -87,88 +113,118 @@ export function clearOfAxes(axes,x,y,r) {
   });
 }
 
-// Each axis spans the parent face to face. The positive half has an
-// arrowhead and a letter, and the negative half is dashed.
-export function drawAxes(ctx,{origin,axes},pin,inset,w,h) {
+function segment(ctx,a,b,width,dashed=false) {
+  ctx.lineWidth = width;
+  ctx.setLineDash(dashed ? [4,5] : []);
+  ctx.beginPath();
+  ctx.moveTo(a.x,a.y);
+  ctx.lineTo(b.x,b.y);
+  ctx.stroke();
+}
+
+function badge(ctx,name,color,x,y,radius) {
+  ctx.beginPath();
+  ctx.arc(x,y,radius,0,2*Math.PI);
+  ctx.fillStyle = "#031020";
+  ctx.fill();
+  ctx.lineWidth = 1.35;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fillText(name,x,y+.5);
+}
+
+export function drawAxes(ctx,{origin,axes},pin,inset,frame) {
   const used = [pin,origin];
-  const radius = Math.min(w,h)<400 ? 9 : 11;
+  const radius = Math.min(frame.w,frame.h)<400 ? 9 : 11;
   ctx.save();
   ctx.lineCap = "round";
-  ctx.lineJoin = "round";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold "+(radius+2)+"px monospace";
   for (const {plus,name,color} of axes) {
-    const dx = plus.x-origin.x, dy = plus.y-origin.y;
-    const length = Math.hypot(dx,dy);
-    const angle = Math.atan2(dy,dx);
-    ctx.save();
-    ctx.translate(origin.x,origin.y);
-    ctx.rotate(angle);
-    ctx.beginPath();
-    ctx.moveTo(-length,0);
-    ctx.lineTo(length,0);
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#061123bd";
-    ctx.stroke();
-    ctx.lineWidth = 1.6;
+    const line = clipAxis(origin,plus,frame,2);
+    if (!line) continue;
     ctx.strokeStyle = color;
-    ctx.setLineDash([4,5]);
-    ctx.beginPath();
-    ctx.moveTo(-length,0);
-    ctx.lineTo(0,0);
-    ctx.stroke();
+    if (line.lo<0) segment(ctx,line.minus,line.hi<0 ? line.plus : origin,1.35,true);
     ctx.setLineDash([]);
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0,0);
-    ctx.lineTo(length,0);
-    ctx.stroke();
+    if (line.hi<=0) continue;
+    const positive = clipAxis(origin,plus,frame,2*radius+10);
+    if (!positive || positive.hi<=0) {
+      segment(ctx,line.lo>0 ? line.minus : origin,line.plus,1.9);
+      continue;
+    }
+    const dx = plus.x-origin.x, dy = plus.y-origin.y;
+    const angle = Math.atan2(dy,dx);
+    const tip = positive.plus, start = line.lo>0 ? line.minus : origin;
+    let length = Math.hypot(tip.x-start.x,tip.y-start.y);
+    // If an arrow would disappear under the overview globe, stop it
+    // before the circle with enough room for its label.
+    if (inset) {
+      const x = inset.x-tip.x, y = inset.y-tip.y;
+      const clearance = inset.r+2*radius+10;
+      if (Math.hypot(x,y)<clearance) {
+        const u = Math.cos(angle), v = Math.sin(angle);
+        const retreat = Math.sqrt(clearance**2-(x*v-y*u)**2)-(x*u+y*v);
+        if (retreat<length) {
+          tip.x -= u*retreat;
+          tip.y -= v*retreat;
+          length -= retreat;
+        }
+      }
+    }
+    segment(ctx,start,tip,1.9);
     if (length>12) {
+      ctx.save();
+      ctx.translate(tip.x,tip.y);
+      ctx.rotate(angle);
       ctx.beginPath();
-      ctx.moveTo(length,0);
-      ctx.lineTo(length-9,-4);
-      ctx.lineTo(length-9,4);
+      ctx.moveTo(0,0);
+      ctx.lineTo(-9,-4);
+      ctx.lineTo(-9,4);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
+      ctx.restore();
     }
-    ctx.restore();
-    // A stationary pick can put a face beyond the viewport. Keep its
-    // letter on the visible end of the positive segment where possible.
-    const tx = dx ? ((dx>0 ? w-radius-3 : radius+3)-origin.x)/dx : Infinity;
-    const ty = dy ? ((dy>0 ? h-radius-3 : radius+3)-origin.y)/dy : Infinity;
-    const end = Math.min(1,tx,ty);
-    if (end<0) continue;
-    // Move a badge to the side if its axis points straight at the camera,
-    // or the usual position would cover the pin or the overview.
     for (const turn of [0,1,-1,2,-2,3,-3,4]) {
       const theta = angle+turn*Math.PI/4;
-      const gap = end<1 && !turn ? 0 : radius+(length<20 ? 21 : 6);
-      const x = origin.x+end*dx+gap*Math.cos(theta), y = origin.y+end*dy+gap*Math.sin(theta);
-      if (x<radius || x>w-radius || y<radius || y>h-radius ||
+      const gap = radius+(length<20 ? 21 : 6);
+      const x = tip.x+gap*Math.cos(theta), y = tip.y+gap*Math.sin(theta);
+      if (Math.abs(x-frame.x)>frame.w/2-radius || Math.abs(y-frame.y)>frame.h/2-radius ||
           used.some(p=>Math.hypot(x-p.x,y-p.y)<radius+(p===origin ? 6 : 14)) ||
           (inset && Math.hypot(x-inset.x,y-inset.y)<radius+inset.r+2)) continue;
       used.push({x,y});
-      ctx.beginPath();
-      ctx.arc(x,y,radius,0,2*Math.PI);
-      ctx.fillStyle = "#031020";
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = color;
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.fillText(name,x,y+.5);
+      badge(ctx,name,color,x,y,radius);
       break;
     }
   }
-  ctx.beginPath();
-  ctx.arc(origin.x,origin.y,3.6,0,2*Math.PI);
-  ctx.fillStyle = "white";
-  ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = "#031020";
-  ctx.stroke();
+  if (Math.abs(origin.x-frame.x)<frame.w/2 && Math.abs(origin.y-frame.y)<frame.h/2) {
+    ctx.beginPath();
+    ctx.arc(origin.x,origin.y,3.6,0,2*Math.PI);
+    ctx.fillStyle = "white";
+    ctx.fill();
+  }
   ctx.restore();
   return used;
+}
+
+// When Earth's centre is outside the main view the overview still shows
+// the same ECEF directions. Keep the orange location marker above them.
+export function drawOverviewAxes(ctx,{origin,axes},radius) {
+  const size = Math.min(8,radius*.19);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold "+(size+3)+"px monospace";
+  for (const {plus,name,color} of axes) {
+    const length = Math.hypot(plus.x,plus.y);
+    if (length<1) continue;
+    const k = Math.min(1,(radius-size-2)/length);
+    const tip = {x:plus.x*k,y:plus.y*k};
+    ctx.strokeStyle = color;
+    segment(ctx,origin,tip,1.5);
+    badge(ctx,name,color,tip.x,tip.y,size);
+  }
+  ctx.restore();
 }

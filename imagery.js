@@ -96,7 +96,7 @@ function tileAt(provider,z,u,v) {
 export function plan(view,moving=false) {
   const {w,h,lat,lon,center,planetRadius:r,frame} = view;
   if (r<Math.min(frame.w,frame.h)*1.35) return null;
-  const sample = (x,y) => pickSurface((x-center.x)/r,(center.y-y)/r,lat,lon);
+  const sample = (x,y) => pickSurface((x-center.x)/r,(center.y-y)/r,lat,lon,view.roll);
   const focus = sample(frame.x,frame.y) || sample(w/2,h/2);
   if (!focus) return null;
   const raw = Math.log2(tau*r*Math.cos(focus.lat*radians)/256);
