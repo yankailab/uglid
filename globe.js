@@ -79,13 +79,14 @@ export function createGlobe(showDetails,copy) {
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
-  let pan = null;
+  let pan = null, zoom = null;
   let ctx,w,h,frame,drag,pinch,transition;
   let auto = false, playing = false;
   let visible = false, dirty = true, lastFrame = 0;
   let wheel = 0, wheelTime = 0;
 
   function setPan(focus) {
+    zoom = null;
     if (Boolean(pan) !== Boolean(focus)) back.hidden = !focus;
     pan = focus;
     dirty = true;
@@ -168,7 +169,13 @@ export function createGlobe(showDetails,copy) {
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
     const panning = !!drag?.pan && drag.moved && fingers.size===1;
-    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning});
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom});
+    if (zoom) {
+      // Keep the final focus as a normal pan after the gesture settles.
+      pan = view.focus;
+      if (back.hidden) back.hidden = false;
+      if (!transition && !pinch) zoom = null;
+    }
     ctx.save();
     if (view.inset) {
       const {x,y,r} = view.inset;
@@ -214,15 +221,17 @@ export function createGlobe(showDetails,copy) {
     dirty = true;
   }
 
-  function levelAt(level,animate=true,{recenter=false}={}) {
+  function levelAt(level,animate=true,{recenter=false,anchor=null}={}) {
     level = clamp(level,1,40);
     playing = false;
     const from = split, fromFocus = pan;
-    if (recenter || level<panLevel) setPan(null);
+    if (recenter || (!anchor && level<panLevel)) setPan(null);
+    zoom = anchor;
     split = splitAt(xyz,level);
-    transition = animate && !motion.matches && Math.abs(level-from.level)<=1 &&
-      (fromFocus || split.point.distanceTo(from.point)<2*from.parent.size)
-      ? {from,to:split,fromFocus,progress:0,elapsed:0} : null;
+    const nearby = Math.abs(level-from.level)<=1 &&
+      (fromFocus || split.point.distanceTo(from.point)<2*from.parent.size);
+    transition = animate && !motion.matches && (anchor || nearby)
+      ? {from,to:split,fromFocus,fromScale:anchor?.scale,progress:0,elapsed:0} : null;
     readout();
   }
 
@@ -388,7 +397,35 @@ export function createGlobe(showDetails,copy) {
   }
   function gesture() {
     const [a,b] = fingers.values();
-    return {span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),level:split.level};
+    const [x,y] = locationOnCanvas({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2});
+    return {x,y,span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+  }
+  function beginPinch() {
+    const {x,y,span} = gesture();
+    pinch = {span,level:split.level,anchor:world.anchorAt(x,y)};
+  }
+  function movePinch() {
+    const {x,y,span} = gesture();
+    const depth = clamp(pinch.level+Math.log2(span/pinch.span),1,40);
+    const wanted = Math.round(depth);
+    if (!pinch.anchor) {
+      if (wanted!==split.level) levelAt(wanted);
+      return;
+    }
+    // Follow both the changing span and the moving midpoint without
+    // accumulating error from successive pointer events.
+    const liveScale = pinch.anchor.scale*2**(depth-pinch.level);
+    if (wanted!==split.level || transition) levelAt(wanted,false,{anchor:pinch.anchor});
+    zoom = {...pinch.anchor,x,y,liveScale};
+    dirty = true;
+  }
+  function endPinch() {
+    pinch = null;
+    if (!zoom?.liveScale) return;
+    // Settle onto the nearest integer level about the last midpoint.
+    const {liveScale,...anchor} = zoom;
+    anchor.scale = liveScale;
+    levelAt(split.level,true,{anchor});
   }
   function start(event, afterPinch) {
     const local = split.level>=panLevel && !event.shiftKey && !world.inOverview(...locationOnCanvas(event));
@@ -404,7 +441,7 @@ export function createGlobe(showDetails,copy) {
     if (fingers.size === 1) start(event,false);
     if (fingers.size === 2) {
       drag.moved = true;
-      pinch = gesture();
+      beginPinch();
       dirty = true;
     }
   };
@@ -417,8 +454,7 @@ export function createGlobe(showDetails,copy) {
     }
     fingers.set(event.pointerId,event);
     if (fingers.size >= 2) {
-      const wanted = clamp(pinch.level + Math.round(Math.log2(gesture().span/pinch.span)),1,40);
-      if (wanted!==split.level) levelAt(wanted);
+      movePinch();
       return;
     }
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
@@ -437,8 +473,11 @@ export function createGlobe(showDetails,copy) {
   };
   function release(event) {
     if (!fingers.delete(event.pointerId)) return;
-    if (fingers.size === 2) pinch = gesture();
-    if (fingers.size === 1) start(fingers.values().next().value,true);
+    if (fingers.size === 2) beginPinch();
+    if (fingers.size === 1) {
+      endPinch();
+      start(fingers.values().next().value,true);
+    }
     if (fingers.size) return;
     const tap = event.type === "pointerup" && !drag.afterPinch && !drag.moved &&
       Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5;
@@ -466,7 +505,9 @@ export function createGlobe(showDetails,copy) {
     wheel -= delta/(event.ctrlKey ? 48 : 100);
     if (Math.abs(wheel)>=.45) {
       const steps = Math.sign(wheel)*Math.max(1,Math.round(Math.abs(wheel)));
-      levelAt(split.level+steps);
+      const anchor = world.anchorAt(...locationOnCanvas(event));
+      if (anchor) setAuto(false);
+      levelAt(split.level+steps,true,{anchor});
       wheel = Math.abs(wheel)>Math.abs(steps) ? wheel-steps : 0;
     }
   }, {passive:false});

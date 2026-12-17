@@ -10,6 +10,23 @@ const pole = wgs84ToECEF(90,0)[2];
 const origin = new THREE.Vector3();
 const north = new THREE.Vector3(0, 0, 1);
 
+// Store the point under the gesture in the camera's right/up plane, in
+// metres. The optical centre can be offset by the floating controls.
+export function zoomAnchor(target,right,up,frame,scale,x,y) {
+  return {x,y,scale,
+    u:target.dot(right)+(x-frame.x)/scale,
+    v:target.dot(up)+(frame.y-y)/scale};
+}
+
+// Solve the projection at the actual scale of each frame. Only the two
+// screen axes move, so the active cells retain their local depth precision.
+export function zoomFocus(focus,right,up,frame,scale,anchor) {
+  const u = anchor.u-(anchor.x-frame.x)/scale;
+  const v = anchor.v-(frame.y-anchor.y)/scale;
+  return focus.clone().addScaledVector(right,u-focus.dot(right))
+    .addScaledVector(up,v-focus.dot(up));
+}
+
 // An orthographic drag translates the camera in its own right/up plane.
 // Keep the focus in ECEF metres so that zooming or resizing preserves it.
 export function panFrom(target,right,up,scale) {
@@ -211,6 +228,10 @@ export function createWorld(canvas, fallback, invalidate) {
   function beginPan() {
     return view && panFrom(target,right,up,view.planetRadius/equator);
   }
+  function anchorAt(x,y) {
+    if (inOverview(x,y) || !pick(x,y)) return null;
+    return zoomAnchor(target,right,up,view.frame,view.planetRadius/equator,x,y);
+  }
   function inOverview(x,y) {
     const inset = view?.inset;
     return inset?.alpha>.5 && Math.hypot(x-inset.x,y-inset.y)<=inset.r;
@@ -366,7 +387,7 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning}) {
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -380,7 +401,7 @@ export function createWorld(canvas, fallback, invalidate) {
     const short = Math.min(frame.w,frame.h);
     const r = THREE.MathUtils.clamp(Math.round(short*.108),21,74);
     const start = fit(transition?.from ?? split,polarRadius,r,frame);
-    let scale = start.scale;
+    let scale = transition?.fromScale ?? start.scale;
     target.copy(pan ?? transition?.fromFocus ?? start.focus);
     if (transition) {
       const end = fit(transition.to,polarRadius,r,frame);
@@ -388,7 +409,11 @@ export function createWorld(canvas, fallback, invalidate) {
       // A constant change of log scale gives the same zoom rate at every
       // depth. Ease just the pan as the selected child changes direction.
       scale *= (end.scale/scale)**t;
-      if (!pan) target.lerp(end.focus,THREE.MathUtils.smoothstep(t,0,1));
+      if (!pan && !zoom) target.lerp(end.focus,THREE.MathUtils.smoothstep(t,0,1));
+    }
+    if (zoom) {
+      scale = zoom.liveScale ?? scale;
+      target.copy(zoomFocus(split.parent.center3,right,up,frame,scale,zoom));
     }
     const half = h/(2*scale);
     camera.position.copy(direction).multiplyScalar(half*6);
@@ -448,9 +473,10 @@ export function createWorld(canvas, fallback, invalidate) {
     if (view.tiles.length) view.detail *= 1-Math.max(...view.tiles.map(tile=>tile.opacity));
     graticule(ctx,view,right,up);
     if (inset) locator(ctx,view,split.surface);
-    return {labels,marker:project(split.point.clone().sub(target)),inset};
+    return {labels,marker:project(split.point.clone().sub(target)),inset,
+      focus:zoom ? target.clone() : null};
   }
-  return {draw, pick, beginPan, inOverview};
+  return {draw, pick, beginPan, inOverview, anchorAt};
 }
 
 export function vectorAt(center) {
