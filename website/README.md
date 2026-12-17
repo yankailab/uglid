@@ -1,10 +1,10 @@
 # UGLID portal
 
-The [portal](https://yankailab.github.io/uglid/) and [voxel explorer](https://yankailab.github.io/uglid/#explorer) share one Three.js scene. Click or tap Earth to select a point. You can also enter latitude, longitude and ellipsoidal height. The initial point is near New York City. All calculations run in the browser.
+The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxel explorer at L5 with a point near New York City selected. Click or tap Earth to pick a new point, or use **Edit coordinates** to enter latitude, longitude and ellipsoidal height. All calculations run in your browser.
 
 ## Explore a split
 
-Drag to rotate. On Earth, scroll or pinch to zoom around the pointer or pinch midpoint. In the explorer, the same gestures move between octree levels. The explorer starts at L5 so the grid and Earth are visible together. The globe fades at close range to keep the smaller cells visible.
+Drag to rotate. Scroll over the scene or pinch to move between octree levels. Earth fades as you zoom in to reveal the smaller cells. **Earth view** brings the selected point back into view at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
 
 - **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
 - **Play splits** follows the selected point from the current level. The orange dot stays with the blue child. Each label is its XYZ Morton digit, from 0 to 7.
@@ -12,11 +12,11 @@ Drag to rotate. On Earth, scroll or pinch to zoom around the pointer or pinch mi
 - **Edit XY & Z** lets you move the point within its 8 m L24 cube. Try the [guide example](https://yankailab.github.io/uglid/#guide-example) to follow children 3, 2 and 5.
 - **Address & Morton path** shows the exact canonical address, hexadecimal wire ID, parent address, grid indices and the bits behind every digit.
 
-With the globe focused, use the arrow keys to rotate, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to choose the centre point or open the address. In the explorer, **Home** frames the root split, **End** goes to L40 and **Escape** returns to Earth.
+With the scene focused, use the arrow keys to rotate, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
 
 ## Geometry
 
-[Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the parent centre before sending vertices to the GPU to retain precision down to L40. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
+[Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the camera target before sending vertices to the GPU to retain precision down to L40. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
 
 ## Artwork
 

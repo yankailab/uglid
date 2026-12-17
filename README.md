@@ -2,9 +2,9 @@
 
 **Uniform GeoLocation ID** gives each cubic cell (voxel) in a global 3D grid a 128-bit address. The same 16 bytes identify the cell on the wire and serve as its database key. An occupancy map can store point counts, timestamps and other observations separately under that key.
 
-**[Explore Earth](https://yankailab.github.io/uglid/)** · [Voxel explorer](https://yankailab.github.io/uglid/#explorer) · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+**[Open the voxel explorer](https://yankailab.github.io/uglid/)** · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
 
-Choose a point on Earth or enter its WGS 84 coordinates. At every split, the [globe explorer](https://yankailab.github.io/uglid/#explorer) displays all eight children. The orange dot marks your point and the blue cube contains it. Scroll or pinch to move through the levels. **Separate** pulls the cubes apart so you can see the far side.
+The homepage opens directly in the voxel explorer. Pick a point on Earth or use **Edit coordinates** to enter a WGS 84 position. At every split, you can see all eight children. The orange dot marks your point and the blue cube contains it. Scroll or pinch to move through the levels. **Separate** pulls the cubes apart so you can see the far side. **Earth view** returns to L5 with your point selected.
 
 **Edit XY & Z** moves the point within an 8 m cube. **Address & Morton path** shows the XYZ bits, grid indices and copyable 128-bit key.
 

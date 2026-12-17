@@ -66,44 +66,24 @@ function splitAt(xyz,level,spread=false) {
 export function createGlobe(showDetails,copy) {
   const scene = byId("map"), canvas = byId("markers");
   const world = createWorld(byId("planet"),byId("earth"),() => { dirty = true });
-  const marker = byId("locator"), callout = byId("callout");
+  const editor = byId("position-dialog");
   const spin = byId("spin"), slider = byId("depth");
-  const normalLabel = canvas.getAttribute("aria-label");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const fingers = new Map();
-  const initial = {lat:30*rad,lon:-59*rad,zoom:1};
-  let {lat,lon,zoom} = initial;
+  let lat = 25*rad, lon = -58*rad;
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
-  let home = splitAt(xyz,5);
-  let ctx,w,h,radius,frame,drag,pinch,saved,anim;
-  let exploring = false, split = home, auto = false, playing = false;
+  let split = splitAt(xyz,5);
+  let ctx,w,h,drag,pinch,anim;
+  let auto = false, playing = false;
   let visible = false, dirty = true, lastFrame = 0, nextStep = 0;
   let wheel = 0, wheelTime = 0;
 
   function setAuto(value) {
     auto = value;
-    spin.title = auto ? "Pause rotation" : "Rotate Earth";
+    spin.title = auto ? "Pause rotation" : "Start rotation";
     spin.setAttribute("aria-label",spin.title);
-    spin.querySelector("use").setAttribute("href",auto ? "#pause" : "#play");
-  }
-
-  function ring() {
-    ctx.save();
-    ctx.translate(w/2,h/2);
-    ctx.strokeStyle = "#6ecfff48";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0,0,frame * 1.088,0,tau);
-    ctx.stroke();
-    ctx.beginPath();
-    for (let i = 0; i < 180; i++) {
-      ctx.rotate(tau/180);
-      ctx.moveTo(frame*1.088,0);
-      ctx.lineTo(frame*1.088 + (i%5 ? 2 : 6),0);
-    }
-    ctx.stroke();
-    ctx.restore();
+    spin.querySelector("use").setAttribute("href",auto ? "#pause" : "#rotate");
   }
 
   function pin({x,y}) {
@@ -124,17 +104,6 @@ export function createGlobe(showDetails,copy) {
     ctx.arc(x,y,11,0,tau);
     ctx.stroke();
     ctx.restore();
-  }
-
-  function calloutAt({x,y}) {
-    const bw = callout.offsetWidth, bh = callout.offsetHeight;
-    const dir = x > w*.72 ? -1 : 1;
-    const left = clamp(x + dir*(w < 450 ? 25 : 48) - (dir < 0 ? bw : 0), 6, w-bw-6);
-    const below = y < bh+52;
-    const top = clamp(y + (below ? 48 : -48-bh),7,h-bh-7);
-    callout.style.transform = "translate(" + Math.round(left) + "px," + Math.round(top) + "px)";
-    const xx = clamp(x+dir*45,left+12,left+bw-12);
-    byId("leader").firstElementChild.setAttribute("d","M"+x+","+y+" L"+xx+","+(below ? top : top+bh));
   }
 
   function labelCells(labels,point) {
@@ -180,39 +149,23 @@ export function createGlobe(showDetails,copy) {
   function draw() {
     if (!w || !h) return;
     dirty = false;
-    const base = Math.min(w*.433,h*.43);
-    radius = base*zoom;
-    frame = Math.min(base,radius);
     ctx.clearRect(0,0,w,h);
-    const view = world.draw({ctx,w,h,lat,lon,radius,frame,split:exploring ? split : home,
-      exploring,moving:drag?.moved || !!anim});
-    marker.hidden = exploring || !view.visible || !!drag?.moved;
-    if (!marker.hidden) calloutAt(view.marker);
-    if (exploring) labelCells(view.labels,view.marker);
-    else ring();
-    if (view.visible) pin(view.marker);
-    byId("zoom-in").disabled = exploring ? split.level === 40 : zoom >= 12;
-    byId("zoom-out").disabled = exploring ? split.level === 1 : zoom <= .7;
-  }
-
-  function showPoint() {
-    callout.querySelector("strong").textContent = "Explore this point";
-    callout.querySelector(".address").textContent = coordinates(position,4);
-    byId("path-name").textContent = coordinates(position,6);
-    byId("latitude").value = position.lat;
-    byId("longitude").value = position.lon;
-    byId("height").value = Number(position.h.toFixed(9));
-    home = splitAt(xyz,5);
-    dirty = true;
+    const view = world.draw({ctx,w,h,lat,lon,split,moving:drag?.moved || !!anim});
+    labelCells(view.labels,view.marker);
+    pin(view.marker);
   }
 
   function readout() {
     const {level,octant,code,children,spread} = split;
+    byId("path-name").textContent = coordinates(position,6);
+    byId("zoom-in").disabled = level===40;
+    byId("zoom-out").disabled = level===1;
     slider.style.setProperty("--progress",100*(level-1)/39+"%");
     slider.value = level;
     const size = length(children[octant].size);
     byId("path-level").textContent = "L"+level;
     byId("path-size").textContent = size + " per side";
+    byId("expanded-level").textContent = "L"+level+" · "+size+" per side";
     byId("path-id").textContent = code.id;
     byId("path-id").title = code.id;
     slider.setAttribute("aria-valuetext","Level "+level+", "+size+" per side");
@@ -232,7 +185,7 @@ export function createGlobe(showDetails,copy) {
   function levelAt(level,advance=false,animate=true) {
     level = clamp(level,1,40);
     playing = advance && level<40;
-    anim = animate && !motion.matches && Math.abs(split.level-level)===1
+    anim = animate && !motion.matches && Math.abs(split.level-level)<=1
       ? {from:split.viewCenter, size:split.viewSize, start:performance.now()} : null;
     split = splitAt(xyz,level,split.spread);
     readout();
@@ -251,63 +204,52 @@ export function createGlobe(showDetails,copy) {
     lat = (position.lat < 0 ? -25 : 25)*rad;
     dirty = true;
   }
-  function explore(level=5,orient=true) {
-    if (!exploring) {
-      saved = {lat,lon,zoom,scroll:window.scrollY};
-      exploring = true;
-      document.body.classList.add("tracing");
-      if (!["#explorer","#guide-example"].includes(location.hash)) history.replaceState(null,"","#explorer");
-      split = home;
-    }
+  function choose(point) {
     setAuto(false);
-    if (orient) aim();
-    levelAt(level,false,false);
-    marker.hidden = true;
-    canvas.setAttribute("aria-label","Eight child cells. Orbit with arrows or drag. Scroll or pinch to change level. Enter opens the address. Escape returns to Earth.");
-    canvas.focus({preventScroll:true});
-  }
-  function choose(point,level=5,orient=true) {
     position = {h:0,...point};
     xyz = wgs84ToECEF(position.lat,position.lon,position.h);
-    showPoint();
-    explore(level,orient);
+    levelAt(split.level);
   }
+
   function localPoint(point,level) {
+    setAuto(false);
     xyz = point;
     position = ecefToWGS84(...xyz);
-    showPoint();
-    explore(level);
+    aim();
+    split.spread = false;
+    levelAt(level,false,false);
   }
-  function exitPath(recenter=false) {
-    if (!exploring) return;
-    exploring = playing = false;
-    anim = null;
-    document.body.classList.remove("tracing");
-    if (["#explorer","#guide-example"].includes(location.hash)) history.replaceState(null,"",location.pathname+location.search);
-    ({lat,lon,zoom} = saved);
-    // A typed coordinate or a local edit may move the point off the old view.
-    const phi = position.lat*rad;
-    const forward = Math.sin(phi)*Math.sin(lat) + Math.cos(phi)*Math.cos(lat)*Math.cos(position.lon*rad-lon);
-    if (recenter || forward < .12 || (1-forward*forward)*zoom*zoom > .94) {
-      lon = position.lon*rad;
-      lat = clamp(position.lat*rad,-1.569,1.569);
-      zoom = 1;
-    }
-    canvas.setAttribute("aria-label",normalLabel);
-    window.scrollTo({top:saved.scroll,behavior:"instant"});
-    canvas.focus({preventScroll:true});
-    if (!document.body.classList.contains("expanded") && (scene.getBoundingClientRect().top>innerHeight*.7 ||
-      scene.getBoundingClientRect().bottom<innerHeight*.3)) scene.scrollIntoView({block:"center"});
-    dirty = true;
-  }
+
+  // Normal section links only scroll. The illustrated guide explicitly loads
+  // the worked example and keeps its original ECEF coordinates exact.
   function fromHash() {
-    if (location.hash==="#guide-example") localPoint(guideXYZ,25);
-    else if (location.hash==="#explorer") explore();
-    else exitPath();
+    if (location.hash!=="#guide-example") return;
+    localPoint(guideXYZ,25);
+    byId("explorer").scrollIntoView();
   }
   window.addEventListener("hashchange",fromHash);
-  byId("exit-path").onclick = () => exitPath();
-  byId("new-point").onclick = () => exitPath(true);
+  document.querySelector('a[href="#guide-example"]').onclick = fromHash;
+
+  byId("edit-point").onclick = () => {
+    play(false);
+    setAuto(false);
+    byId("latitude").value = position.lat;
+    byId("longitude").value = position.lon;
+    byId("height").value = Number(position.h.toFixed(9));
+    editor.showModal();
+  };
+  byId("close-position").onclick = () => editor.close();
+  editor.onclick = event => { if (event.target===editor) editor.close() };
+  byId("coordinates").onsubmit = event => {
+    event.preventDefault();
+    const [lat,lon,h] = ["latitude","longitude","height"].map(id => byId(id).valueAsNumber);
+    editor.close();
+    if (lat===position.lat && lon===position.lon && h===Number(position.h.toFixed(9))) return;
+    position = {lat,lon,h};
+    xyz = wgs84ToECEF(lat,lon,h);
+    aim();
+    levelAt(split.level,false,false);
+  };
   byId("copy-id").onclick = () => copy(byId("copy-id"),split.code.id);
   byId("details").onclick = () => { play(false); showDetails(split,xyz,position) };
   byId("local-point").onclick = () => {
@@ -323,12 +265,6 @@ export function createGlobe(showDetails,copy) {
   byId("path-leaf").onclick = () => levelAt(40);
   byId("step-out").onclick = () => levelAt(split.level-1);
   byId("step-in").onclick = () => levelAt(split.level+1);
-  byId("coordinates").onsubmit = event => {
-    event.preventDefault();
-    const [lat,lon,h] = ["latitude","longitude","height"].map(id => byId(id).valueAsNumber);
-    if (lat===position.lat && lon===position.lon && h===Number(position.h.toFixed(9))) explore();
-    else choose({lat,lon,h});
-  };
 
   function loop(time) {
     if (visible && !document.hidden && !document.querySelector("dialog[open]")) {
@@ -344,7 +280,7 @@ export function createGlobe(showDetails,copy) {
         if (t>=1) anim = null;
         dirty = true;
       }
-      if (auto && !drag && time-lastFrame>=40 && !callout.matches(":hover,:focus-visible")) {
+      if (auto && !drag && time-lastFrame>=40) {
         lon += Math.min(time-lastFrame,100)*rad*.0015;
         lastFrame = time;
         dirty = true;
@@ -362,56 +298,24 @@ export function createGlobe(showDetails,copy) {
   new ResizeObserver(drawStars).observe(byId("globe"));
   new IntersectionObserver(entries => { visible = entries[0].isIntersecting }).observe(scene);
 
-  // Invert the orthographic projection before and after the zoom so that
-  // the geographic point beneath the mouse or pinch midpoint stays put.
-  function anchorZoom(clientX,clientY,next) {
-    const rect = canvas.getBoundingClientRect();
-    const base = Math.min(w*.433,h*.43);
-    const x = (clientX-rect.left-w/2)/base, y = (h/2-clientY+rect.top)/base;
-    const r = Math.hypot(x,y);
-    if (r >= Math.min(next,zoom)*.995) return;
-    const z = Math.sqrt(zoom*zoom-r*r), nz = Math.sqrt(next*next-r*r);
-    const sinPoint = (y*Math.cos(lat)+z*Math.sin(lat))/zoom;
-    const value = sinPoint*next/Math.hypot(y,nz);
-    if (Math.abs(value) >= 1) return;
-    const newLat = Math.asin(value)-Math.atan2(y,nz);
-    if (Math.abs(newLat-lat) > .6 || Math.abs(newLat)>1.56) return;
-    lon += Math.atan2(x,z*Math.cos(lat)-y*Math.sin(lat)) -
-           Math.atan2(x,nz*Math.cos(newLat)-y*Math.sin(newLat));
-    lat = newLat;
-  }
-  function magnify(factor,anchor) {
-    const next = clamp(zoom*factor,.7,12);
-    if (anchor && next!==zoom) anchorZoom(anchor.clientX,anchor.clientY,next);
-    zoom = next;
-    setAuto(false);
-    dirty = true;
-  }
   function hit(event) {
     const rect = canvas.getBoundingClientRect();
     return world.pick(event.clientX-rect.left,event.clientY-rect.top);
   }
   function gesture() {
     const [a,b] = fingers.values();
-    return {
-      span: Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),
-      clientX: (a.clientX+b.clientX)/2, clientY: (a.clientY+b.clientY)/2, level:split.level,
-    };
+    return {span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),level:split.level};
   }
   function start(event, moved) {
     drag = { x:event.clientX, y:event.clientY, lat, lon, moved };
   }
-  scene.onpointerdown = event => {
+  canvas.onpointerdown = event => {
     if (event.button !== 0) return;
-    const onLabel = callout.contains(event.target);
-    if (onLabel && event.pointerType !== "touch") return;
     canvas.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId,event);
     if (playing) play(false);
-    if (fingers.size === 1) {
-      start(event,false);
-      drag.onLabel = onLabel;
-    }
+    setAuto(false);
+    if (fingers.size === 1) start(event,false);
     if (fingers.size === 2) {
       drag.moved = true;
       pinch = gesture();
@@ -425,21 +329,14 @@ export function createGlobe(showDetails,copy) {
     }
     fingers.set(event.pointerId,event);
     if (fingers.size >= 2) {
-      const next = gesture().span;
-      if (exploring) {
-        const wanted = clamp(pinch.level + Math.round(Math.log2(next/pinch.span)),1,40);
-        if (wanted!==split.level) levelAt(wanted);
-      } else {
-        magnify(next/pinch.span,pinch);
-        pinch.span = next;
-      }
+      const wanted = clamp(pinch.level + Math.round(Math.log2(gesture().span/pinch.span)),1,40);
+      if (wanted!==split.level) levelAt(wanted);
       return;
     }
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
-    setAuto(false);
-    const distance = exploring ? Math.min(w,h)*.4 : radius;
+    const distance = Math.min(w,h)*.4;
     lon = drag.lon - dx/distance;
     lat = clamp(drag.lat + dy/distance,-1.56,1.56);
     dirty = true;
@@ -450,30 +347,21 @@ export function createGlobe(showDetails,copy) {
     if (fingers.size === 1) start(fingers.values().next().value,true);
     if (fingers.size) return;
     const tap = event.type === "pointerup" && !drag.moved;
-    const onLabel = drag.onLabel;
     drag = null;
     if (tap) {
       const point = hit(event);
-      if (onLabel) explore();
-      else if (point) choose(point,exploring ? split.level : 5,!exploring);
+      if (point) choose(point);
     }
     dirty = true;
   }
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = release;
-  callout.onclick = () => explore();
   scene.addEventListener("wheel",event => {
     if (!event.deltaY) return;
-    const rect = canvas.getBoundingClientRect();
-    const d = Math.hypot(event.clientX-rect.left-w/2,event.clientY-rect.top-h/2);
-    if (!exploring && !callout.contains(event.target) && d > frame*1.1) return;
     const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? h : 1;
     const delta = clamp(event.deltaY*step,-300,300);
-    if (!exploring && !event.ctrlKey && ((zoom >= 12 && delta<0) || (zoom <= .7 && delta>0))) return;
+    // Let page scrolling resume at the ends of the octree.
+    if (!event.ctrlKey && ((split.level===40 && delta<0) || (split.level===1 && delta>0))) return;
     event.preventDefault();
-    if (!exploring) {
-      magnify(2 ** (-delta/(event.ctrlKey ? 65 : 330)),event);
-      return;
-    }
     const now = performance.now();
     if (now-wheelTime>180 || wheel*delta>0) wheel = 0;
     wheelTime = now;
@@ -485,33 +373,19 @@ export function createGlobe(showDetails,copy) {
     }
   }, {passive:false});
 
-  function reset() {
-    if (exploring) {
-      aim();
-      split.spread = false;
-      levelAt(1);
-    } else {
-      ({lat,lon,zoom} = initial);
-      setAuto(false);
-      dirty = true;
-    }
-  }
   canvas.onkeydown = event => {
-    const step = exploring ? .17 : .17/zoom;
+    const step = .17;
     switch (event.key) {
       case "ArrowLeft": lon -= step; break;
       case "ArrowRight": lon += step; break;
       case "ArrowUp": lat = Math.min(1.56,lat+step); break;
       case "ArrowDown": lat = Math.max(-1.56,lat-step); break;
-      case "Home": reset(); event.preventDefault(); return;
-      case "End": if (exploring) { levelAt(40); event.preventDefault() } return;
-      case " ": if (exploring) play(!playing); else spin.click(); event.preventDefault(); return;
+      case "Home": levelAt(1); event.preventDefault(); return;
+      case "End": levelAt(40); event.preventDefault(); return;
+      case " ": play(!playing); event.preventDefault(); return;
       case "+": case "=": byId("zoom-in").click(); return;
       case "-": byId("zoom-out").click(); return;
-      case "Enter":
-        if (exploring) byId("details").click();
-        else choose(world.pick(w/2,h/2));
-        return;
+      case "Enter": byId("details").click(); return;
       default: return;
     }
     event.preventDefault();
@@ -520,12 +394,16 @@ export function createGlobe(showDetails,copy) {
     dirty = true;
   };
   spin.onclick = () => setAuto(!auto);
-  byId("zoom-in").onclick = () => exploring ? levelAt(split.level+1) : magnify(1.32);
-  byId("zoom-out").onclick = () => exploring ? levelAt(split.level-1) : magnify(1/1.32);
-  byId("recenter").onclick = reset;
+  byId("zoom-in").onclick = () => levelAt(split.level+1);
+  byId("zoom-out").onclick = () => levelAt(split.level-1);
+  byId("recenter").onclick = () => {
+    setAuto(false);
+    aim();
+    split.spread = false;
+    levelAt(5);
+  };
   setAuto(false);
-  showPoint();
+  readout();
   fromHash();
   requestAnimationFrame(loop);
-  return {exitPath};
 }
