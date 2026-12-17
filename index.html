@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
-  <meta name="description" content="Explore Earth in UGLID, a 128-bit address system for 3D space. Inspect live observations on the globe, open the voxel explorer and read the Draft 1.3 specifications.">
+  <meta name="description" content="Explore Earth in UGLID, a 128-bit address system for 3D space. Pick a point on Earth, explore eight child voxels at each octree split and read the Draft 1.3 specifications.">
   <title>UGLID · Uniform GeoLocation ID</title>
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <link rel="preload" as="font" href="assets/space-grotesk.woff2" type="font/woff2" crossorigin>
@@ -13,6 +13,7 @@
   <link rel="modulepreload" href="assets/three/three.module.min.js">
   <link rel="modulepreload" href="assets/three/three.core.min.js">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="local.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -54,26 +55,26 @@
         <div class="intro">
           <div class="eyebrow">Draft 1.3</div>
           <h1>Uniform<br>GeoLocation <span>ID</span></h1>
-          <p>UGLID gives every cube in a 3D grid around Earth a unique 128-bit address. Select a marker to follow its path from the root to the occupied cell.</p>
+          <p>UGLID gives every cube in a 3D grid around Earth a unique 128-bit address. Pick a point on Earth to see which of eight child cells contains it at each split.</p>
           <div class="actions">
-            <a class="button primary" href="explorer/"><svg><use href="#box"/></svg>Voxel explorer<svg><use href="#out"/></svg></a>
+            <a class="button primary" href="#explorer"><svg><use href="#box"/></svg>Voxel explorer<svg><use href="#out"/></svg></a>
             <a class="button" href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener"><svg><use href="#book"/></svg>Illustrated guide</a>
           </div>
         </div>
         <div id="scene" role="region" aria-label="Interactive Earth">
           <div class="trace-top">
-            <div><img src="assets/mark.svg" alt="" width="32" height="32"> UGLID <span>Cell hierarchy</span></div>
+            <div><img src="assets/mark.svg" alt="" width="32" height="32"> UGLID <span>Voxel explorer</span></div>
             <button id="exit-path">Back to globe <svg><use href="#cross"/></svg></button>
           </div>
           <div id="map">
             <div class="halo"></div>
             <canvas id="earth" aria-hidden="true"></canvas>
             <canvas id="planet" aria-hidden="true"></canvas>
-            <canvas id="markers" tabindex="0" role="application" aria-label="Occupied UGLID cells. Drag or use arrows to rotate. Scroll, pinch or press plus and minus to zoom. Press Enter to follow a cell from the root."></canvas>
+            <canvas id="markers" tabindex="0" role="application" aria-label="Choose a point on Earth. Drag or use arrows to rotate. Scroll or pinch to zoom. Enter selects the centre of the view."></canvas>
             <div id="locator" hidden>
               <svg id="leader" aria-hidden="true"><path/></svg>
-              <button id="callout" aria-label="Inspect the highlighted voxel">
-                <span class="place"><i class="marker"></i><strong></strong><svg><use href="#out"/></svg></span>
+              <button id="callout" aria-label="Explore the selected point">
+                <span class="place"><i class="pin"></i><strong></strong><svg><use href="#out"/></svg></span>
                 <span class="address"></span>
               </button>
             </div>
@@ -83,44 +84,52 @@
             <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
             <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
             <button id="recenter" title="Reset view" aria-label="Reset view"><svg><use href="#reset"/></svg></button>
+            <button id="spread" aria-pressed="false" title="Separate the eight cells" aria-label="Separate the eight cells"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="15" y="2" width="7" height="7" rx="1"/><rect x="2" y="15" width="7" height="7" rx="1"/><rect x="15" y="15" width="7" height="7" rx="1"/></svg><span>Separate</span></button>
             <button id="enlarge" title="Expand globe" aria-label="Expand globe" aria-expanded="false"><svg><use href="#expand"/></svg></button>
           </div>
-          <section class="trace-card" aria-label="Selected cell hierarchy">
+          <section class="trace-card" aria-label="Voxel controls">
             <div class="trace-source">
-              <div class="eyebrow"><i class="marker"></i><span id="path-kind"></span></div>
-              <h2 id="path-name"></h2>
-              <button class="read" id="report">View report <svg><use href="#out"/></svg></button>
+              <div class="eyebrow"><i class="pin"></i>Selected point</div>
+              <div id="path-name"></div>
+              <div class="links">
+                <button class="read" id="new-point">Pick on Earth</button>
+                <button class="read" id="local-point">Edit XY &amp; Z</button>
+              </div>
             </div>
             <div class="trace-level">
               <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
-              <input type="range" min="0" max="18" step="1" value="0" id="depth" aria-label="Cell level">
+              <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
               <div class="path-labels">
-                <button id="path-root">L0 · Root</button>
-                <button id="path-leaf"></button>
+                <button id="path-root" title="Show the eight children of the root">Root split</button>
+                <button id="path-metre">L27 · 1 m</button>
+                <button id="path-leaf">L40</button>
               </div>
-              <code id="path-id"></code>
+              <div class="path-actions">
+                <button id="step-out" class="button" title="Previous split" aria-label="Previous split"><svg><use href="#forward"/></svg></button>
+                <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Play splits</span></button>
+                <button id="step-in" class="button" title="Next split" aria-label="Next split"><svg><use href="#forward"/></svg></button>
+              </div>
             </div>
-            <div class="path-actions">
-              <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Play path</span></button>
-              <button id="step-out" class="button" title="Parent cell" aria-label="Parent cell"><svg><use href="#forward"/></svg></button>
-              <button id="step-in" class="button" title="Child cell" aria-label="Child cell"><svg><use href="#forward"/></svg></button>
+            <div class="trace-result">
+              <div id="octant-row" role="status">
+                <b id="octant"></b>
+                <span class="bits"><span>X <b></b></span><span>Y <b></b></span><span>Z <b></b></span></span>
+              </div>
+              <button class="copy" id="copy-id" title="Copy canonical UGLID" aria-label="Copy canonical UGLID"><code id="path-id"></code><svg><use href="#copy"/></svg></button>
+              <button class="read" id="details">Address &amp; Morton path <svg><use href="#forward"/></svg></button>
             </div>
-            <p>Drag to orbit. Scroll or pinch to zoom through the nested cells.</p>
+            <p>Drag to orbit. Scroll or pinch to change level.</p>
           </section>
         </div>
       </section>
-      <div class="observations">
-        <div class="live-block">
-          <div class="live-title"><i id="pulse"></i><h2>Live occupancy</h2><button id="about" title="Data sources and coverage" aria-label="Data sources and coverage"><svg><use href="#info"/></svg></button></div>
-          <span id="last" role="status">Connecting to public feeds…</span>
-        </div>
-        <div class="legend" aria-label="Visible layers" role="group">
-          <button id="bike" aria-pressed="true"><i class="marker"></i><span>Shared vehicles</span><b>–</b></button>
-          <button id="quake" aria-pressed="true"><i class="marker"></i><span>Earthquakes · 24h</span><b>–</b></button>
-        </div>
-        <button id="browse">Browse cells <svg><use href="#forward"/></svg></button>
-      </div>
-      <noscript>Enable JavaScript to rotate Earth and see live data.</noscript>
+      <form id="coordinates">
+        <div class="form-title"><svg><use href="#target"/></svg><div><h2>Choose a point</h2><span>WGS 84 coordinates</span></div></div>
+        <label>Latitude (°)<input id="latitude" type="number" step="any" min="-90" max="90" value="40.7128" required></label>
+        <label>Longitude (°)<input id="longitude" type="number" step="any" min="-180" max="180" value="-74.006" required></label>
+        <label>Height (m)<input id="height" title="Ellipsoidal height in metres" type="number" step="any" min="-20000" max="60000000" value="0" required></label>
+        <button type="submit" id="go">Explore point <svg><use href="#forward"/></svg></button>
+      </form>
+      <noscript>Enable JavaScript to explore the globe and voxel grid.</noscript>
     </main>
   </div>
 
@@ -155,12 +164,12 @@
       <p>Follow a point through three octree splits. Each step adds a digit to its address and halves the size of its cell.</p>
       <a class="read" href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf">Open the guide <svg><use href="#out"/></svg></a>
     </div>
-    <a href="explorer/" aria-label="Try the diagram in the voxel explorer"><img loading="lazy" src="guide/uglid-overview.svg" alt="Following children 3, 2 and 5 from an 8 m cube to a 1 m voxel."></a>
+    <a href="#guide-example" aria-label="Try the guide example in the globe explorer"><img loading="lazy" src="guide/uglid-overview.svg" alt="Following children 3, 2 and 5 from an 8 m cube to a 1 m voxel."></a>
   </section>
   <footer><div class="wrap">
     <a class="brand" href="#globe"><img src="assets/mark.svg" width="28" height="28" alt="">UGLID</a>
-    <button id="sources">Data sources &amp; credits</button>
-    <a href="explorer/">Voxel explorer</a>
+    <button id="sources">Imagery &amp; credits</button>
+    <a href="#explorer">Voxel explorer</a>
     <a href="https://github.com/yankailab/uglid">GitHub <svg><use href="#out"/></svg></a>
   </div></footer>
 
@@ -171,16 +180,8 @@
     </div>
   </dialog>
   <template id="credits">
-    <p>The globe shows two public datasets. A marker represents a UGLID cell containing a report. Blank areas may have no coverage. At a distance, nearby markers overlap.</p>
-    <h3>Shared vehicles</h3>
-    <p>Every two minutes the portal checks participating bike and scooter systems. Available vehicles at each station or virtual parking zone are grouped into 512 m cells (L18). Only stations and zones with vehicles reported available in the past five minutes are included.</p>
-    <ul id="network-list"></ul>
-    <h3>Earthquakes in the last 24 hours</h3>
-    <p>The <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php">USGS earthquake feed</a> is checked every minute. Each 8.192 km cell (L14) contains one or more reported epicentres in that window. These are historical events. If the feed is unavailable, a dated snapshot shows a past 24-hour window.</p>
-    <small id="seismic-status"></small>
-    <h3>Mapping and imagery</h3>
-    <p>Select a marker to see the nested grid. Each wireframe encloses the selected report at one level. The final cube is the smallest cell indexed by that feed. The globe fades at close range to reveal the grid. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
-    <p>Both layers use WGS 84 latitude and longitude at ellipsoidal height zero. Markers are enlarged for visibility. Counts show distinct occupied cells per layer. Timestamps are UTC.</p>
+    <p>Globe selections use the WGS 84 ellipsoid at height zero. You can also enter an ellipsoidal height in metres. All point and address calculations run in your browser.</p>
+    <p>The eight wireframes represent equal subdivisions along the Earth-centred X, Y and Z axes. The globe fades at close range to reveal the grid. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
     <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/Space-Grotesk-OFL.txt">Space Grotesk license</a>.</p>
   </template>
 </body>
