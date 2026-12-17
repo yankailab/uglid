@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="532" viewBox="0 0 1440 532" role="img" aria-labelledby="title description">
+<title id="title">UGLID octree refinement from an 8 m cube to a 1 m voxel</title>
+<desc id="description">One fixed point in the level 24 cube has local offsets of 1.25, 6.50 and 5.75 metres along X, Y and Z. Each exploded view shows eight children. Follow the orange point in the blue cube. Level 25 selects octant 3 with bits 011, level 26 selects 2 with bits 010, and level 27 selects 5 with bits 101. These form the final three Morton digits 325.</desc>
+<rect width="1440" height="532" fill="#0D263E"/>
+<g transform="translate(36,13)"><path fill="#62C9F6" d="M24 1 44 12.5 24 24 4 12.5Z"/><path fill="#008BC8" d="M4 12.5 24 24V47L4 35.5Z"/><path fill="#005E91" d="M44 12.5 24 24V47L44 35.5Z"/><path d="M4 12.5 24 24 44 12.5M24 24V47M14 6.75 34 18.25V41.25M34 6.75 14 18.25V41.25M4 24 24 35.5 44 24" fill="none" stroke="#0D263E" stroke-width="1.85"/></g>
+<text x="99" y="48" font-family="Arial, Liberation Sans, sans-serif" font-size="33" font-weight="700" text-anchor="start" letter-spacing="0" fill="#F6FCFF">UGLID</text>
+<line x1="229" y1="20" x2="229" y2="51" stroke="#587384" stroke-width="2" stroke-linecap="round"/>
+<text x="257" y="47" font-family="Arial, Liberation Sans, sans-serif" font-size="31" font-weight="600" text-anchor="start" letter-spacing="0" fill="#F6FCFF">From an 8 m cube to a 1 m voxel</text>
+<circle cx="897" cy="36" r="9.5" fill="#FF7844" stroke="#FFF8F1" stroke-width="2.8"/>
+<text x="919" y="44" font-family="Arial, Liberation Sans, sans-serif" font-size="23" font-weight="500" text-anchor="start" letter-spacing="0" fill="#C1D8E5">Fixed point</text>
+<line x1="1063" y1="20" x2="1063" y2="51" stroke="#587384" stroke-width="2" stroke-linecap="round"/>
+<text x="1092" y="44" font-family="Arial, Liberation Sans, sans-serif" font-size="23" font-weight="500" text-anchor="start" letter-spacing="0" fill="#C1D8E5">Morton suffix</text>
+<text x="1348" y="48" font-family="Consolas, Liberation Mono, monospace" font-size="36" font-weight="700" text-anchor="middle" letter-spacing="6" fill="#71D1FF">325</text>
+<line x1="36" y1="73" x2="1404" y2="73" stroke="#446275" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="60" y1="293" x2="29.8" y2="308.53" stroke="#98BBFF" stroke-width="2.6" stroke-linecap="round"/>
+<polygon points="25,311 31.23,303.44 34.77,310.33" fill="#98BBFF" stroke="#98BBFF" stroke-linejoin="round" stroke-width="1"/>
+<text x="20" y="334" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">X</text>
+<line x1="60" y1="293" x2="90.2" y2="308.53" stroke="#58E7FE" stroke-width="2.6" stroke-linecap="round"/>
+<polygon points="95,311 85.23,310.33 88.77,303.44" fill="#58E7FE" stroke="#58E7FE" stroke-linejoin="round" stroke-width="1"/>
+<text x="100" y="334" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">Y</text>
+<line x1="60" y1="293" x2="60" y2="258.4" stroke="#D6B8FF" stroke-width="2.6" stroke-linecap="round"/>
+<polygon points="60,253 63.87,262 56.13,262" fill="#D6B8FF" stroke="#D6B8FF" stroke-linejoin="round" stroke-width="1"/>
+<text x="60" y="247" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">Z</text>
+<g id="level-25">
+<text x="195" y="112" font-family="Consolas, Liberation Mono, monospace" font-size="25" font-weight="700" text-anchor="end" letter-spacing="0" fill="#71D1FF">L25</text>
+<line x1="214" y1="92" x2="214" y2="114" stroke="#587384" stroke-width="2" stroke-linecap="round"/>
+<text x="230" y="112" font-family="Arial, Liberation Sans, sans-serif" font-size="25" font-weight="500" text-anchor="start" letter-spacing="0" fill="#F6FCFF">8 m</text>
+<line x1="286" y1="104" x2="310.6" y2="104" stroke="#C1D8E5" stroke-width="2.3" stroke-linecap="round"/>
+<polygon points="316,104 307,107.87 307,100.13" fill="#C1D8E5" stroke="#C1D8E5" stroke-linejoin="round" stroke-width="1"/>
+<text x="331" y="112" font-family="Arial, Liberation Sans, sans-serif" font-size="25" font-weight="600" text-anchor="start" letter-spacing="0" fill="#F6FCFF">4 m</text>
+<polygon points="197,152.95 258,173.45 258,230.45 197,209.95" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,173.45 319,152.95 319,209.95 258,230.45" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,132.45 197,152.95 258,173.45 319,152.95" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="258" y="160.45" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">1</text>
+<polygon points="121,178.5 182,199 182,256 121,235.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="182,199 243,178.5 243,235.5 182,256" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="182,158 121,178.5 182,199 243,178.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="182" y="186" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">5</text>
+<polygon points="273,178.5 334,199 334,256 273,235.5" fill="#008BC8" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="334,199 395,178.5 395,235.5 334,256" fill="#005E91" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="334,158 273,178.5 334,199 395,178.5" fill="#62C9F6" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<circle cx="353.06" cy="209.28" r="11.4" fill="#FF7844" stroke="#FFF8F1" stroke-width="2.8"/>
+<polygon points="197,204.05 258,224.55 258,281.55 197,261.05" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,224.55 319,204.05 319,261.05 258,281.55" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,183.55 197,204.05 258,224.55 319,204.05" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="258" y="211.55" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">7</text>
+<polygon points="197,315.95 258,336.45 258,393.45 197,372.95" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,336.45 319,315.95 319,372.95 258,393.45" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,295.45 197,315.95 258,336.45 319,315.95" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="258" y="323.45" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">0</text>
+<polygon points="121,341.5 182,362 182,419 121,398.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="182,362 243,341.5 243,398.5 182,419" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="182,321 121,341.5 182,362 243,341.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="182" y="349" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">4</text>
+<polygon points="273,341.5 334,362 334,419 273,398.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="334,362 395,341.5 395,398.5 334,419" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="334,321 273,341.5 334,362 395,341.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="334" y="349" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">2</text>
+<polygon points="197,367.05 258,387.55 258,444.55 197,424.05" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,387.55 319,367.05 319,424.05 258,444.55" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="258,346.55 197,367.05 258,387.55 319,367.05" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="258" y="374.55" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">6</text>
+<text x="244" y="501" font-family="Arial, Liberation Sans, sans-serif" font-size="32" font-weight="700" text-anchor="end" letter-spacing="0" fill="#F6FCFF">Child 3</text>
+<text x="283" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">X</text>
+<text x="283" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">0</text>
+<text x="322" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">Y</text>
+<text x="322" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">1</text>
+<text x="361" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">Z</text>
+<text x="361" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">1</text>
+</g>
+<line x1="432" y1="285" x2="536.4" y2="285" stroke="#71D1FF" stroke-width="3.5" stroke-linecap="round"/>
+<polygon points="546,285 530,291.88 530,278.12" fill="#71D1FF" stroke="#71D1FF" stroke-linejoin="round" stroke-width="1"/>
+<g id="level-26">
+<text x="657" y="112" font-family="Consolas, Liberation Mono, monospace" font-size="25" font-weight="700" text-anchor="end" letter-spacing="0" fill="#71D1FF">L26</text>
+<line x1="676" y1="92" x2="676" y2="114" stroke="#587384" stroke-width="2" stroke-linecap="round"/>
+<text x="692" y="112" font-family="Arial, Liberation Sans, sans-serif" font-size="25" font-weight="500" text-anchor="start" letter-spacing="0" fill="#F6FCFF">4 m</text>
+<line x1="748" y1="104" x2="772.6" y2="104" stroke="#C1D8E5" stroke-width="2.3" stroke-linecap="round"/>
+<polygon points="778,104 769,107.87 769,100.13" fill="#C1D8E5" stroke="#C1D8E5" stroke-linejoin="round" stroke-width="1"/>
+<text x="793" y="112" font-family="Arial, Liberation Sans, sans-serif" font-size="25" font-weight="600" text-anchor="start" letter-spacing="0" fill="#F6FCFF">2 m</text>
+<polygon points="659,152.95 720,173.45 720,230.45 659,209.95" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,173.45 781,152.95 781,209.95 720,230.45" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,132.45 659,152.95 720,173.45 781,152.95" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="720" y="160.45" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">1</text>
+<polygon points="583,178.5 644,199 644,256 583,235.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="644,199 705,178.5 705,235.5 644,256" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="644,158 583,178.5 644,199 705,178.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="644" y="186" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">5</text>
+<polygon points="735,178.5 796,199 796,256 735,235.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="796,199 857,178.5 857,235.5 796,256" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="796,158 735,178.5 796,199 857,178.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="796" y="186" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">3</text>
+<polygon points="659,204.05 720,224.55 720,281.55 659,261.05" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,224.55 781,204.05 781,261.05 720,281.55" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,183.55 659,204.05 720,224.55 781,204.05" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="720" y="211.55" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">7</text>
+<polygon points="659,315.95 720,336.45 720,393.45 659,372.95" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,336.45 781,315.95 781,372.95 720,393.45" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,295.45 659,315.95 720,336.45 781,315.95" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="720" y="323.45" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">0</text>
+<polygon points="583,341.5 644,362 644,419 583,398.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="644,362 705,341.5 705,398.5 644,419" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="644,321 583,341.5 644,362 705,341.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="644" y="349" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">4</text>
+<polygon points="735,341.5 796,362 796,419 735,398.5" fill="#008BC8" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="796,362 857,341.5 857,398.5 796,419" fill="#005E91" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="796,321 735,341.5 796,362 857,341.5" fill="#62C9F6" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<circle cx="773.13" cy="346.06" r="11.4" fill="#FF7844" stroke="#FFF8F1" stroke-width="2.8"/>
+<polygon points="659,367.05 720,387.55 720,444.55 659,424.05" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,387.55 781,367.05 781,424.05 720,444.55" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="720,346.55 659,367.05 720,387.55 781,367.05" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="720" y="374.55" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">6</text>
+<text x="706" y="501" font-family="Arial, Liberation Sans, sans-serif" font-size="32" font-weight="700" text-anchor="end" letter-spacing="0" fill="#F6FCFF">Child 2</text>
+<text x="745" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">X</text>
+<text x="745" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">0</text>
+<text x="784" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">Y</text>
+<text x="784" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">1</text>
+<text x="823" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">Z</text>
+<text x="823" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">0</text>
+</g>
+<line x1="894" y1="285" x2="998.4" y2="285" stroke="#71D1FF" stroke-width="3.5" stroke-linecap="round"/>
+<polygon points="1008,285 992,291.88 992,278.12" fill="#71D1FF" stroke="#71D1FF" stroke-linejoin="round" stroke-width="1"/>
+<g id="level-27">
+<text x="1119" y="112" font-family="Consolas, Liberation Mono, monospace" font-size="25" font-weight="700" text-anchor="end" letter-spacing="0" fill="#71D1FF">L27</text>
+<line x1="1138" y1="92" x2="1138" y2="114" stroke="#587384" stroke-width="2" stroke-linecap="round"/>
+<text x="1154" y="112" font-family="Arial, Liberation Sans, sans-serif" font-size="25" font-weight="500" text-anchor="start" letter-spacing="0" fill="#F6FCFF">2 m</text>
+<line x1="1210" y1="104" x2="1234.6" y2="104" stroke="#C1D8E5" stroke-width="2.3" stroke-linecap="round"/>
+<polygon points="1240,104 1231,107.87 1231,100.13" fill="#C1D8E5" stroke="#C1D8E5" stroke-linejoin="round" stroke-width="1"/>
+<text x="1255" y="112" font-family="Arial, Liberation Sans, sans-serif" font-size="25" font-weight="600" text-anchor="start" letter-spacing="0" fill="#F6FCFF">1 m</text>
+<polygon points="1121,152.95 1182,173.45 1182,230.45 1121,209.95" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,173.45 1243,152.95 1243,209.95 1182,230.45" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,132.45 1121,152.95 1182,173.45 1243,152.95" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1182" y="160.45" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">1</text>
+<polygon points="1045,178.5 1106,199 1106,256 1045,235.5" fill="#008BC8" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1106,199 1167,178.5 1167,235.5 1106,256" fill="#005E91" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1106,158 1045,178.5 1106,199 1167,178.5" fill="#62C9F6" stroke="#003F63" stroke-linejoin="round" stroke-width="1.8"/>
+<circle cx="1121.25" cy="187.63" r="11.4" fill="#FF7844" stroke="#FFF8F1" stroke-width="2.8"/>
+<polygon points="1197,178.5 1258,199 1258,256 1197,235.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1258,199 1319,178.5 1319,235.5 1258,256" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1258,158 1197,178.5 1258,199 1319,178.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1258" y="186" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">3</text>
+<polygon points="1121,204.05 1182,224.55 1182,281.55 1121,261.05" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,224.55 1243,204.05 1243,261.05 1182,281.55" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,183.55 1121,204.05 1182,224.55 1243,204.05" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1182" y="211.55" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">7</text>
+<polygon points="1121,315.95 1182,336.45 1182,393.45 1121,372.95" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,336.45 1243,315.95 1243,372.95 1182,393.45" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,295.45 1121,315.95 1182,336.45 1243,315.95" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1182" y="323.45" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">0</text>
+<polygon points="1045,341.5 1106,362 1106,419 1045,398.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1106,362 1167,341.5 1167,398.5 1106,419" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1106,321 1045,341.5 1106,362 1167,341.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1106" y="349" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">4</text>
+<polygon points="1197,341.5 1258,362 1258,419 1197,398.5" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1258,362 1319,341.5 1319,398.5 1258,419" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1258,321 1197,341.5 1258,362 1319,341.5" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1258" y="349" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">2</text>
+<polygon points="1121,367.05 1182,387.55 1182,444.55 1121,424.05" fill="#A0BDCE" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,387.55 1243,367.05 1243,424.05 1182,444.55" fill="#779BB4" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<polygon points="1182,346.55 1121,367.05 1182,387.55 1243,367.05" fill="#E0EDF3" stroke="#547A93" stroke-linejoin="round" stroke-width="1.8"/>
+<text x="1182" y="374.55" font-family="Consolas, Liberation Mono, monospace" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#264E69">6</text>
+<text x="1168" y="501" font-family="Arial, Liberation Sans, sans-serif" font-size="32" font-weight="700" text-anchor="end" letter-spacing="0" fill="#F6FCFF">Child 5</text>
+<text x="1207" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">X</text>
+<text x="1207" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#98BBFF">1</text>
+<text x="1246" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">Y</text>
+<text x="1246" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#58E7FE">0</text>
+<text x="1285" y="478" font-family="Consolas, Liberation Mono, monospace" font-size="18" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">Z</text>
+<text x="1285" y="511" font-family="Consolas, Liberation Mono, monospace" font-size="32" font-weight="700" text-anchor="middle" letter-spacing="0" fill="#D6B8FF">1</text>
+</g>
+</svg>
