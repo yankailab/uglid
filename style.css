@@ -289,8 +289,6 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .tools { bottom:20px }
   .tools button { height: 40px; width: 46px }
   #map { bottom: 62px; overflow: hidden }
-  #markers { touch-action: pan-y }
-  .expanded #markers { touch-action:none }
   #callout { padding: 9px 10px }
   .place { font-size: 14px }
   .address { font-size:11px }
@@ -334,3 +332,113 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
 @media (prefers-reduced-motion:no-preference) {
   html { scroll-behavior:smooth }
 }
+
+/* The globe and the hierarchy use the same Three.js camera and pointer surface. */
+#planet { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+#callout { touch-action: none }
+.tracing button { touch-action: manipulation }
+.trace-card, .trace-top { display: none }
+.tracing { overflow: hidden; --rail: clamp(305px, 25vw, 374px); --gap: clamp(22px,4vw,78px) }
+.tracing .universe { position:fixed; inset:0; z-index:12; background-color: var(--space) }
+.tracing header, .tracing .intro, .tracing .observations, .tracing .universe ~ section,
+.tracing footer, .tracing #intro .tools #spin, .tracing #enlarge, .tracing #recenter::after { display:none }
+.tracing #intro, .tracing .hero, .tracing #scene { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0 }
+.tracing #map { inset:72px 12px 60px calc(var(--rail) + var(--gap)); overflow:hidden }
+.tracing .tools { left:calc(50% + (var(--rail) + var(--gap) - 12px)/2); bottom:18px }
+.tracing #recenter { margin-right:0 }
+.tracing #planet, .tracing #earth { pointer-events:none }
+.tracing #markers { outline-offset:-3px; cursor: grab }
+.tracing #markers:active { cursor:grabbing }
+.tracing .trace-top, .trace-top div, #exit-path, .path-metric, .path-labels, .path-actions {
+  display:flex; align-items:center; justify-content:space-between;
+}
+.trace-top {
+  position:absolute; top:0; width:100%; padding:0 var(--gap); height:72px;
+  border-bottom:1px solid var(--line); background:#040d19ae;
+}
+.trace-top div { gap:11px; font:700 22px var(--font); letter-spacing:.03em }
+.trace-top span { color:var(--ice); font:500 17px var(--font); margin-left:6px; padding-left:18px; letter-spacing:0; border-left:1px solid var(--line) }
+#exit-path { gap:12px; font:600 15px var(--font); color:var(--ice); min-height:42px }
+#exit-path:hover,.path-labels button:hover { color:var(--sky) }
+.tracing .trace-card {
+  display:block; position:absolute; top:calc(50% + 36px); left:var(--gap); transform:translateY(-50%);
+  background:linear-gradient(150deg,#0c2037f9,#061120ed);
+  border:1px solid #7acfff38; border-radius:18px; width:var(--rail);
+  padding:clamp(19px,1.8vw,30px); max-height:calc(100% - 92px); overflow:auto;
+}
+.trace-card .eyebrow { color:var(--dot); gap:10px; letter-spacing:.09em; font-size:12px }
+.trace-card .eyebrow::before { content:none }
+.trace-card h2 { margin:13px 0 0; font-size:clamp(24px,2.3vw,34px); line-height:1.16; overflow-wrap:anywhere }
+.trace-card .read { font-size:15px; margin-top:5px; gap:6px }
+.trace-card .read svg { width:16px }
+.trace-level { margin:14px 0 22px; border-top:1px solid var(--line); padding-top:21px }
+.path-metric { font:500 16px var(--font); color:var(--ice) }
+.path-metric strong { color:#f6fcff; font:600 30px var(--font); letter-spacing:-.04em }
+#depth { --progress:0%; appearance:none; margin:12px 0 0; height:30px; width:100%; cursor:ew-resize; background:transparent }
+#depth::-webkit-slider-runnable-track {
+  height:5px; border-radius:4px;
+  background:linear-gradient(to right, var(--brand) var(--progress), #344f70 var(--progress));
+}
+#depth::-moz-range-track { height:5px; border-radius:4px; background:#344f70 }
+#depth::-moz-range-progress { height:5px; background:var(--brand) }
+#depth::-webkit-slider-thumb { appearance:none; margin-top:-6.5px; width:18px; height:18px; border-radius:50%; background:#e7f9ff; border:4px solid var(--brand); box-shadow:0 0 14px #008bc8ad }
+#depth::-moz-range-thumb { width:11px; height:11px; border-radius:50%; background:#e7f9ff; border:4px solid var(--brand) }
+.path-labels button { color:var(--ice); min-height:32px; font:500 13px var(--font) }
+#path-id {
+  display:block; font:13px var(--mono); user-select:text; color:var(--sky);
+  padding:12px 9px; border-radius:7px; border:1px solid var(--line); background:#030b19b5;
+  margin-top:14px; overflow-wrap:anywhere;
+}
+.path-actions { gap:8px }
+.path-actions .button { height:44px; padding:0; width:43px; font-size:15px }
+.path-actions .primary { flex:1; gap:7px }
+.path-actions svg { width:17px; height:17px }
+#step-out svg { transform:rotate(180deg) }
+.trace-card p { margin:17px 0 0; font-size:14px; color:#a7bfd8; text-wrap:pretty }
+@media(max-width:780px) and (orientation:portrait) {
+  .tracing { --gap:14px; --panel:240px }
+  .tracing #map { inset:56px 0 calc(var(--panel) + 48px) }
+  .tracing .tools { bottom:var(--panel); left:50% }
+  .tracing .tools button { width:44px; height:34px }
+  .tracing .trace-card {
+    left:var(--gap); right:var(--gap); width:auto; transform:none; top:auto; bottom:max(10px,env(safe-area-inset-bottom));
+    padding:12px 16px; max-height:calc(var(--panel) - 20px); border-radius:14px;
+  }
+  .trace-source { position:relative; padding-right:100px }
+  .trace-source .read { position:absolute; top:0; right:0; font-size:13px; min-height:36px; margin:0 }
+  .trace-card h2 { font-size:18px; line-height:1.1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; margin-top:5px }
+  .trace-card .eyebrow { font-size:10px; letter-spacing:.04em }
+  .trace-level { margin:9px 0; padding-top:6px }
+  .path-metric { font-size:14px }
+  .path-metric strong { font-size:19px }
+  #depth { display:block; height:23px; margin-top:1px }
+  #path-id { border:none; font-size:11px; margin:1px 0 0; padding:0; background:none }
+  .path-labels button { font-size:12px; min-height:25px }
+  .path-actions .button { height:38px }
+  .trace-card p { display:none }
+}
+@media (max-height:640px) and (orientation:landscape) {
+  .tracing { --rail:245px; --gap:12px }
+  .tracing #map { top:54px; bottom:44px }
+  .tracing .tools { bottom:3px }
+  .tracing .tools button { height:30px }
+  .tracing .trace-card { padding:12px; top:calc(50% + 27px); max-height:calc(100% - 60px) }
+  .trace-card h2 { font-size:17px; margin-top:5px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+  .trace-card .read { min-height:28px; margin:0; font-size:13px }
+  .trace-card .eyebrow { font-size:10px }
+  .trace-level { padding-top:4px; margin:6px 0 10px }
+  .path-metric { font-size:13px }
+  .path-metric strong { font-size:20px }
+  #path-id { font-size:11px; padding:6px 0; margin:0; background:none; border:none }
+  #depth { height:20px; margin-top:2px }
+  .path-actions .button { height:35px; font-size:13px }
+  .trace-card p { display:none }
+}
+@media(max-width:780px), (max-height:640px) {
+  .trace-top { height:54px }
+  .trace-top div { gap:7px; font-size:17px }
+  .trace-top img { width:26px; height:26px }
+  .trace-top span { font-size:14px; margin-left:2px; padding-left:10px }
+  #exit-path { font-size:13px; gap:6px }
+}
+@media(max-width:390px) { .trace-top span { display:none } }

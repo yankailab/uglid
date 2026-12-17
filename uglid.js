@@ -16,6 +16,33 @@ export function cellSize(level) {
   return 2 ** (27 - level);
 }
 
+function textId(path) {
+  return path ? `UGLID1-L${path.length}-${path}` : "UGLID1-L0";
+}
+
+// Walk the Morton path from the root. Each step shifts the centre by
+// one quarter of the parent's side along each of the three ECEF axes.
+export function cellHierarchy(id) {
+  const match = typeof id === "string" && /^UGLID1-L\d{1,2}(?:-([0-7]{1,40}))?$/.exec(id);
+  const path = match?.[1] ?? "";
+  if (id !== textId(path)) {
+    throw new RangeError("Expected a canonical UGLID Version 1 identifier.");
+  }
+
+  let center = [0, 0, 0];
+  const cells = [{ level: 0, id: textId(""), center, size: cellSize(0) }];
+  for (let level = 1; level <= path.length; level++) {
+    const octant = Number(path[level - 1]);
+    const size = cellSize(level);
+    center = center.map((value, axis) => {
+      const upper = octant & (4 >> axis);
+      return value + (upper ? size / 2 : -size / 2);
+    });
+    cells.push({ level, id: textId(path.slice(0, level)), center, size });
+  }
+  return cells;
+}
+
 export function fromECEF(x, y, z, level) {
   checkLevel(level);
   for (const value of [x, y, z]) {
@@ -44,11 +71,10 @@ export function fromECEF(x, y, z, level) {
   const payload = BigInt("0o" + path.padEnd(MAX_LEVEL, "0"));
   const wire = (1n << 126n) | (payload << 6n) | BigInt(level);
   const hex = wire.toString(16).toUpperCase();
-  const id = level === 0 ? "UGLID1-L0" : `UGLID1-L${level}-${path}`;
-  return { id, hex, path, level, i, j, k };
+  return { id: textId(path), hex, path, level, i, j, k };
 }
 
-export function fromWGS84(lat, lon, h, level) {
+export function wgs84ToECEF(lat, lon, h = 0) {
   if (![lat, lon, h].every(Number.isFinite) || Math.abs(lat) > 90) {
     throw new RangeError("Use finite coordinates and a latitude from -90 to 90 degrees.");
   }
@@ -65,5 +91,11 @@ export function fromWGS84(lat, lon, h, level) {
   const x = Math.abs(lon) === 90 ? 0 : radius * Math.cos(lambda);
   const y = lon === -180 ? 0 : radius * Math.sin(lambda);
   const z = (n * (1 - E2) + h) * sinPhi;
-  return fromECEF(x, y, z, level);
+  // Normalize signed zero so every longitude gives the same polar coordinates.
+  return [x + 0, y + 0, z + 0];
+}
+
+export function fromWGS84(lat, lon, h, level) {
+  if (h === undefined) throw new RangeError("Specify the ellipsoidal height in metres.");
+  return fromECEF(...wgs84ToECEF(lat, lon, h), level);
 }
