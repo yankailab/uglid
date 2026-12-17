@@ -1,9 +1,11 @@
 const tau = Math.PI * 2;
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-// Prepare static terrain and city-light colours once. A lookup table projects
-// the maps onto a sphere, so turning it about the polar axis only shifts u.
+const B = 1 - 1 / 298.257223563;
+const B2 = B * B;
 const atlasW = 3600, atlasH = atlasW / 2;
+let atlasPromise;
+
+// The main view and locator share one terrain atlas. Store light intensity
+// in its fourth channel so both textures use the same bilinear samples.
 async function loadAtlas() {
   const canvas = document.createElement("canvas");
   canvas.width = atlasW;
@@ -31,69 +33,104 @@ async function loadAtlas() {
   return day;
 }
 
+function sample(tex, left, right, nextRow, fx, fy) {
+  const upper = tex[left] + fx * (tex[right] - tex[left]);
+  const lower = tex[left+nextRow] + fx * (tex[right+nextRow] - tex[left+nextRow]);
+  return upper + fy * (lower - upper);
+}
+
+function paint(tex, image, {w,h,lat,lon,center,planetRadius,detail = 0}) {
+  const {width, height, data} = image;
+  const dx = w / width, dy = h / height;
+  const s = Math.sin(lat), c = Math.abs(lat) === Math.PI/2 ? 0 : Math.cos(lat);
+  const height2 = B2 + (1-B2)*s*s;
+  const shift = ((lon/tau + .5) % 1 + 1) % 1;
+  data.fill(0);
+
+  // Rasterize only the visible strip of each row. Centre and radius stay
+  // in double-precision CSS pixels, even when Earth spans trillions of pixels.
+  for (let row = 0; row < height; row++) {
+    const y = (center.y - (row+.5)*dy) / planetRadius;
+    const vy = 2*(row+.5)/height-1;
+    if (y*y > height2) continue;
+    const span = planetRadius * Math.sqrt(1 - y*y/height2);
+    const first = Math.max(0, Math.floor((center.x - span)/dx));
+    const end = Math.min(width, Math.ceil((center.x + span)/dx));
+    for (let col = first; col < end; col++) {
+      const x = ((col+.5)*dx - center.x) / planetRadius;
+      // Same WGS 84 near intersection as pickSurface, in the camera
+      // meridian frame. The normal gives both geodetic latitude and lighting.
+      const disc = height2 * ((1-x)*(1+x)) - y*y;
+      if (disc < 0) continue;
+      const t = (B*Math.sqrt(disc) - (1-B2)*c*s*y) / height2;
+      const radial = c*t - s*y;
+      const nz = (s*t + c*y) / B2;
+      const horizontal2 = x*x + radial*radial;
+      const horizontal = Math.sqrt(horizontal2);
+      const u = horizontal <= 4*Number.EPSILON ? .5 : shift + Math.atan2(x,radial)/tau;
+      const v = .5 - Math.atan2(nz,horizontal)/Math.PI;
+
+      // Wrap the antimeridian and clamp the first and last polar rows.
+      const tx = (u - Math.floor(u))*atlasW - .5;
+      const ty = Math.max(0, Math.min(atlasH-1, v*atlasH - .5));
+      const ix = Math.floor(tx), iy = Math.floor(ty);
+      const fx = tx-ix, fy = ty-iy;
+      const left = (iy*atlasW + (ix < 0 ? atlasW-1 : ix))*4;
+      const right = ix < 0 || ix === atlasW-1 ? iy*atlasW*4 : left+4;
+      const stride = iy === atlasH-1 ? 0 : atlasW*4;
+
+      const inv = 1 / Math.sqrt(horizontal2 + nz*nz);
+      const up = (c*nz - s*radial)*inv;
+      const forward = (s*nz + c*radial)*inv;
+      const sun = Math.max(0, .38*x*inv + .72*up + .43*forward);
+      const light = .18 + .83*sun;
+      const rim = Math.max(0, 1-forward);
+      const glow = (.46 + sun) * (rim**4 * 235 + rim**1.6 * 31);
+      const city = sample(tex,left+3,right+3,stride,fx,fy) * (1.38 - light*.7);
+      const i = (row*width + col)*4;
+      data[i]   = (sample(tex,left,right,stride,fx,fy)*light + glow*.28 + city);
+      data[i+1] = (sample(tex,left+1,right+1,stride,fx,fy)*light + glow*.85 + city*.79);
+      data[i+2] = (sample(tex,left+2,right+2,stride,fx,fy)*light + glow*1.5 + city*.5 + 4);
+      if (detail) {
+        const vx = 2*(col+.5)/width-1;
+        const t = Math.min(1,(vx*vx+vy*vy)/1.65);
+        const shade = 1-.62*t*t*(3-2*t);
+        data[i]   += detail*((3+.08*data[i])*shade-data[i]);
+        data[i+1] += detail*((17+.145*data[i+1])*shade-data[i+1]);
+        data[i+2] += detail*((36+.235*data[i+2])*shade-data[i+2]);
+      }
+      data[i+3] = 255;
+    }
+  }
+}
+
 export function createFallback(canvas, invalidate) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return { draw() {} };
-  let tex, image, offsets, shade, glow, cachedLat, cachedScale;
-  loadAtlas().then(atlas => {
+  let tex, image;
+  atlasPromise ??= loadAtlas().catch(error => console.warn("Globe textures unavailable", error));
+  atlasPromise.then(atlas => {
     tex = atlas;
     invalidate();
-  }).catch(error => console.warn("Globe textures unavailable", error));
+  });
 
-  function project(size, lat, scale) {
-    if (image?.width === size && cachedLat === lat && cachedScale === scale) return;
-    cachedLat = lat;
-    cachedScale = scale;
-    if (!image || size !== image.width) {
-      canvas.width = canvas.height = size;
-      image = ctx.createImageData(size, size);
-      offsets = new Int32Array(size * size);
-      shade = new Float32Array(offsets.length);
-      glow = new Float32Array(offsets.length);
-    }
-    const cos = Math.cos(lat), sin = Math.sin(lat);
-    for (let p = 0; p < offsets.length; p++) {
-      const x = ((p % size + .5) * 2 / size - 1) / scale;
-      const y = (1 - (Math.floor(p / size) + .5) * 2 / size) / scale;
-      const z2 = 1 - x*x - y*y;
-      if (z2 <= 0) {
-        // A smaller scale can expose pixels that previously showed terrain.
-        offsets[p] = -1;
-        image.data[4*p+3] = 0;
-        continue;
-      }
-      const z = Math.sqrt(z2);
-      const u = Math.atan2(x, z*cos - y*sin) / tau + .5;
-      const v = .5 - Math.asin(clamp(y*cos + z*sin, -1, 1)) / Math.PI;
-      offsets[p] = (Math.min(atlasH-1, Math.floor(v*atlasH)) * atlasW + Math.floor(u*atlasW) % atlasW) * 4;
-      // Artistic illumination, independent of the observation times.
-      const sun = Math.max(0, .38*x + .72*y + .43*z);
-      shade[p] = .18 + .83 * sun;
-      glow[p] = (.46 + sun) * ((1-z) ** 4 * 235 + (1-z) ** 1.6 * 31);
-    }
-  }
   return {
-    draw(lat, lon, diameter, scale, moving) {
-      if (!tex || diameter <= 0) return;
-      const max = moving ? 320 : 1080;
-      const size = clamp(Math.round(diameter * Math.max(1.25, devicePixelRatio || 1)), 1, max);
-      project(size, lat, scale);
-      const out = image.data;
-      const shift = Math.round((lon / tau % 1 + 1) % 1 * atlasW) * 4;
-      const width = atlasW * 4;
-      for (let p = 0; p < offsets.length; p++) {
-        const start = offsets[p];
-        if (start < 0) continue;
-        const src = start + shift - (start % width + shift >= width ? width : 0);
-        const s = shade[p], edge = glow[p];
-        const lights = tex[src+3] * (1.38 - s * .7);
-        const i = p * 4;
-        out[i]   = tex[src]   * s + edge * .28 + lights;
-        out[i+1] = tex[src+1] * s + edge * .85 + lights * .79;
-        out[i+2] = tex[src+2] * s + edge * 1.5 + lights * .5 + 4;
-        out[i+3] = 255;
+    draw(view,moving) {
+      const {w,h,planetRadius} = view;
+      if (!tex || !(w > 0 && h > 0 && planetRadius > 0)) return;
+      // Bound both dimensions and total work, independent of zoom.
+      const scale = Math.min(moving ? 1 : Math.min(2,window.devicePixelRatio || 1),
+        (moving ? 440 : 1536)/Math.max(w,h),
+        Math.sqrt((moving ? 84000 : 1048576)/(w*h)));
+      const width = Math.max(1, Math.round(w*scale));
+      const height = Math.max(1, Math.round(h*scale));
+      if (width !== image?.width || height !== image?.height) {
+        canvas.width = width;
+        canvas.height = height;
+        image = ctx.createImageData(width,height);
       }
-      ctx.putImageData(image, 0, 0);
+      paint(tex,image,view);
+      ctx.putImageData(image,0,0);
     },
   };
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
   <meta name="description" content="Explore Earth in UGLID, a 128-bit address system for 3D space. Pick a point on Earth, explore eight child voxels at each octree split and read the Draft 1.3 specifications.">
-  <title>UGLID · Uniform GeoLocation ID</title>
+  <title>UGLID: Universal Geolocation ID</title>
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <link rel="preload" as="font" href="assets/space-grotesk.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="assets/lights.jpg" crossorigin>
@@ -38,7 +38,7 @@
     <canvas id="stars" aria-hidden="true"></canvas>
     <header>
       <div class="wrap header-row">
-        <a class="brand" href="#explorer" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID <span>Uniform GeoLocation ID</span></a>
+        <a class="brand" href="#explorer" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID <span>Universal Geolocation ID</span></a>
         <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
         <nav aria-label="Main" id="nav">
           <a href="#explorer" aria-current="page">Explorer</a>
@@ -51,7 +51,7 @@
     <main class="wrap" id="intro">
       <div class="explorer-intro">
         <div class="eyebrow">Draft 1.3</div>
-        <h1>Voxel explorer</h1>
+        <h1><span>UGLID:</span> Universal Geolocation ID</h1>
         <p>Pick a point on Earth. Follow the blue cell through each split to see how its 128-bit address changes.</p>
       </div>
       <div id="scene" role="region" aria-label="Interactive Earth and child cells">
@@ -168,7 +168,7 @@
   </dialog>
   <template id="credits">
     <p>Globe selections use the WGS 84 ellipsoid at height zero. You can also enter an ellipsoidal height in metres. All point and address calculations run in your browser.</p>
-    <p>The eight wireframes represent equal subdivisions along the Earth-centred X, Y and Z axes. The globe fades at close range to reveal the grid. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
+    <p>The eight wireframes represent equal subdivisions along the Earth-centred X, Y and Z axes. At close range, a small globe shows your position and the area in view. The NASA maps have a fixed resolution, so fine levels can show a single surface colour. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
     <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/Space-Grotesk-OFL.txt">Space Grotesk license</a>.</p>
   </template>
 </body>
