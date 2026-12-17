@@ -7,6 +7,7 @@ The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxe
 Drag to rotate. Scroll over the scene or pinch to move between octree levels. When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** brings the selected point back into view at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
 
 - **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
+- **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** jumps to street scale. Try L20 through L22 to inspect city blocks and buildings where detailed surveys are available.
 - **Play splits** zooms continuously into the selected child. Pause and resume at any time. With reduced motion enabled, playback steps through the levels. The orange dot stays with the blue child. Each label is its XYZ Morton digit, from 0 to 7.
 - **Separate** moves the eight cubes apart for inspection. **Join** restores their positions. The selected coordinates and address stay the same.
 - **Edit XY & Z** lets you move the point within its 8 m L24 cube. Try the [guide example](https://yankailab.github.io/uglid/#guide-example) to follow children 3, 2 and 5.
@@ -17,6 +18,23 @@ With the scene focused, use the arrow keys to rotate, **+** or **−** to zoom, 
 ## Geometry
 
 [Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the camera target before sending vertices to the GPU to retain precision down to L40. The surface shader uses the same ellipsoid intersection as point selection. It evaluates the visible portion of Earth in a screen-sized buffer. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
+
+## Satellite and aerial imagery
+
+The map spans the full width of the page. The camera keeps the active split clear of the controls. [Tile selection](imagery.js) samples the visible ellipsoid, chooses a Web Mercator resolution and prioritizes the centre of the view. [Three.js](tile-mesh.js) projects subdivided tiles into the same Earth-centred frame as the cells. The Canvas fallback uses the same imagery and blends it per pixel.
+
+| Area | Source |
+| --- | --- |
+| Global, within the Web Mercator latitude limit | [EOxCloudless 2016](https://cloudless.eox.at/) by [EOX IT Services GmbH](https://maps.eox.at/), modified Copernicus Sentinel data 2016, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), about 10 m per pixel |
+| Contiguous United States | [USGS and USDA, The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map), including NAIP |
+| New York State | [NYS ITS Geospatial Services](https://gis.ny.gov/orthoimagery) |
+| Metropolitan France | [IGN France, BD ORTHO](https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ORTHO) |
+| Netherlands | [Beeldmateriaal.nl](https://www.beeldmateriaal.nl/) via PDOK, CC BY 4.0 |
+| Austria | Grundkarte: [basemap.at](https://basemap.at/), CC BY 4.0 |
+| Japan | [国土地理院 (GSI Japan)](https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto) |
+| Taiwan | [內政部國土測繪中心 (NLSC)](https://maps.nlsc.gov.tw/S09SOA/), Taiwan e-Map orthophoto |
+
+The browser requests visible tiles from these providers over HTTPS, which reveals the requested map area to them. The viewer reprojects the images and adjusts their colour. Third-party imagery remains subject to the provider's terms and is not bundled in this repository. The imagery is historical and has no elevation model. At survey edges, near the poles or when a service fails, the viewer can fall back to coarser imagery or the local NASA maps. Zooming beyond the resolution of the photos brings back the fine reference grid.
 
 ## Artwork
 
@@ -29,7 +47,7 @@ The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue
 From the repository root, run the following commands with Bash, Python 3 and Node.js 22.7 or later.
 
 ```sh
-node --test website/tests.mjs website/pick.test.mjs
+node --test website/tests.mjs website/*.test.mjs
 output=$(mktemp -d)
 website/build.sh "$output/uglid"
 python3 -m http.server 4173 --bind 127.0.0.1 --directory "$output"

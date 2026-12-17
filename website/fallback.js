@@ -39,8 +39,92 @@ function sample(tex, left, right, nextRow, fx, fy) {
   return upper + fy * (lower - upper);
 }
 
-function paint(tex, image, {w,h,lat,lon,center,planetRadius,detail = 0}) {
+// Read each satellite image once. The pixel buffer can be collected as soon
+// as the tile loader releases the image, including after an LOD change.
+const tilePixels = new WeakMap();
+let tileContext;
+function pixelsFor(image) {
+  if (!image || image.complete === false) return null;
+  if (tilePixels.has(image)) return tilePixels.get(image);
+  let pixels = null;
+  try {
+    if (!tileContext) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      tileContext = canvas.getContext("2d", {willReadFrequently:true});
+      tileContext.globalCompositeOperation = "copy";
+    }
+    tileContext.drawImage(image,0,0,256,256);
+    pixels = tileContext.getImageData(0,0,256,256).data;
+    // Mask black no-data borders and premultiply before filtering so
+    // transparent texels do not leave a dark fringe on the coarser map.
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] <= 3 && pixels[i+1] <= 3 && pixels[i+2] <= 3) pixels[i+3] = 0;
+      if (pixels[i+3] === 255) continue;
+      const a = pixels[i+3]/255;
+      pixels[i] *= a;
+      pixels[i+1] *= a;
+      pixels[i+2] *= a;
+    }
+  } catch {
+    // Discard a tainted canvas so other origins still render.
+    tileContext = null;
+  }
+  tilePixels.set(image,pixels);
+  return pixels;
+}
+
+function indexTiles(tiles) {
+  const levels = [];
+  for (const {x,y,z,image,opacity} of tiles) {
+    if (!(opacity > 0)) continue;
+    const pixels = pixelsFor(image);
+    if (!pixels) continue;
+    let level = levels.at(-1);
+    if (level?.z !== z) {
+      level = {z, size:2**z, tiles:new Map()};
+      levels.push(level);
+    }
+    level.tiles.set(y*level.size+x,{pixels,opacity});
+  }
+  return levels.length ? levels : null;
+}
+
+// Composite the visible Mercator levels from coarse to fine. Consecutive
+// screen pixels usually share a tile, so look it up only at tile boundaries.
+function overlay(levels, data, i, u, v, forward) {
+  if (v < 0 || v > 1) return;
+  const t = Math.min(1,(forward-.12)/.28);
+  const fade = t*t*(3-2*t);
+  for (let j = 0; j < levels.length; j++) {
+    const level = levels[j];
+    const x = u*level.size, y = v*level.size;
+    const col = Math.floor(x), row = Math.min(level.size-1,Math.floor(y));
+    const key = row*level.size+col;
+    if (level.key !== key) {
+      level.key = key;
+      level.tile = level.tiles.get(key);
+    }
+    if (!level.tile) continue;
+    const {pixels,opacity} = level.tile;
+    const tx = Math.max(0,Math.min(255,(x-col)*256-.5));
+    const ty = Math.max(0,Math.min(255,(y-row)*256-.5));
+    const ix = Math.floor(tx), iy = Math.floor(ty);
+    const left = (iy*256+ix)*4, right = ix === 255 ? left : left+4;
+    const stride = iy === 255 ? 0 : 1024;
+    const fx = tx-ix, fy = ty-iy;
+    const alpha = sample(pixels,left+3,right+3,stride,fx,fy);
+    if (!alpha) continue;
+    const strength = opacity*fade, keep = 1-strength*alpha/255;
+    data[i]   = data[i]*keep   + strength*(.77*sample(pixels,left,right,stride,fx,fy) + .014*alpha);
+    data[i+1] = data[i+1]*keep + strength*(.80*sample(pixels,left+1,right+1,stride,fx,fy) + .024*alpha);
+    data[i+2] = data[i+2]*keep + strength*(.84*sample(pixels,left+2,right+2,stride,fx,fy) + .035*alpha);
+  }
+}
+
+function paint(tex, image, {w,h,lat,lon,center,planetRadius,detail = 0,tiles}) {
   const {width, height, data} = image;
+  const levels = tiles?.length ? indexTiles(tiles) : null;
   const dx = w / width, dy = h / height;
   const s = Math.sin(lat), c = Math.abs(lat) === Math.PI/2 ? 0 : Math.cos(lat);
   const height2 = B2 + (1-B2)*s*s;
@@ -71,7 +155,8 @@ function paint(tex, image, {w,h,lat,lon,center,planetRadius,detail = 0}) {
       const v = .5 - Math.atan2(nz,horizontal)/Math.PI;
 
       // Wrap the antimeridian and clamp the first and last polar rows.
-      const tx = (u - Math.floor(u))*atlasW - .5;
+      const wrapped = u - Math.floor(u);
+      const tx = wrapped*atlasW - .5;
       const ty = Math.max(0, Math.min(atlasH-1, v*atlasH - .5));
       const ix = Math.floor(tx), iy = Math.floor(ty);
       const fx = tx-ix, fy = ty-iy;
@@ -98,6 +183,9 @@ function paint(tex, image, {w,h,lat,lon,center,planetRadius,detail = 0}) {
         data[i]   += detail*((3+.08*data[i])*shade-data[i]);
         data[i+1] += detail*((17+.145*data[i+1])*shade-data[i+1]);
         data[i+2] += detail*((36+.235*data[i+2])*shade-data[i+2]);
+      }
+      if (levels && forward > .12 && horizontal > 0) {
+        overlay(levels,data,i,wrapped,.5-Math.asinh(nz/horizontal)/tau,forward);
       }
       data[i+3] = 255;
     }

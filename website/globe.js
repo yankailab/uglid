@@ -67,7 +67,7 @@ function splitAt(xyz,level,spread=false) {
 }
 
 export function createGlobe(showDetails,copy) {
-  const scene = byId("map"), canvas = byId("markers");
+  const scene = byId("map"), canvas = byId("markers"), framing = byId("framing");
   const world = createWorld(byId("planet"),byId("earth"),() => { dirty = true });
   const editor = byId("position-dialog");
   const spin = byId("spin"), slider = byId("depth");
@@ -77,7 +77,7 @@ export function createGlobe(showDetails,copy) {
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
-  let ctx,w,h,drag,pinch,transition;
+  let ctx,w,h,frame,drag,pinch,transition;
   let auto = false, playing = false;
   let visible = false, dirty = true, lastFrame = 0;
   let wheel = 0, wheelTime = 0;
@@ -156,7 +156,7 @@ export function createGlobe(showDetails,copy) {
     dirty = false;
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
-    const view = world.draw({ctx,w,h,lat,lon,split,transition,moving});
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving});
     ctx.save();
     // Ease out the old digits and in the new ones as subdivisions appear.
     if (transition?.automatic && !motion.matches) {
@@ -279,12 +279,19 @@ export function createGlobe(showDetails,copy) {
   // Normal section links only scroll. The illustrated guide explicitly loads
   // the worked example and keeps its original ECEF coordinates exact.
   function fromHash() {
+    if (location.hash==="#street-scale") {
+      levelAt(20,false);
+      byId("explorer").scrollIntoView();
+      return;
+    }
     if (location.hash!=="#guide-example") return;
     localPoint(guideXYZ,25);
     byId("explorer").scrollIntoView();
   }
   window.addEventListener("hashchange",fromHash);
-  document.querySelector('a[href="#guide-example"]').onclick = fromHash;
+  document.querySelector('a[href="#guide-example"]').onclick = () => {
+    if (location.hash==="#guide-example") fromHash();
+  };
 
   byId("edit-point").onclick = () => {
     play(false);
@@ -317,6 +324,7 @@ export function createGlobe(showDetails,copy) {
   slider.oninput = () => levelAt(slider.valueAsNumber,false);
   slider.onpointerdown = () => play(false);
   byId("path-root").onclick = () => levelAt(1);
+  byId("path-street").onclick = () => levelAt(20);
   byId("path-metre").onclick = () => levelAt(27);
   byId("path-leaf").onclick = () => levelAt(40);
   byId("step-out").onclick = () => levelAt(split.level-1);
@@ -337,12 +345,19 @@ export function createGlobe(showDetails,copy) {
     }
     requestAnimationFrame(loop);
   }
-  new ResizeObserver(() => {
+  // Fill the entire hero, but place the optical centre in the clear area
+  // between the panel, toolbar and edges. The expanded view uses the same math.
+  const resize = new ResizeObserver(() => {
+    const map = scene.getBoundingClientRect(), safe = framing.getBoundingClientRect();
     w = scene.clientWidth;
     h = scene.clientHeight;
+    frame = {w:safe.width,h:safe.height,
+      x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
     ctx = resizeCanvas(canvas,w,h);
     dirty = true;
-  }).observe(scene);
+  });
+  resize.observe(scene);
+  resize.observe(framing);
   new ResizeObserver(drawStars).observe(byId("globe"));
   new IntersectionObserver(entries => { visible = entries[0].isIntersecting }).observe(scene);
 
@@ -384,7 +399,7 @@ export function createGlobe(showDetails,copy) {
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
-    const distance = Math.min(w,h)*.4;
+    const distance = Math.min(frame.w,frame.h)*.4;
     lon = drag.lon - dx/distance;
     lat = clamp(drag.lat + dy/distance,-1.56,1.56);
     dirty = true;

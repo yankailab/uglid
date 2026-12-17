@@ -6,6 +6,8 @@
 
 The homepage opens directly in the voxel explorer. Pick a point on Earth or use **Edit coordinates** to enter a WGS 84 position. At every split, you can see all eight children. The orange dot marks your point and the blue cube contains it. Scroll or pinch to move through the levels. **Separate** pulls the cubes apart so you can see the far side. **Earth view** returns to L5 with your point selected.
 
+Try **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** to see streets and rooftops beneath the cells in New York. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
+
 **Edit XY & Z** moves the point within an 8 m cube. **Address & Morton path** shows the XYZ bits, grid indices and copyable 128-bit key.
 
 [![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/#guide-example)

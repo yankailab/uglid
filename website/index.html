@@ -48,7 +48,7 @@
         </nav>
       </div>
     </header>
-    <main class="wrap" id="intro">
+    <main id="intro">
       <div class="explorer-intro">
         <div class="eyebrow">Draft 1.3</div>
         <h1><span>UGLID:</span> Universal Geolocation ID</h1>
@@ -62,6 +62,7 @@
           <canvas id="planet" aria-hidden="true"></canvas>
           <canvas id="markers" tabindex="0" role="application" aria-label="Pick a point on Earth. Drag or use arrows to rotate. Scroll, pinch or use plus and minus to change level. Enter opens the address."></canvas>
         </div>
+        <div id="framing" aria-hidden="true"></div>
         <div class="tools" aria-label="View controls" role="group">
           <button id="spin"><svg><use href="#rotate"/></svg></button>
           <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
@@ -71,6 +72,7 @@
           <button id="enlarge" title="Expand explorer" aria-label="Expand explorer" aria-expanded="false"><svg><use href="#expand"/></svg></button>
         </div>
         <p class="hint">Drag to rotate · Scroll or pinch to change level</p>
+        <div id="imagery-credit" hidden></div>
       </div>
       <section class="trace-card" aria-label="Voxel controls">
         <div class="trace-source">
@@ -86,6 +88,7 @@
           <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
           <div class="path-labels">
             <button id="path-root" title="Show the eight children of the root">Root split</button>
+            <button id="path-street" title="Zoom to street scale">L20 · 128 m</button>
             <button id="path-metre">L27 · 1 m</button>
             <button id="path-leaf">L40</button>
           </div>
@@ -168,7 +171,20 @@
   </dialog>
   <template id="credits">
     <p>Globe selections use the WGS 84 ellipsoid at height zero. You can also enter an ellipsoidal height in metres. All point and address calculations run in your browser.</p>
-    <p>The eight wireframes represent equal subdivisions along the Earth-centred X, Y and Z axes. At close range, a small globe shows your position and the area in view. The NASA maps have a fixed resolution, so fine levels can show a single surface colour. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
+    <p>The eight wireframes represent equal subdivisions along the Earth-centred X, Y and Z axes. At close range, a small globe shows your position and the area in view. When you zoom in, the browser requests imagery tiles for the visible area from the providers below. Image dates and coverage vary. Photos are projected onto the ellipsoid at zero height. Roofs in the photos can appear displaced from their ground footprints. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
+    <h3>Satellite and aerial imagery</h3>
+    <p><a href="https://cloudless.eox.at/">EOxCloudless</a> by <a href="https://maps.eox.at/">EOX IT Services GmbH</a> contains modified Copernicus Sentinel data 2016. The global mosaic has a resolution of about 10 m per pixel. Reprojected and colour adjusted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p>Regional surveys can show individual buildings. Try <strong>L20 · 128 m</strong>. When a cell is smaller than the image detail, faint latitude and longitude lines help track the surface.</p>
+    <ul>
+      <li>United States · <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS, USDA, The National Map, Orthoimagery and NAIP</a></li>
+      <li>New York · <a href="https://gis.ny.gov/orthoimagery">NYS ITS Geospatial Services</a></li>
+      <li>France · <a href="https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ORTHO">© IGN France, BD ORTHO</a>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+      <li>Netherlands · <a href="https://www.beeldmateriaal.nl/">Beeldmateriaal.nl</a> via PDOK, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li>Austria · Grundkarte: <a href="https://basemap.at/">basemap.at</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li>Japan · <a href="https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto">国土地理院 (GSI Japan)</a></li>
+      <li>Taiwan · <a href="https://maps.nlsc.gov.tw/S09SOA/">© 內政部國土測繪中心 (NLSC), Taiwan e-Map orthophoto</a></li>
+    </ul>
+    <h3>Globe and typography</h3>
     <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/Space-Grotesk-OFL.txt">Space Grotesk license</a>.</p>
   </template>
 </body>

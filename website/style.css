@@ -69,26 +69,52 @@ button { touch-action:manipulation }
 }
 .eyebrow::before { content: ""; width: 34px; height: 2px; background: var(--brand) }
 
-/* One inline explorer. Its canvas stays mounted at every level. */
+/* The map fills the hero. Its framing rectangle keeps the cells clear of the controls. */
 #intro {
+  --edge:max(4.5%, 50% - 720px);
+  --panel:clamp(322px,29vw,398px);
+  --gap:clamp(12px,2.5vw,40px);
+  position:relative;
   display:grid;
-  grid-template-columns:clamp(322px,29vw,398px) minmax(0,1fr);
-  grid-template-areas:"title scene" "controls scene";
-  column-gap:clamp(8px,2.5vw,40px);
-  grid-template-rows:auto auto;
+  grid-template-columns:var(--panel) minmax(0,1fr);
+  grid-template-areas:"title ." "controls .";
   align-content:center;
   min-height:clamp(624px,calc(100svh - 77px),1000px);
-  padding-block:28px;
+  padding:28px var(--edge);
 }
-.explorer-intro { grid-area:title; align-self:end; padding-bottom:22px }
+.explorer-intro,.trace-card { z-index:1 }
+.explorer-intro { grid-area:title; align-self:end; padding-bottom:22px; text-shadow:0 1px 8px #020913 }
 h1 { font-size:clamp(39px,3.6vw,49px); font-weight:650; letter-spacing:-.055em; line-height:1.06; margin:12px 0; text-wrap:balance }
 h1 span { color:var(--sky); letter-spacing:-.04em }
 .explorer-intro p { font-size:16px; line-height:1.5; text-wrap:pretty }
 .button { justify-content: center; height: 44px; border-radius: 9px; padding: 0 21px; gap: 10px; font-weight: 600; border: 1px solid #a9caeb61; background: #081427b3; color: white }
 .button.primary { background: var(--brand); border-color: transparent; box-shadow: 0 5px 30px #008bc82b; font-weight: 700 }
 
-#scene { grid-area:scene; position:relative; min-height:clamp(550px,calc(100svh - 133px),944px); user-select:none }
-#map { position:absolute; inset:0 0 86px; overflow:hidden; isolation:isolate; border-radius:18px }
+#scene {
+  --left:calc(var(--edge) + var(--panel) + var(--gap));
+  --right:var(--edge);
+  --top:clamp(10px,2svh,24px);
+  --tools:54px;
+  --reserve:calc(var(--tools) + 54px);
+  position:absolute; inset:0; user-select:none;
+}
+#map { position:absolute; inset:0; overflow:hidden; isolation:isolate }
+#framing { position:absolute; inset:var(--top) var(--right) var(--reserve) var(--left); pointer-events:none }
+#map::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    linear-gradient(to right,#030b18d6,#030b18ba calc(var(--left) - var(--gap)),transparent calc(var(--left) + 46px)),
+    linear-gradient(to top,#020915dc,#020915a6 46px,transparent var(--reserve));
+}
+#imagery-credit {
+  position:absolute; right:0; bottom:0;
+  font:12px/1.4 Arial,sans-serif; color:#e0eaf5; background:#020a18d9;
+  padding:2px 8px; user-select:text;
+}
+@media(max-width:650px) {
+  #imagery-credit { max-width:100%; white-space:nowrap; overflow:auto; font-size:11px }
+}
+#imagery-credit a { color:white; text-decoration:underline; text-underline-offset:2px }
 .halo { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none }
 .halo {
   background: radial-gradient(ellipse at 68% 22%, #008bc8 0%,#0a3263 30%,#001328 77%);
@@ -98,12 +124,12 @@ h1 span { color:var(--sky); letter-spacing:-.04em }
 #earth,#planet { pointer-events:none }
 #markers { cursor:grab; touch-action:none; outline-offset:-3px }
 #markers:active { cursor:grabbing }
-.hint { position:absolute; bottom:0; width:100%; text-align:center; font-size:14px; color:#a7bfd8 }
+.hint { position:absolute; bottom:24px; left:var(--left); right:var(--right); text-align:center; font-size:14px; color:#d1e1f0; text-shadow:0 1px 4px #000; pointer-events:none }
 .tools {
   position: absolute;
-  bottom: 32px;
+  bottom: var(--tools);
   white-space: nowrap;
-  left: 50%;
+  left: calc((100% + var(--left) - var(--right)) / 2);
   transform: translateX(-50%);
   padding: 3px;
   border: 1px solid var(--line);
@@ -150,8 +176,8 @@ h1 span { color:var(--sky); letter-spacing:-.04em }
 #depth::-webkit-slider-thumb { appearance:none; margin-top:-6.5px; width:18px; height:18px; border-radius:50%; background:#e7f9ff; border:4px solid var(--brand); box-shadow:0 0 14px #008bc8ad }
 #depth::-moz-range-thumb { width:11px; height:11px; border-radius:50%; background:#e7f9ff; border:4px solid var(--brand) }
 .path-labels button { color:var(--ice); min-width:36px; min-height:32px; font:500 13px var(--font) }
-.path-labels { position:relative }
-#path-metre { position:absolute; left:66%; transform:translateX(-50%) }
+#path-street { color:var(--sky) }
+#path-street:hover { color:white }
 .path-actions { gap:8px }
 .path-actions .button { height:44px; padding:0; width:43px; font-size:15px }
 .path-actions .primary { flex:1; gap:7px }
@@ -189,11 +215,14 @@ footer .brand { font-size: 20px; margin-right: auto; color: white }
 body:has(dialog[open]),body.expanded { overflow: hidden }
 body.expanded :is(header,.explorer-intro,.trace-card,.specs,.lesson,footer) { visibility:hidden }
 #expanded-level { display:none }
-.expanded #expanded-level { display:block; margin:14px; font:600 16px var(--font); text-align:center }
-.expanded #scene { position:fixed; inset:0; height:auto; margin:0; min-height:0; z-index:10; background:radial-gradient(ellipse at 50% 38%,#08274e,var(--space) 70%) }
-.expanded #map { inset:50px 0 72px }
+.expanded #expanded-level { display:block; position:relative; z-index:1; margin:14px; pointer-events:none; font:600 16px var(--font); text-align:center; text-shadow:0 1px 5px #010917 }
+.expanded #scene {
+  --left:0px; --right:0px; --top:48px; --tools:max(23px,env(safe-area-inset-bottom)); --reserve:calc(var(--tools) + 54px);
+  position:fixed; inset:0; grid-area:auto; height:auto; margin:0; z-index:10;
+  background:radial-gradient(ellipse at 50% 38%,#08274e,var(--space) 70%);
+}
+.expanded #map::after { background:linear-gradient(to bottom,#020915a6,transparent 54px) }
 .expanded .hint { display:none }
-.expanded .tools { bottom:12px }
 
 dialog {
   margin: auto;
@@ -243,7 +272,7 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .brand span { display:none }
   .wrap { width:94% }
   nav { gap:24px }
-  #intro { column-gap:10px }
+  #intro { --edge:3%; --gap:10px }
   #spread,#recenter { padding:0 9px }
   .docs { gap:12px }
   .docs p { font-size:15px }
@@ -254,7 +283,6 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .brand { font-size:24px }
   .brand img { width:35px; height:35px }
   #intro { padding-block:18px; min-height:calc(100svh - 67px) }
-  #scene { min-height:clamp(530px,calc(100svh - 103px),900px) }
   .explorer-intro { padding-bottom:15px }
   h1 { font-size:clamp(37px,3.36vw,46px); margin:8px 0 }
   .explorer-intro p { font-size:15px; line-height:1.45 }
@@ -269,6 +297,7 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   #details { margin-top:2px; min-height:36px }
 }
 @media(max-width:800px) {
+  #intro { --panel:min(41vw,322px); min-height:calc(100svh - 57px) }
   .header-row { height:56px }
   .brand { font-size: 23px; gap: 7px }
   .brand img { width: 34px; height: 34px }
@@ -314,17 +343,20 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
     grid-template-columns:minmax(0,1fr);
     grid-template-rows:auto auto auto;
     grid-template-areas:"title" "scene" "controls";
-    padding-block:12px;
-    max-width:610px;
+    padding:12px 0;
     min-height:0;
   }
+  .explorer-intro,.trace-card { width:min(92%,610px); justify-self:center }
   .explorer-intro { padding:0; text-align:center }
   .explorer-intro .eyebrow { display:none }
   h1 { font-size:clamp(19px,6.2vw,38px); margin:0 0 5px }
   .explorer-intro p { font-size:14px; text-wrap:balance; line-height:1.4 }
-  #scene { min-height:0; height:clamp(260px,min(105vw,100svh - 486px),700px); margin:0 -3% 10px }
-  #map { bottom:52px }
-  .tools { bottom:0 }
+  #scene {
+    --left:0px; --right:0px; --top:0px; --tools:22px;
+    grid-area:scene; position:relative;
+    height:clamp(260px,min(108vw,100svh - 476px),700px); margin:6px 0 4px;
+  }
+  #map::after { background:linear-gradient(to top,#0209158c,transparent var(--reserve)) }
   .hint { display:none }
   .trace-card { padding:10px 14px 6px }
   .trace-card .eyebrow { display:none }
@@ -332,19 +364,19 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   #path-name::before { content:""; display:inline-block; background:#ff883d; border:1px solid white; width:8px; height:8px; border-radius:50%; margin-right:8px }
 }
 @media(min-width:551px) and (max-width:1040px) and (orientation:portrait) {
-  #scene { height:clamp(280px,calc(100svh - 507px),700px) }
+  #scene { height:clamp(280px,calc(100svh - 511px),1000px) }
 }
 @media(max-width:550px) and (max-height:760px) {
   .explorer-intro p { display:none }
   #intro { padding-block:7px }
   .explorer-intro h1 { margin-bottom:0 }
-  #scene { height:clamp(235px,calc(100svh - 418px),340px) }
+  #scene { height:clamp(225px,calc(100svh - 411px),350px) }
   .trace-level { margin:2px 0 6px; padding-top:4px }
   .trace-result { padding-top:6px }
 }
 @media(min-width:551px) and (max-height:640px) and (orientation:landscape) {
   .header-row { height:44px }
-  #intro { grid-template-columns:min(43vw,292px) minmax(0,1fr); padding-block:6px; min-height:0 }
+  #intro { --panel:min(43vw,292px); padding-block:6px; min-height:calc(100svh - 45px) }
   .explorer-intro { padding-bottom:6px }
   .explorer-intro p,.explorer-intro .eyebrow,.trace-card .eyebrow,.hint { display:none }
   h1 { font-size:clamp(16px,2.85vw,20px); margin:0 }
@@ -355,9 +387,7 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   #copy-id { min-height:36px; margin-top:4px; padding:0 6px }
   #path-id { font-size:11px; line-height:1.35 }
   .trace-result { padding-top:6px }
-  #scene { min-height:max(248px,calc(100svh - 57px)) }
-  #map { bottom:46px }
-  .tools { bottom:0 }
+  #scene { --top:4px; --tools:22px; --reserve:calc(var(--tools) + 44px) }
   .tools button { height:32px }
 }
 @media(max-width:940px) {
@@ -379,14 +409,15 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .path-actions { margin-top:2px }
   .path-actions .button { height:32px }
   #depth { height:20px }
-  #scene { min-height:max(246px,calc(100svh - 47px)) }
+  #intro { min-height:calc(100svh - 41px) }
 }
 @media(max-height:380px) and (min-width:551px) and (max-width:800px) {
-  .explorer-intro { position:absolute; grid-area:auto; left:134px; top:-30px }
+  .explorer-intro { position:absolute; grid-area:auto; left:calc(var(--edge) + 134px); top:-30px }
   .explorer-intro h1 { font-size:17px }
 }
 @media(max-width:550px) and (max-height:640px) {
-  #scene { min-height:0; height:clamp(200px,calc(100svh - 346px),305px); margin-bottom:6px }
+  #scene { --reserve:70px; height:clamp(200px,calc(100svh - 344px),305px); margin-block:4px 2px }
+  .tools button { height:36px }
   #copy-id { min-height:36px; padding:0 6px }
   #path-id { font-size:11px; line-height:1.35 }
   #details { min-height:28px }
