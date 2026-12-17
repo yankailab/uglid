@@ -124,6 +124,14 @@ h1 span { color:var(--sky); letter-spacing:-.04em }
 #earth,#planet { pointer-events:none }
 #markers { cursor:grab; touch-action:none; outline-offset:-3px }
 #markers:active { cursor:grabbing }
+#back-to-point:not([hidden]) {
+  position:absolute; left:calc(var(--left) + 10px); top:calc(var(--top) + 10px);
+  display:flex; align-items:center; gap:7px;
+  padding:0 12px; height:40px; border-radius:10px;
+  background:#081528ee; border:1px solid #68bde580; box-shadow:0 3px 15px #01040b3b;
+  font:600 14px var(--font);
+}
+#back-to-point svg { color:var(--sky) }
 .hint { position:absolute; bottom:24px; left:var(--left); right:var(--right); text-align:center; font-size:14px; color:#d1e1f0; text-shadow:0 1px 4px #000; pointer-events:none }
 .tools {
   position: absolute;

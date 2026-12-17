@@ -4,6 +4,7 @@ import { openLocalEditor } from "./local.js";
 
 const rad = Math.PI / 180;
 const tau = Math.PI * 2;
+const panLevel = 7;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const byId = id => document.getElementById(id);
 
@@ -71,18 +72,27 @@ export function createGlobe(showDetails,copy) {
   const world = createWorld(byId("planet"),byId("earth"),() => { dirty = true });
   const editor = byId("position-dialog");
   const spin = byId("spin"), slider = byId("depth");
+  const back = byId("back-to-point");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const fingers = new Map();
   let lat = 25*rad, lon = -58*rad;
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
+  let pan = null;
   let ctx,w,h,frame,drag,pinch,transition;
   let auto = false, playing = false;
   let visible = false, dirty = true, lastFrame = 0;
   let wheel = 0, wheelTime = 0;
 
+  function setPan(focus) {
+    if (Boolean(pan) !== Boolean(focus)) back.hidden = !focus;
+    pan = focus;
+    dirty = true;
+  }
+
   function setAuto(value) {
+    if (value) setPan(null);
     auto = value;
     dirty = true;
     spin.title = auto ? "Pause rotation" : "Start rotation";
@@ -121,6 +131,7 @@ export function createGlobe(showDetails,copy) {
     ctx.textBaseline = "middle";
     labels.sort((a,b) => a.z-b.z);
     for (const p of labels) {
+      if (p.x < -r || p.x > w+r || p.y < -r || p.y > h+r) continue;
       const selected = p.i === split.octant;
       let x = p.x, y = p.y;
       for (let j=0; j<32; j++) {
@@ -156,19 +167,32 @@ export function createGlobe(showDetails,copy) {
     dirty = false;
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
-    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving});
+    const panning = !!drag?.pan && drag.moved && fingers.size===1;
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning});
     ctx.save();
+    if (view.inset) {
+      const {x,y,r} = view.inset;
+      ctx.beginPath();
+      ctx.rect(0,0,w,h);
+      ctx.arc(x,y,r+1,0,tau);
+      ctx.clip("evenodd");
+    }
     // Ease out the old digits and in the new ones as subdivisions appear.
     if (transition?.automatic && !motion.matches) {
       ctx.globalAlpha = .25 + .75*Math.abs(2*transition.blend-1);
     }
     labelCells(view.labels,view.marker,view.inset);
+    ctx.globalAlpha = 1;
+    const {x,y} = view.marker;
+    if (x>=-24 && y>=-24 && x<=w+24 && y<=h+24) pin(view.marker);
     ctx.restore();
-    pin(view.marker);
   }
 
   function readout() {
     const {level,octant,code,children} = split;
+    byId("gesture-hint").textContent = level>=panLevel
+      ? "Drag to pan · Click to select · Scroll or pinch to zoom"
+      : "Drag to rotate · Scroll or pinch to change level";
     byId("path-name").textContent = coordinates(position,6);
     byId("zoom-in").disabled = level===40;
     byId("zoom-out").disabled = level===1;
@@ -190,14 +214,15 @@ export function createGlobe(showDetails,copy) {
     dirty = true;
   }
 
-  function levelAt(level,animate=true) {
+  function levelAt(level,animate=true,{recenter=false}={}) {
     level = clamp(level,1,40);
     playing = false;
-    const from = split;
+    const from = split, fromFocus = pan;
+    if (recenter || level<panLevel) setPan(null);
     split = splitAt(xyz,level);
     transition = animate && !motion.matches && Math.abs(level-from.level)<=1 &&
-      split.point.distanceTo(from.point)<2*from.parent.size
-      ? {from,to:split,progress:0,elapsed:0} : null;
+      (fromFocus || split.point.distanceTo(from.point)<2*from.parent.size)
+      ? {from,to:split,fromFocus,progress:0,elapsed:0} : null;
     readout();
   }
 
@@ -207,6 +232,7 @@ export function createGlobe(showDetails,copy) {
   }
 
   function play(on) {
+    if (on) setPan(null);
     if (on && !transition?.automatic) {
       if (split.level===40) levelAt(1,false);
       transition = nextSplit();
@@ -250,17 +276,18 @@ export function createGlobe(showDetails,copy) {
   }
 
   function aim() {
+    setPan(null);
     const angle = position.lon * rad;
     const nearest = Math.round(angle / (Math.PI/2)) * Math.PI/2;
     lon = nearest + (angle<nearest ? -32 : 32)*rad;
     lat = (position.lat < 0 ? -25 : 25)*rad;
     dirty = true;
   }
-  function choose(point) {
+  function choose(point,overview) {
     setAuto(false);
     position = {h:0,...point};
     xyz = wgs84ToECEF(position.lat,position.lon,position.h);
-    levelAt(split.level);
+    levelAt(split.level,!overview,{recenter:true});
   }
 
   function localPoint(point,level) {
@@ -275,7 +302,7 @@ export function createGlobe(showDetails,copy) {
   // the worked example and keeps its original ECEF coordinates exact.
   function fromHash() {
     if (location.hash==="#street-scale") {
-      levelAt(20,false);
+      levelAt(20,false,{recenter:true});
       byId("explorer").scrollIntoView();
       return;
     }
@@ -318,9 +345,9 @@ export function createGlobe(showDetails,copy) {
   slider.oninput = () => levelAt(slider.valueAsNumber,false);
   slider.onpointerdown = () => play(false);
   byId("path-root").onclick = () => levelAt(1);
-  byId("path-street").onclick = () => levelAt(20);
-  byId("path-metre").onclick = () => levelAt(27);
-  byId("path-leaf").onclick = () => levelAt(40);
+  byId("path-street").onclick = () => levelAt(20,true,{recenter:true});
+  byId("path-metre").onclick = () => levelAt(27,true,{recenter:true});
+  byId("path-leaf").onclick = () => levelAt(40,true,{recenter:true});
   byId("step-out").onclick = () => levelAt(split.level-1);
   byId("step-in").onclick = () => levelAt(split.level+1);
 
@@ -355,16 +382,18 @@ export function createGlobe(showDetails,copy) {
   new ResizeObserver(drawStars).observe(byId("globe"));
   new IntersectionObserver(entries => { visible = entries[0].isIntersecting }).observe(scene);
 
-  function hit(event) {
+  function locationOnCanvas(event) {
     const rect = canvas.getBoundingClientRect();
-    return world.pick(event.clientX-rect.left,event.clientY-rect.top);
+    return [event.clientX-rect.left,event.clientY-rect.top];
   }
   function gesture() {
     const [a,b] = fingers.values();
     return {span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),level:split.level};
   }
-  function start(event, moved) {
-    drag = { x:event.clientX, y:event.clientY, lat, lon, moved };
+  function start(event, afterPinch) {
+    const local = split.level>=panLevel && !event.shiftKey && !world.inOverview(...locationOnCanvas(event));
+    drag = { x:event.clientX, y:event.clientY, lat, lon, moved:false, afterPinch,
+      pan:local && world.beginPan() };
   }
   canvas.onpointerdown = event => {
     if (event.button !== 0) return;
@@ -381,7 +410,9 @@ export function createGlobe(showDetails,copy) {
   };
   canvas.onpointermove = event => {
     if (!fingers.has(event.pointerId)) {
-      if (!drag && event.pointerType==="mouse") canvas.style.cursor = hit(event) ? "crosshair" : "grab";
+      if (!drag && event.pointerType==="mouse") {
+        canvas.style.cursor = split.level<panLevel && world.pick(...locationOnCanvas(event)) ? "crosshair" : "grab";
+      }
       return;
     }
     fingers.set(event.pointerId,event);
@@ -393,6 +424,12 @@ export function createGlobe(showDetails,copy) {
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
+    canvas.style.cursor = "grabbing";
+    if (drag.pan) {
+      setPan(drag.pan(dx,dy));
+      return;
+    }
+    setPan(null);
     const distance = Math.min(frame.w,frame.h)*.4;
     lon = drag.lon - dx/distance;
     lat = clamp(drag.lat + dy/distance,-1.56,1.56);
@@ -403,11 +440,15 @@ export function createGlobe(showDetails,copy) {
     if (fingers.size === 2) pinch = gesture();
     if (fingers.size === 1) start(fingers.values().next().value,true);
     if (fingers.size) return;
-    const tap = event.type === "pointerup" && !drag.moved;
+    const tap = event.type === "pointerup" && !drag.afterPinch && !drag.moved &&
+      Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5;
     drag = null;
+    canvas.style.cursor = "";
     if (tap) {
-      const point = hit(event);
-      if (point) choose(point);
+      if (dirty && pan) draw();
+      const xy = locationOnCanvas(event);
+      const point = world.pick(...xy);
+      if (point) choose(point,world.inOverview(...xy));
     }
     dirty = true;
   }
@@ -432,13 +473,23 @@ export function createGlobe(showDetails,copy) {
 
   canvas.onkeydown = event => {
     const step = .17;
+    if (split.level>=panLevel && !event.shiftKey && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      if (playing) play(false);
+      setAuto(false);
+      const dx = Number(event.key==="ArrowLeft")-Number(event.key==="ArrowRight");
+      const dy = Number(event.key==="ArrowUp")-Number(event.key==="ArrowDown");
+      const move = world.beginPan();
+      if (move) setPan(move(dx*frame.w*.15,dy*frame.h*.15));
+      return;
+    }
     switch (event.key) {
       case "ArrowLeft": lon -= step; break;
       case "ArrowRight": lon += step; break;
       case "ArrowUp": lat = Math.min(1.56,lat+step); break;
       case "ArrowDown": lat = Math.max(-1.56,lat-step); break;
       case "Home": levelAt(1); event.preventDefault(); return;
-      case "End": levelAt(40); event.preventDefault(); return;
+      case "End": levelAt(40,true,{recenter:true}); event.preventDefault(); return;
       case " ": play(!playing); event.preventDefault(); return;
       case "+": case "=": byId("zoom-in").click(); return;
       case "-": byId("zoom-out").click(); return;
@@ -448,11 +499,16 @@ export function createGlobe(showDetails,copy) {
     event.preventDefault();
     if (playing) play(false);
     setAuto(false);
+    setPan(null);
     dirty = true;
   };
   spin.onclick = () => setAuto(!auto);
   byId("zoom-in").onclick = () => levelAt(split.level+1);
   byId("zoom-out").onclick = () => levelAt(split.level-1);
+  back.onclick = () => {
+    levelAt(split.level,true,{recenter:true});
+    canvas.focus({preventScroll:true});
+  };
   byId("recenter").onclick = () => {
     setAuto(false);
     aim();
