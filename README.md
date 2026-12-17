@@ -2,7 +2,9 @@
 
 **Uniform GeoLocation ID** gives each cubic cell (voxel) in a global 3D grid a 128-bit address. The same 16 bytes identify the cell on the wire and serve as its database key. An occupancy map can store point counts, timestamps and other observations separately under that key.
 
-**[Open the interactive voxel explorer](https://yankailab.github.io/uglid/explorer/)** · [Read the illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+**[Explore the live globe](https://yankailab.github.io/uglid/)** · [Voxel explorer](https://yankailab.github.io/uglid/explorer/) · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+
+On the globe, select a blue cube to see shared vehicles available at stations or parking zones in that cell. Orange cubes mark earthquake epicentres reported by USGS in a 24-hour window. **Browse cells** lets you search by location or UGLID and copy the 128-bit key. Coverage depends on the [public feeds](website/README.md).
 
 [![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/explorer/)
 
@@ -10,7 +12,7 @@
 
 UGLID uses WGS 84 Earth-centred, Earth-fixed (ECEF) coordinates. The root cube spans 2²⁷ metres on each axis. Each octree split halves the side length along X, Y and Z, creating eight children. A level-`L` voxel measures 2<sup>27 − L</sup> metres per side.
 
-In the explorer, leave the orange point in its starting position. Select **L24** and step through **L25**, **L26** and **L27**. Watch the teal cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
+In the explorer, leave the orange point in its starting position. Select **L24** and step through **L25**, **L26** and **L27**. Watch the blue cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
 
 Each digit combines three bits in X, Y, Z order. A lower half contributes `0` and an upper half contributes `1`. The last split selects upper X, lower Y and upper Z, so its bits are `101` (octant `5`).
 

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#008BC8">
+  <meta name="description" content="Explore Earth in UGLID, a 128-bit address system for 3D space. Inspect live observations on the globe, open the voxel explorer and read the Draft 1.3 specifications.">
+  <title>UGLID · Uniform GeoLocation ID</title>
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <link rel="preload" as="font" href="assets/space-grotesk.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/lights.jpg">
+  <link rel="preload" as="image" href="assets/earth.jpg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="forward" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+    <symbol id="gh" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .8A11.5 11.5 0 0 0 8.4 23.2c.58.1.79-.25.79-.55v-2.15c-3.2.69-3.87-1.35-3.87-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.75 2.69 1.25 3.35.96.11-.74.41-1.25.74-1.54-2.55-.28-5.24-1.27-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.7 5.39-5.26 5.67.42.36.78 1.06.78 2.14v3.14c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4c0-.6-.5-1-1-1H4c-.55 0-1 .4-1 1v10c0 .5.4 1 1 1h1"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v5m0-9v.7"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z" fill="currentColor"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4m12 0h4"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M21 15v6h-6M3 15v6h6"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  </svg>
+  <a href="#specifications" class="skip">Skip to specifications</a>
+  <div class="universe" id="globe">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <header>
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID</a>
+        <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
+        <nav aria-label="Main" id="nav">
+          <a href="#globe" aria-current="page">Globe</a>
+          <a href="#specifications">Specifications</a>
+          <a href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener">Illustrated guide <svg><use href="#out"/></svg></a>
+          <a href="https://github.com/yankailab/uglid" class="git" target="_blank" rel="noopener"><svg><use href="#gh"/></svg> GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap" id="intro">
+      <section class="hero" aria-label="UGLID introduction">
+        <div class="intro">
+          <div class="eyebrow">Draft 1.3</div>
+          <h1>Uniform<br>GeoLocation <span>ID</span></h1>
+          <p>UGLID divides the space around Earth into cubes. Each cube has a unique 128-bit address for mapping, tracking and querying occupancy.</p>
+          <div class="actions">
+            <a class="button primary" href="explorer/"><svg><use href="#box"/></svg>Voxel explorer<svg><use href="#out"/></svg></a>
+            <a class="button" href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener"><svg><use href="#book"/></svg>Illustrated guide</a>
+          </div>
+        </div>
+        <div id="scene" role="region" aria-label="Interactive Earth">
+          <div id="map">
+            <div class="halo"></div>
+            <canvas id="earth" aria-hidden="true"></canvas>
+            <canvas id="markers" tabindex="0" role="application" aria-label="Occupied UGLID cells. Drag or use arrow keys to rotate. Use plus and minus to zoom. Press Enter to inspect a cell."></canvas>
+            <div id="locator" hidden>
+              <svg id="leader" aria-hidden="true"><path/></svg>
+              <button id="callout" aria-label="Inspect the highlighted voxel">
+                <span class="place"><i class="marker"></i><strong></strong><svg><use href="#out"/></svg></span>
+                <span class="address"></span>
+              </button>
+            </div>
+          </div>
+          <div class="tools" aria-label="Globe controls" role="group">
+            <button id="spin"><svg><use href="#pause"/></svg></button>
+            <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+            <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+            <button id="recenter" title="Reset view" aria-label="Reset view"><svg><use href="#reset"/></svg></button>
+            <button id="enlarge" title="Expand globe" aria-label="Expand globe" aria-expanded="false"><svg><use href="#expand"/></svg></button>
+          </div>
+        </div>
+      </section>
+      <div class="observations">
+        <div class="live-block">
+          <div class="live-title"><i id="pulse"></i><h2>Live occupancy</h2><button id="about" title="Data sources and coverage" aria-label="Data sources and coverage"><svg><use href="#info"/></svg></button></div>
+          <span id="last" role="status">Connecting to public feeds…</span>
+        </div>
+        <div class="legend" aria-label="Visible layers" role="group">
+          <button id="bike" aria-pressed="true"><i class="marker"></i><span>Shared vehicles</span><b>–</b></button>
+          <button id="quake" aria-pressed="true"><i class="marker"></i><span>Earthquakes · 24h</span><b>–</b></button>
+        </div>
+        <button id="browse">Browse cells <svg><use href="#forward"/></svg></button>
+      </div>
+      <noscript>Enable JavaScript to rotate Earth and see live data.</noscript>
+    </main>
+  </div>
+
+  <section class="wrap specs" id="specifications">
+    <div class="eyebrow">Draft 1.3</div>
+    <h2>Specifications</h2>
+    <div class="docs">
+      <a href="specifications/UGLID_Coordinate_System_Specification_Draft_1.3.pdf">
+        <div class="doc-top"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="9" ry="19"/><path d="M5 24h38M9 13q15 7 30 0M9 35q15-7 30 0"/></svg><span>UGLID-CS</span></div>
+        <h3>Coordinate System</h3>
+        <p>Convert WGS 84 positions to grid indices at any of 41 levels and calculate the bounds of a voxel.</p>
+        <span class="read">Read PDF <svg><use href="#out"/></svg></span>
+      </a>
+      <a href="specifications/UGLID_Protocol_Encoding_API_Specification_Draft_1.3.pdf">
+        <div class="doc-top"><svg viewBox="0 0 48 48"><rect x="3" y="6" width="42" height="36" rx="4"/><path d="M3 15h42M19 23l-6 6 6 6m10-12 6 6-6 6M26 21l-4 16"/></svg><span>UGLID-PEA</span></div>
+        <h3>Protocol, Encoding and API</h3>
+        <p>Pack a Morton path and its depth into the same 16 bytes used for transmission and storage.</p>
+        <span class="read">Read PDF <svg><use href="#out"/></svg></span>
+      </a>
+      <a href="specifications/UGLID_Spatial_Topology_Query_Specification_Draft_1.3.pdf">
+        <div class="doc-top"><svg viewBox="0 0 48 48"><path d="M24 2 44 13 24 24 4 13ZM4 24l20 11 20-11M4 35l20 11 20-11M14 8l20 11m0-11L14 19"/></svg><span>UGLID-STQ</span></div>
+        <h3>Spatial Topology and Query</h3>
+        <p>Combine regions across resolutions, find adjacent cells and retrieve a subtree in one range scan.</p>
+        <span class="read">Read PDF <svg><use href="#out"/></svg></span>
+      </a>
+    </div>
+  </section>
+  <section class="wrap lesson">
+    <div>
+      <div class="eyebrow">Illustrated guide</div>
+      <h2>From a point to a voxel</h2>
+      <p>Follow a point through three octree splits. Each step adds a digit to its address and halves the size of its cell.</p>
+      <a class="read" href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf">Open the guide <svg><use href="#out"/></svg></a>
+    </div>
+    <a href="explorer/" aria-label="Try the diagram in the voxel explorer"><img loading="lazy" src="guide/uglid-overview.svg" alt="Following children 3, 2 and 5 from an 8 m cube to a 1 m voxel."></a>
+  </section>
+  <footer><div class="wrap">
+    <a class="brand" href="#globe"><img src="assets/mark.svg" width="28" height="28" alt="">UGLID</a>
+    <button id="sources">Data sources &amp; credits</button>
+    <a href="explorer/">Voxel explorer</a>
+    <a href="https://github.com/yankailab/uglid">GitHub <svg><use href="#out"/></svg></a>
+  </div></footer>
+
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="panel-title"></h2><button aria-label="Close" id="close"><svg><use href="#cross"/></svg></button></div>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <template id="credits">
+    <p>The globe shows two public datasets. A marker represents a UGLID cell containing a report. Blank areas may have no coverage. At a distance, nearby markers overlap.</p>
+    <h3>Shared vehicles</h3>
+    <p>Every two minutes the portal checks participating bike and scooter systems. Available vehicles at each station or virtual parking zone are grouped into 512 m cells (L18). Only stations and zones with vehicles reported available in the past five minutes are included.</p>
+    <ul id="network-list"></ul>
+    <h3>Earthquakes in the last 24 hours</h3>
+    <p>The <a href="https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php">USGS earthquake feed</a> is checked every minute. Each 8.192 km cell (L14) contains one or more reported epicentres in that window. These are historical events. If the feed is unavailable, a dated snapshot shows a past 24-hour window.</p>
+    <small id="seismic-status"></small>
+    <h3>Mapping and imagery</h3>
+    <p>Both layers use WGS 84 latitude and longitude at ellipsoidal height zero. Markers are enlarged for visibility. Counts show distinct occupied cells per layer. Timestamps are UTC.</p>
+    <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/Space-Grotesk-OFL.txt">Space Grotesk license</a>.</p>
+  </template>
+</body>
+</html>
