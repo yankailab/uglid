@@ -228,7 +228,7 @@ export function createGlobe(showDetails,copy) {
     document.querySelectorAll(".bits b").forEach((b,i) => b.textContent = (octant >> (2-i)) & 1);
     byId("step-in").disabled = level===40;
     byId("step-out").disabled = level===1;
-    byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Play splits";
+    byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Zoom";
     byId("play-path").querySelector("use").setAttribute("href",playing ? "#pause" : "#play");
     dirty = true;
   }
@@ -281,7 +281,7 @@ export function createGlobe(showDetails,copy) {
 
     // Carry fractional time across boundaries, including on displays that
     // refresh more slowly than 60 Hz. Pause freezes the exact current frame.
-    const duration = 1150;
+    const duration = 2000;
     if (tr.elapsed>=duration) {
       split = tr.to;
       playing = split.level<40;
