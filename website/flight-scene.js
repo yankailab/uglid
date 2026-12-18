@@ -356,7 +356,8 @@ export function createFlightScene(canvas) {
       ctx.arc(inset.x,inset.y,inset.r+1,0,2*Math.PI,true);
       ctx.clip("evenodd");
     }
-    drawSurfaceGrid(ctx,view);
+    // The camera frame protects labels. Earth and its cells fill the canvas.
+    drawSurfaceGrid(ctx,{...view,frame:{x:w/2,y:h/2,w,h}});
     const axes = rootAxes(center,right,up,scale);
     drawAxes(ctx,axes,pin,inset,frame);
     drawPath(ctx,view,points);

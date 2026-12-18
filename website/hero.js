@@ -54,8 +54,7 @@ export function createHero(showDetails) {
     const frame = {w:safe.width,h:safe.height,
       x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
     const copy = tagline.getBoundingClientRect();
-    if (copy.bottom > map.top + 1) {
-      scene.style.setProperty("--copy-edge",copy.right-map.left+"px");
+    if (copy.bottom > safe.top) {
       frame.heading = {right:copy.right-map.left+24,bottom:copy.bottom-map.top+24};
     }
     screen = {w,h,frame,phone:phoneLayout.matches,ctx:resizeCanvas(overlay,w,h)};
@@ -209,7 +208,7 @@ export function createHero(showDetails) {
     if (!document.body.classList.contains("hero-full")) {
       const {frame} = screen;
       const edge = Math.abs(e.clientX-frame.x)>Math.min(frame.w*.46,frame.h*.76);
-      if (edge || (target===minLevel && e.deltaY>0)) return;
+      if ((edge && target<=6) || (target===minLevel && e.deltaY>0)) return;
     }
     e.preventDefault();
     const dy = e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?screen.h:1);
