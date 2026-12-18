@@ -26,7 +26,7 @@ for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) {
 // Project through the same Three.js camera as the translucent box faces.
 // Smaller clip-space Z is closer. Normalize across the entire parent so
 // rotating the globe changes the lighting, but the zoom level does not.
-export function projectGrid(parent,octant,target,project) {
+export function projectGrid(parent,octant,target,project,depth) {
   const origin = parent.center3.clone().sub(target);
   const half = parent.size/2, corner = origin.clone();
   let near = Infinity, far = -Infinity;
@@ -39,7 +39,8 @@ export function projectGrid(parent,octant,target,project) {
   for (const p of points) p.light = (far-p.z)/(far-near || 1);
   const lines = edges.map(([i,j]) => {
     const a = points[i], b = points[j];
-    return {a,b,selected:a.selected && b.selected,light:(a.light+b.light)/2};
+    const covered = depth?.covered(nodes[i],nodes[j]);
+    return {a,b,covered,selected:a.selected && b.selected,light:(a.light+b.light)/2};
   });
   lines.sort((a,b)=>Number(a.selected)-Number(b.selected) || a.light-b.light);
   return {lines};
@@ -76,10 +77,10 @@ export function clipAxis(origin,plus,frame,pad=0) {
   return {lo,hi,minus:at(lo),plus:at(hi)};
 }
 
-function colour(t,selected) {
+function colour(t,selected,weight=1) {
   return selected
-    ? `rgb(${38+186*t},${172+83*t},${222+33*t})`
-    : `rgba(${39+148*t},${89+145*t},${132+123*t},${.72+.28*t})`;
+    ? `rgba(${38+186*t},${172+83*t},${222+33*t},${weight})`
+    : `rgba(${39+148*t},${89+145*t},${132+123*t},${(.72+.28*t)*weight})`;
 }
 
 // Use the high-DPI overlay for consistent line widths in WebGL and Canvas.
@@ -87,12 +88,33 @@ export function drawEdges(ctx,grid,opacity,w,h) {
   ctx.save();
   ctx.globalAlpha = opacity;
   ctx.lineCap = "round";
-  for (const {a,b,selected,light} of grid.lines) {
+  for (const {a,b,covered,selected,light} of grid.lines) {
     if (Math.max(a.x,b.x)<-2 || Math.min(a.x,b.x)>w+2 ||
         Math.max(a.y,b.y)<-2 || Math.min(a.y,b.y)>h+2) continue;
     const stroke = ctx.createLinearGradient(a.x,a.y,b.x,b.y);
-    stroke.addColorStop(0,colour(a.light,selected));
-    stroke.addColorStop(1,colour(b.light,selected));
+    // Preserve the near-to-far lighting along a single stroke. Fade only
+    // the interval behind Earth, easing the two crossings over ~2 pixels.
+    function stop(t,weight) {
+      stroke.addColorStop(t,colour(a.light+(b.light-a.light)*t,selected,weight));
+    }
+    if (covered) {
+      const [lo,hi] = covered;
+      const feather = Math.min((hi-lo)/3,1/Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)));
+      const weight = selected ? .4 : .32;
+      if (lo>0) {
+        stop(0);
+        stop(Math.max(0,lo-feather));
+      }
+      stop(lo===0 ? 0 : lo+feather,weight);
+      stop(hi===1 ? 1 : hi-feather,weight);
+      if (hi<1) {
+        stop(Math.min(1,hi+feather));
+        stop(1);
+      }
+    } else {
+      stop(0);
+      stop(1);
+    }
     ctx.beginPath();
     ctx.moveTo(a.x,a.y);
     ctx.lineTo(b.x,b.y);

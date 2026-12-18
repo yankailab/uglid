@@ -6,13 +6,11 @@ The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxe
 
 Drag to rotate the globe at L1–L6. From L7 onward, drag with a mouse or one finger to pan. The grid and orange dot move with the imagery.
 
-To orbit the orange point at any level, hold the right mouse button and drag, or drag two fingers together on a touchscreen. Move sideways to rotate and vertically to tilt. The point stays in the same place on screen, even after you pan.
-
 Use the mouse wheel to zoom around the location under the pointer. On a touchscreen, spread or pinch two fingers around the location you want to inspect. It follows the midpoint between your fingers as they move. When you lift them, the view settles at the nearest octree level.
 
 Panning and zooming preserve the selected coordinates. From L7 onward, clicking or tapping the map updates the pin and grid while the imagery stays in place. Use **Back to point** to centre the selected cell at the current level.
 
-The X, Y and Z axes span the L0 root cube at every level. They meet at Earth’s centre and extend 67,108,864 m in each direction. The main view clips the axes at the edges of the viewing area. When the origin is offscreen, the small globe shows the axis directions. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces.
+The X, Y and Z axes span the L0 root cube at every level. They meet at Earth’s centre and extend 67,108,864 m in each direction. The main view clips the axes at the edges of the viewing area. When the origin is offscreen, the small globe shows the axis directions. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces. Cell faces and edges fade where Earth blocks them. The numbers and orange pin stay visible.
 
 When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** returns to the selected point at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
 
@@ -22,13 +20,13 @@ When the globe grows beyond the screen, an overview in the upper right shows the
 - **Edit XY & Z** lets you move the point within its 8 m L24 cube. Try the [guide example](https://yankailab.github.io/uglid/#guide-example) to follow children 3, 2 and 5.
 - **Address & Morton path** shows the exact canonical address, hexadecimal wire ID, parent address, grid indices and the bits behind every digit.
 
-With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. Hold **Shift** while dragging or using the arrow keys to orbit the selected point. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
+With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. Hold **Shift** while dragging or using the arrow keys to rotate the globe at any level. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
 
 ## Geometry
 
 [The grid](grid.js) uses the Earth-centred, Earth-fixed (ECEF) axis directions. The axes cross at ECEF (0, 0, 0). The eight children share 27 vertices and 54 edges. The renderer projects each vertex through the Three.js camera, then shades each edge from end to end according to its depth within the parent. Each edge gets a single gradient stroke.
 
-[Orbit controls](orbit.js) rotate the camera around the local geodetic vertical and tilt it around the horizontal screen axis through the selected point. The tilt limit keeps the surface in view near the horizon. The globe, imagery, voxel grid and point selection share the same camera orientation.
+[Earth occlusion](occlusion.js) tests each line of sight against the WGS 84 ellipsoid at zero height. It uses the same surface as the imagery and point selection. The Three.js shader checks each face pixel, and the wireframe uses the exact interval of each edge behind Earth. Covered faces retain 18% of their usual opacity, ordinary edges retain 32% and selected edges retain 40%. The Canvas fallback uses the same edge intersections to trace the covered parts of the selected faces.
 
 [Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the camera target before sending vertices to the GPU to retain precision down to L40. The surface shader uses the same ellipsoid intersection as point selection. It evaluates the visible portion of Earth in a screen-sized buffer. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
 

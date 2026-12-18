@@ -60,7 +60,7 @@
           <div class="halo"></div>
           <canvas id="earth" aria-hidden="true"></canvas>
           <canvas id="planet" aria-hidden="true"></canvas>
-          <canvas id="markers" tabindex="0" role="application" aria-label="Click or tap to pick a point. Drag or use arrows to rotate the globe or pan when zoomed in. Right-drag, drag two fingers together or press Shift with the arrow keys to orbit the selected point. Move sideways to rotate and vertically to tilt. Scroll to zoom at the pointer or pinch to zoom between your fingers. Plus and minus change level. Enter opens the address."></canvas>
+          <canvas id="markers" tabindex="0" role="application" aria-label="Click or tap to pick a point. Drag or use arrows to rotate the globe or pan when zoomed in. Hold Shift to rotate at any level. Scroll to zoom at the pointer or pinch to zoom between your fingers. Plus and minus change level. Enter opens the address."></canvas>
         </div>
         <div id="framing" aria-hidden="true"></div>
         <button id="back-to-point" hidden title="Centre on the selected cell at this level"><svg aria-hidden="true"><use href="#target"/></svg>Back to point</button>
@@ -71,7 +71,7 @@
           <button id="recenter" title="Centre Earth on the selected point at L5"><svg><use href="#target"/></svg><span>Earth view</span></button>
           <button id="enlarge" title="Expand explorer" aria-label="Expand explorer" aria-expanded="false"><svg><use href="#expand"/></svg></button>
         </div>
-        <p class="hint" id="gesture-hint">Drag to rotate · Right-drag to orbit · Scroll to zoom</p>
+        <p class="hint" id="gesture-hint">Drag to rotate · Click to select · Scroll to zoom</p>
         <div id="imagery-credit" hidden></div>
       </div>
       <section class="trace-card" aria-label="Voxel controls">
@@ -171,7 +171,7 @@
   </dialog>
   <template id="credits">
     <p>Globe selections use the WGS 84 ellipsoid at height zero. You can also enter an ellipsoidal height in metres. All point and address calculations run in your browser.</p>
-    <p>The blue cell contains the selected point. Right-drag or move two fingers together to see all eight cells from different angles. Move sideways to rotate and vertically to tilt. Near edges appear brighter than distant edges.</p>
+    <p>The eight cells share a parent cube. The blue cell contains the selected point. Near edges appear brighter than distant edges. Faces and edges fade where they pass below the surface or behind Earth.</p>
     <p>The red X, green Y and blue Z axes span the L0 root cube at every zoom level. They cross at Earth’s centre. Arrows show the positive directions. When the origin is out of view, the small globe shows the axis directions.</p>
     <p>At close range, a small globe shows your position and the area in view. When you zoom in, the browser requests imagery tiles for the visible area from the providers below. Image dates and coverage vary. Photos are projected onto the ellipsoid at zero height. Roofs in the photos can appear displaced from their ground footprints. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
     <h3>Satellite and aerial imagery</h3>

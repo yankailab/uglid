@@ -2,7 +2,6 @@ import { createWorld, vectorAt } from "./earth.js";
 import { cellHierarchy, childCells, fromECEF, wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
 import { openLocalEditor } from "./local.js";
 import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
-import { gestureMode } from "./orbit.js";
 
 const rad = Math.PI / 180;
 const tau = Math.PI * 2;
@@ -79,10 +78,10 @@ export function createGlobe(showDetails,copy) {
   const touch = matchMedia("(pointer: coarse)").matches;
   if (touch) {
     document.querySelector(".explorer-intro p").textContent =
-      "Tap a point on Earth. Drag two fingers together to orbit the blue cell, or pinch to zoom.";
+      "Tap a point on Earth. Drag with one finger to explore, or pinch to zoom.";
   }
   const fingers = new Map();
-  let lat = 25*rad, lon = -58*rad, roll = 0;
+  let lat = 25*rad, lon = -58*rad;
   let position = {lat:40.7128,lon:-74.006,h:0};
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
@@ -176,8 +175,8 @@ export function createGlobe(showDetails,copy) {
     dirty = false;
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
-    const panning = pinch ? pinch.mode==="orbit" : Boolean(drag?.moved && (drag.pan || drag.orbit));
-    const view = world.draw({ctx,w,h,frame,lat,lon,roll,split,transition,moving,pan,panning,zoom,fixedScale});
+    const panning = !!drag?.pan && drag.moved && fingers.size===1;
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale});
     if (zoom) {
       // Keep the final focus as a normal pan after the gesture settles.
       pan = view.focus;
@@ -208,7 +207,7 @@ export function createGlobe(showDetails,copy) {
   function readout() {
     const {level,octant,code,children} = split;
     byId("gesture-hint").textContent = (level>=panLevel ? "Drag to pan" : "Drag to rotate")+
-      (touch ? " · Two-finger drag to orbit · Pinch to zoom" : " · Right-drag to orbit · Scroll to zoom");
+      (touch ? " · Tap to select · Pinch to zoom" : " · Click to select · Scroll to zoom");
     byId("path-name").textContent = coordinates(position,6);
     byId("zoom-in").disabled = level===40;
     byId("zoom-out").disabled = level===1;
@@ -232,11 +231,7 @@ export function createGlobe(showDetails,copy) {
 
   function levelAt(level,animate=true,{recenter=false,anchor=null}={}) {
     level = clamp(level,1,40);
-    // Orbit preserves metres per pixel even when the tilted cube would
-    // fit at a different scale. Keep that ratio through local zoom steps.
-    const localZoom = split.level>=panLevel && level>=panLevel;
-    fixedScale = anchor && fixedScale && (localZoom || level===split.level)
-      ? fixedScale*2**(level-split.level) : null;
+    fixedScale = null;
     playing = false;
     const from = split, fromFocus = pan;
     if (recenter || (!anchor && level<panLevel)) setPan(null);
@@ -300,7 +295,6 @@ export function createGlobe(showDetails,copy) {
 
   function aim() {
     setPan(null);
-    roll = 0;
     const angle = position.lon * rad;
     const nearest = Math.round(angle / (Math.PI/2)) * Math.PI/2;
     lon = nearest + (angle<nearest ? -32 : 32)*rad;
@@ -425,38 +419,13 @@ export function createGlobe(showDetails,copy) {
     const [x,y] = locationOnCanvas({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2});
     return {x,y,span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
   }
-  function orbit(start,yaw,pitch) {
-    if (!start) return;
-    const pose = start.move(yaw,pitch);
-    lat = pose.lat;
-    lon = pose.lon;
-    roll = pose.roll;
-    if (transition) {
-      transition = null;
-      readout();
-    }
-    setPan(pose.focus);
-    fixedScale = start.scale;
-  }
-  function dragOrbit(start,dx,dy) {
-    const span = Math.min(frame.w,frame.h);
-    orbit(start,dx*Math.PI/span,dy*2/span);
-  }
   function beginPinch() {
     const {x,y,span} = gesture();
-    pinch = {x,y,span,level:split.level,anchor:world.anchorAt(x,y),
-      orbit:world.beginOrbit(split.point,position),mode:null,pending:false};
+    pinch = {span,level:split.level,anchor:world.anchorAt(x,y),pending:false};
   }
   function movePinch() {
     pinch.pending = false;
-    const now = gesture();
-    const {x,y,span} = now;
-    pinch.mode ??= gestureMode(pinch,now);
-    if (!pinch.mode) return;
-    if (pinch.mode==="orbit") {
-      dragOrbit(pinch.orbit,x-pinch.x,y-pinch.y);
-      return;
-    }
+    const {x,y,span} = gesture();
     const depth = clamp(pinch.level+Math.log2(span/pinch.span),1,40);
     const wanted = Math.round(depth);
     if (!pinch.anchor) {
@@ -479,16 +448,12 @@ export function createGlobe(showDetails,copy) {
     levelAt(split.level,true,{anchor});
   }
   function start(event, afterPinch) {
-    const orbiting = event.button===2 || event.shiftKey;
-    const local = split.level>=panLevel && !orbiting && !world.inOverview(...locationOnCanvas(event));
+    const local = split.level>=panLevel && !event.shiftKey && !world.inOverview(...locationOnCanvas(event));
     drag = { x:event.clientX, y:event.clientY, lat, lon, moved:false, afterPinch,
-      secondary:event.button===2,orbit:orbiting && world.beginOrbit(split.point,position),
       pan:local && world.beginPan() };
   }
-  canvas.oncontextmenu = event => event.preventDefault();
   canvas.onpointerdown = event => {
-    if (event.button!==0 && event.button!==2) return;
-    if (event.button===2) event.preventDefault();
+    if (event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId,event);
     if (playing) play(false);
@@ -509,8 +474,7 @@ export function createGlobe(showDetails,copy) {
     }
     fingers.set(event.pointerId,event);
     if (fingers.size >= 2) {
-      // Both fingers report independently. Classify the pair once per
-      // rendered frame, not halfway through a parallel drag.
+      // Sample both contacts together on the next frame to avoid zoom jitter.
       pinch.pending = true;
       return;
     }
@@ -518,10 +482,6 @@ export function createGlobe(showDetails,copy) {
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
     canvas.style.cursor = "grabbing";
-    if (drag.orbit) {
-      dragOrbit(drag.orbit,dx,dy);
-      return;
-    }
     if (drag.pan) {
       setPan(drag.pan(dx,dy));
       return;
@@ -541,7 +501,7 @@ export function createGlobe(showDetails,copy) {
       start(fingers.values().next().value,true);
     }
     if (fingers.size) return;
-    const tap = event.type === "pointerup" && !drag.secondary && !drag.afterPinch && !drag.moved &&
+    const tap = event.type === "pointerup" && !drag.afterPinch && !drag.moved &&
       Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5;
     drag = null;
     canvas.style.cursor = "";
@@ -576,16 +536,12 @@ export function createGlobe(showDetails,copy) {
 
   canvas.onkeydown = event => {
     const step = .17;
-    if ((split.level>=panLevel || event.shiftKey) && event.key.startsWith("Arrow")) {
+    if (split.level>=panLevel && !event.shiftKey && event.key.startsWith("Arrow")) {
       event.preventDefault();
       if (playing) play(false);
       setAuto(false);
       const dx = Number(event.key==="ArrowLeft")-Number(event.key==="ArrowRight");
       const dy = Number(event.key==="ArrowUp")-Number(event.key==="ArrowDown");
-      if (event.shiftKey) {
-        orbit(world.beginOrbit(split.point,position),-dx*step,-dy*step);
-        return;
-      }
       const move = world.beginPan();
       if (move) setPan(move(dx*frame.w*.15,dy*frame.h*.15));
       return;
