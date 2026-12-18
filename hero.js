@@ -27,7 +27,7 @@ export function createHero(showDetails) {
   setInterval(refresh,2*3600_000);
 
   const scene = $("hero-scene"), framing = $("hero-framing");
-  const tagline = document.querySelector(".hero-heading p");
+  const heading = document.querySelector(".hero-heading");
   const overlay = $("hero-overlay"), halo = $("hero-halo");
   const label = $("iss-label"), code = label.querySelector("code");
   const full = $("hero-full"), plus = $("hero-in"), minus = $("hero-out");
@@ -53,11 +53,15 @@ export function createHero(showDetails) {
     const w = scene.clientWidth, h = scene.clientHeight;
     const frame = {w:safe.width,h:safe.height,
       x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
-    const copy = tagline.getBoundingClientRect();
-    if (copy.bottom > safe.top) {
-      frame.heading = {right:copy.right-map.left+24,bottom:copy.bottom-map.top+24};
+    const copy = heading.getBoundingClientRect();
+    const stacked = copy.height>0 && safe.bottom<=copy.top;
+    if (copy.height && !stacked) {
+      frame.heading = {right:heading.firstElementChild.getBoundingClientRect().right-map.left+10,
+        top:copy.top-map.top-10,bottom:copy.bottom-map.top+10};
     }
-    screen = {w,h,frame,phone:phoneLayout.matches,ctx:resizeCanvas(overlay,w,h)};
+    const phone = phoneLayout.matches || stacked;
+    screen = {w,h,frame,phone,ctx:resizeCanvas(overlay,w,h),
+      labelBottom:phone ? $("hero-tools").getBoundingClientRect().top-map.top-10 : null};
     labelWidth = 0;
     pan(0,0);
   }
@@ -65,7 +69,7 @@ export function createHero(showDetails) {
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(scene);
   resizeObserver.observe(framing);
-  resizeObserver.observe(tagline);
+  resizeObserver.observe(heading);
   new IntersectionObserver(entries=>{ visible = entries[0].isIntersecting }).observe(scene);
 
   function indicators({view,icon,span},address,replay) {
@@ -100,9 +104,9 @@ export function createHero(showDetails) {
     let x = icon.x>=frame.x ? right : left;
     let y = icon.y-labelHeight/2;
     if (screen.phone) {
-      // Leave axes and station unobscured on a phone held vertically.
+      // Keep the address with the toolbar in portrait layouts.
       x = frame.x-labelWidth/2;
-      y = bottom+7;
+      y = screen.labelBottom-labelHeight;
     } else if (depth>=7.25 || x<7 || x+labelWidth>view.w-7) {
       x = icon.x-labelWidth/2;
       y = icon.y + span*.58 + 10;
@@ -111,7 +115,7 @@ export function createHero(showDetails) {
         y = bottom-labelHeight;
       } else if (y+labelHeight>bottom) y = icon.y-span*.58-10-labelHeight;
     }
-    if (frame.heading && x<frame.heading.right && y<frame.heading.bottom) {
+    if (frame.heading && x<frame.heading.right && y+labelHeight>frame.heading.top && y<frame.heading.bottom) {
       y = Math.max(frame.heading.bottom,icon.y+span*.65+10);
     }
     label.style.transform = "translate("+Math.round(clamp(x,6,view.w-labelWidth-6))+"px,"+

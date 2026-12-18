@@ -191,11 +191,12 @@ export function drawAxes(ctx,{origin,axes},pin,inset,frame) {
     if (line.hi<=0) continue;
     const padding = 2*radius+10;
     let positive = clipAxis(origin,plus,frame,padding);
-    // Leave room for the axis badge below the wide-screen hero heading.
+    // A leftward axis may end beside the centred hero heading.
     if (positive && frame.heading && positive.plus.x<frame.heading.right+padding &&
+        positive.plus.y>frame.heading.top-padding &&
         positive.plus.y<frame.heading.bottom+padding) {
-      const h = frame.y+frame.h/2-frame.heading.bottom;
-      positive = clipAxis(origin,plus,{...frame,h,y:frame.heading.bottom+h/2},padding);
+      const w = frame.x+frame.w/2-frame.heading.right;
+      positive = clipAxis(origin,plus,{...frame,w,x:frame.heading.right+w/2},padding);
     }
     if (!positive || positive.hi<=0) {
       segment(ctx,axis,line.lo>0 ? line.minus : origin,line.plus,Math.max(0,line.lo),line.hi,1.9);
