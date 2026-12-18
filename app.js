@@ -1,4 +1,5 @@
 import { createGlobe, length } from "./globe.js";
+import { fromECEF } from "./uglid.js";
 
 const $ = id => document.getElementById(id);
 const panel = $("panel"), content = $("content");
@@ -53,11 +54,25 @@ function field(title,value) {
   content.append(el("small",title),button);
 }
 
-function details({code,level,octant,parent},xyz,position) {
+function details({code,level,octant,parent},xyz,position,flight) {
   show("Address & Morton path");
+  if (flight) {
+    const utc = t => new Date(t).toISOString().replace("T"," ").replace("Z"," UTC");
+    content.append(el("h3","ISS · NORAD 25544"),
+      el("p",flight.source + " at " + utc(flight.ms)),
+      el("small","CelesTrak elements dated " + utc(flight.epoch) + ". The address tracks the estimated centre of the station. Cell size does not indicate tracking accuracy."));
+  }
   content.append(el("p","Level " + level + " · " + length(parent.size/2) + " per side"));
   field("Canonical UGLID",code.id);
   field("128-bit wire ID and row key · Hex",code.hex);
+  if (flight?.cells.length) {
+    const ids = flight.cells.map(p => fromECEF(...p,level).id).sort();
+    const list = el("details");
+    list.append(el("summary",ids.length + " occupied " + (ids.length===1?"cell":"cells")),
+      el("small","These cells touch the surface of NASA’s historical ISS model. The station orientation is illustrative."),
+      el("pre",ids.join("\n")));
+    content.append(list);
+  }
   content.append(el("h3","Child " + octant + " of eight"),
     el("p","Each digit adds the X, Y and Z bits in order. A zero selects the lower half and a one selects the upper half."));
   const table = el("table");

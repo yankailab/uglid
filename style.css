@@ -410,3 +410,67 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
 @media (prefers-reduced-motion:no-preference) {
   html { scroll-behavior:smooth }
 }
+
+/* Both views share the zoom controls and the copyable address. */
+#track-iss {
+  width:auto; gap:7px; padding:0 11px; margin-right:4px;
+  background:#008bc822; border:1px solid #51c9ff59; color:#8cddff;
+  font:600 14px var(--font);
+}
+#track-iss:hover,#track-iss[aria-pressed=true] { color:#fff; background:#0077ac; border-color:#3ec8ff }
+#iss-notice:not(:empty) {
+  position:absolute; bottom:calc(var(--tools) + 58px);
+  left:calc((100% + var(--left) - var(--right))/2); transform:translateX(-50%);
+  padding:6px 10px; border-radius:7px; font-size:13px; white-space:nowrap;
+  background:#06172cf0; color:#e0f6ff; pointer-events:none;
+}
+#intro:not(.tracking) .iss-only,
+.tracking :is(.trace-guide,.path-labels:not(.iss-only),.halo,#imagery-credit,#back-to-point) { display:none }
+#iss-summary {
+  margin-bottom:16px; font-size:14px; line-height:1.65;
+  font-variant-numeric:tabular-nums; color:var(--ice);
+}
+#iss-summary div { display:flex; justify-content:space-between; align-items:center; gap:4px }
+#iss-status { color:white; font-weight:600 }
+#iss-clock { color:var(--ice); font:13px var(--mono) }
+#iss-count,.tracking .path-labels [aria-current] { color:var(--sky) }
+.tracking .path-labels button { font-variant-numeric:tabular-nums }
+.tracking #path-name { white-space:pre }
+.tracking #path-id { white-space:nowrap; font-size:clamp(11px,1vw,13px) }
+@media(max-width:1150px),(max-height:820px) {
+  #iss-summary { font-size:13px; margin-bottom:12px }
+}
+@media(max-width:940px) {
+  #track-iss { padding-inline:7px; gap:5px; font-size:13px }
+}
+@media(max-width:800px),(max-width:1040px) and (orientation:portrait),(max-height:700px) {
+  #iss-summary { margin-bottom:9px; line-height:1.45 }
+  #iss-clock { font-size:12px }
+  .tracking #path-id { font-size:12px }
+}
+@media(max-width:550px),(max-width:800px) and (orientation:landscape) {
+  #track-iss { padding-inline:6px; font-size:12px; margin-right:0 }
+  .tools button { width:33px }
+  #recenter { padding-inline:4px; font-size:12px }
+  #recenter svg { display:none }
+}
+@media(max-width:349px),(min-width:551px) and (max-width:689px) and (orientation:landscape) {
+  #track-iss svg,#recenter span { display:none }
+  #recenter svg { display:block }
+  #recenter,.tools button { width:30px }
+  .tools { padding-inline:1px }
+  .tracking #path-id { font-size:11px }
+}
+@media(max-height:640px),(max-width:550px) and (max-height:700px) {
+  #iss-summary { margin-bottom:6px; font-size:12px }
+}
+#iss-cells { display:flex; align-items:center; gap:6px; color:var(--sky); font-weight:500 }
+#iss-cells svg { width:16px; height:16px }
+#iss-cells[aria-pressed=false] { opacity:.65; text-decoration:line-through }
+#iss-cells:hover { color:#fff }
+#content details { margin-top:16px; color:var(--sky) }
+#content summary { cursor:pointer }
+#content pre { overflow:auto; max-height:220px; font:13px/1.6 var(--mono) }
+@media(min-width:551px) and (max-height:640px) {
+  .tracking #path-id { font-size:11px }
+}
