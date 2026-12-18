@@ -1,6 +1,5 @@
 import { createWorld, vectorAt } from "./earth.js";
 import { cellHierarchy, childCells, fromECEF, wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
-import { openLocalEditor } from "./local.js";
 import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
 
 const rad = Math.PI / 180;
@@ -73,15 +72,10 @@ function splitAt(xyz,level) {
 export function createGlobe(showDetails,copy) {
   const scene = byId("map"), canvas = byId("markers"), framing = byId("framing");
   const world = createWorld(byId("planet"),byId("earth"),() => { dirty = true });
-  const editor = byId("position-dialog");
   const spin = byId("spin"), slider = byId("depth");
   const back = byId("back-to-point");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const touch = matchMedia("(pointer: coarse)").matches;
-  if (touch) {
-    document.querySelector(".explorer-intro p").textContent =
-      "Tap a point on Earth. Drag with one finger to explore, or pinch to zoom.";
-  }
   const fingers = new Map();
   let lat, lon;
   let position = defaultPoint;
@@ -209,7 +203,7 @@ export function createGlobe(showDetails,copy) {
   }
 
   function readout() {
-    const {level,octant,code,children} = split;
+    const {level,code,parent} = split;
     byId("gesture-hint").textContent = (level>=panLevel ? "Drag to pan" : "Drag to rotate")+
       (touch ? " · Tap to select · Pinch to zoom" : " · Click to select · Scroll to zoom");
     byId("path-name").textContent = coordinates(position,6);
@@ -217,17 +211,13 @@ export function createGlobe(showDetails,copy) {
     byId("zoom-out").disabled = level===1;
     slider.style.setProperty("--progress",100*(level-1)/39+"%");
     slider.value = level;
-    const size = length(children[octant].size);
+    const size = length(parent.size/2);
     byId("path-level").textContent = "L"+level;
     byId("path-size").textContent = size + " per side";
     byId("expanded-level").textContent = "L"+level+" · "+size+" per side";
     byId("path-id").textContent = code.id;
     byId("path-id").title = code.id;
     slider.setAttribute("aria-valuetext","Level "+level+", "+size+" per side");
-    byId("octant").textContent = "Child " + octant;
-    document.querySelectorAll(".bits b").forEach((b,i) => b.textContent = (octant >> (2-i)) & 1);
-    byId("step-in").disabled = level===40;
-    byId("step-out").disabled = level===1;
     byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Zoom";
     byId("play-path").querySelector("use").setAttribute("href",playing ? "#pause" : "#play");
     dirty = true;
@@ -324,14 +314,6 @@ export function createGlobe(showDetails,copy) {
     }
   }
 
-  function localPoint(point,level) {
-    setAuto(false);
-    xyz = point;
-    position = ecefToWGS84(...xyz);
-    aim();
-    levelAt(level,false);
-  }
-
   // Normal section links only scroll. The illustrated guide explicitly loads
   // the worked example and keeps its original ECEF coordinates exact.
   function fromHash() {
@@ -341,7 +323,10 @@ export function createGlobe(showDetails,copy) {
       return;
     }
     if (location.hash!=="#guide-example") return;
-    localPoint(guideXYZ,25);
+    xyz = guideXYZ;
+    position = ecefToWGS84(...xyz);
+    aim();
+    levelAt(25,false);
     byId("explorer").scrollIntoView();
   }
   window.addEventListener("hashchange",fromHash);
@@ -349,32 +334,8 @@ export function createGlobe(showDetails,copy) {
     if (location.hash==="#guide-example") fromHash();
   };
 
-  byId("edit-point").onclick = () => {
-    play(false);
-    setAuto(false);
-    byId("latitude").value = position.lat;
-    byId("longitude").value = position.lon;
-    byId("height").value = Number(position.h.toFixed(9));
-    editor.showModal();
-  };
-  byId("close-position").onclick = () => editor.close();
-  editor.onclick = event => { if (event.target===editor) editor.close() };
-  byId("coordinates").onsubmit = event => {
-    event.preventDefault();
-    const [lat,lon,h] = ["latitude","longitude","height"].map(id => byId(id).valueAsNumber);
-    editor.close();
-    if (lat===position.lat && lon===position.lon && h===Number(position.h.toFixed(9))) return;
-    position = {lat,lon,h};
-    xyz = wgs84ToECEF(lat,lon,h);
-    aim();
-    levelAt(split.level,false);
-  };
   byId("copy-id").onclick = () => copy(byId("copy-id"),split.code.id);
   byId("details").onclick = () => { play(false); showDetails(split,xyz,position) };
-  byId("local-point").onclick = () => {
-    play(false);
-    openLocalEditor(xyz,p => localPoint(p,clamp(split.level,25,27)));
-  };
   byId("play-path").onclick = () => play(!playing);
   slider.oninput = () => levelAt(slider.valueAsNumber,false);
   slider.onpointerdown = () => play(false);
@@ -382,8 +343,6 @@ export function createGlobe(showDetails,copy) {
   byId("path-street").onclick = () => levelAt(20,true,{recenter:true});
   byId("path-metre").onclick = () => levelAt(27,true,{recenter:true});
   byId("path-leaf").onclick = () => levelAt(40,true,{recenter:true});
-  byId("step-out").onclick = () => levelAt(split.level-1);
-  byId("step-in").onclick = () => levelAt(split.level+1);
 
   function loop(time) {
     if (visible && !document.hidden && !document.querySelector("dialog[open]")) {

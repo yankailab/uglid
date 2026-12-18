@@ -24,7 +24,7 @@ button:disabled { opacity: .42; cursor: default }
 a, button { transition: color .18s, background-color .18s, border-color .18s }
 :focus-visible { outline: 2px solid var(--sky); outline-offset: 4px }
 h1,h2,h3,p { margin: 0 }
-h1,h2,h3,.button,.brand,#go,.read { font-family: var(--font) }
+h1,h2,h3,.button,.brand,.read { font-family: var(--font) }
 h2 { font-size: clamp(36px, 3.4vw, 54px); line-height: 1.1; letter-spacing: -.05em }
 h3 { letter-spacing: -.035em; line-height: 1.22 }
 p { color: var(--ice) }
@@ -84,9 +84,9 @@ button { touch-action:manipulation }
 }
 .explorer-intro,.trace-card { z-index:1 }
 .explorer-intro { grid-area:title; align-self:end; padding-bottom:22px; text-shadow:0 1px 8px #020913 }
-h1 { font-size:clamp(39px,3.6vw,49px); font-weight:650; letter-spacing:-.055em; line-height:1.06; margin:12px 0; text-wrap:balance }
+h1 { font-size:clamp(39px,3.6vw,49px); font-weight:650; letter-spacing:-.055em; line-height:1.06; margin:0 0 12px; text-wrap:balance }
 h1 span { color:var(--sky); letter-spacing:-.04em }
-.explorer-intro p { font-size:16px; line-height:1.5; text-wrap:pretty }
+.explorer-intro p { font:500 clamp(17px,1.4vw,20px)/1.4 var(--font); text-wrap:balance }
 .button { justify-content: center; height: 44px; border-radius: 9px; padding: 0 21px; gap: 10px; font-weight: 600; border: 1px solid #a9caeb61; background: #081427b3; color: white }
 .button.primary { background: var(--brand); border-color: transparent; box-shadow: 0 5px 30px #008bc82b; font-weight: 700 }
 
@@ -163,13 +163,14 @@ h1 span { color:var(--sky); letter-spacing:-.04em }
   border-radius:18px;
   padding:clamp(17px,1.7vw,26px);
 }
-.path-metric,.path-labels,.path-actions { display:flex; align-items:center; justify-content:space-between }
+.trace-guide { font-size:15px; line-height:1.5; margin-bottom:18px; text-wrap:pretty }
+.path-metric,.path-labels { display:flex; align-items:center; justify-content:space-between }
 .path-labels button:hover { color:var(--sky) }
 .trace-card .eyebrow { color:var(--sky); gap:10px; letter-spacing:.09em; font-size:12px }
 .trace-card .eyebrow::before { content:none }
-.trace-card .read { font-size:15px; margin-top:5px; gap:6px }
-.trace-card .read svg { width:16px }
-.trace-level { margin:12px 0 20px; border-top:1px solid var(--line); padding-top:16px }
+#details { margin-top:5px; font-size:15px; gap:6px }
+#details svg { width:16px }
+.trace-level { margin:18px 0; border-top:1px solid var(--line); padding-top:16px }
 .path-metric { font:500 16px var(--font); color:var(--ice) }
 .path-metric strong { color:#f6fcff; font:600 30px var(--font); letter-spacing:-.04em }
 #depth { --progress:0%; appearance:none; display:block; margin:4px 0 0; height:28px; width:100%; cursor:ew-resize; background:transparent }
@@ -184,23 +185,12 @@ h1 span { color:var(--sky); letter-spacing:-.04em }
 .path-labels button { color:var(--ice); min-width:36px; min-height:32px; font:500 13px var(--font) }
 #path-street { color:var(--sky) }
 #path-street:hover { color:white }
-.path-actions { gap:8px }
-.path-actions .button { height:44px; padding:0; width:43px; font-size:15px }
-.path-actions .primary { flex:1; gap:7px }
-.path-actions svg { width:17px; height:17px }
-#step-out svg { transform:rotate(180deg) }
-#path-name { margin-top:11px; font:15px var(--mono); color:white }
-.links { display:flex; gap:19px }
-.links .read { font-size:14px; min-height:32px }
-.path-actions { margin-top:12px }
+#play-path { width:100%; margin-top:12px; gap:7px; font-size:15px }
+#play-path svg { width:17px; height:17px }
+#path-name { margin-top:8px; font:15px var(--mono); color:white }
 .trace-result { border-top:1px solid var(--line); padding-top:18px }
-#octant-row { display:flex; align-items:center; justify-content:space-between; gap:10px; font:600 19px var(--font) }
-.bits { display:flex; gap:8px; color:var(--dim); font:14px var(--mono) }
-.bits span { padding:4px 6px; border-radius:5px; background:#19344c }
-.bits b { color:var(--sky) }
 #path-id { font:13px/1.5 var(--mono); word-break:break-all; user-select:text }
-#copy-id { margin-top:11px; min-height:52px; padding:5px 12px }
-#details { margin-top:5px }
+#copy-id { margin-top:0; min-height:52px; padding:5px 12px }
 
 .specs { padding: 90px 0 }
 .specs h2,.lesson h2 { margin-top: 14px }
@@ -261,17 +251,11 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
 #content tr:nth-child(2) { color:var(--sky); background:#008bc820 }
 #content code { word-break:break-all }
 
-#position-dialog { width:min(94%,410px) }
-#coordinates label { display:block; color:var(--ice); font-size:14px; margin-bottom:18px }
-#coordinates input { font:16px var(--mono); width:100%; padding:10px; border-radius:7px; background:var(--space); color:white; border:1px solid #709cc369; margin-top:4px }
-#go { width:100% }
-#go svg { width:17px }
-
 @media (hover:hover) {
   nav a:hover,footer a:hover,footer button:hover { color: var(--sky) }
   .button:enabled:hover,.sheet-head button:hover,.tools button:enabled:hover,.docs a:hover,.copy:hover { background-color: #142f4c; border-color: var(--sky) }
   .button.primary:hover { background: #0079b3; border-color: #5ed0ff }
-  #go:hover,.read:hover,.docs a:hover .read { color: white }
+  .read:hover,.docs a:hover .read { color: white }
 }
 
 @media(max-width:1040px) {
@@ -290,16 +274,16 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .brand img { width:35px; height:35px }
   #intro { padding-block:18px; min-height:calc(100svh - 67px) }
   .explorer-intro { padding-bottom:15px }
-  h1 { font-size:clamp(37px,3.36vw,46px); margin:8px 0 }
-  .explorer-intro p { font-size:15px; line-height:1.45 }
+  h1 { font-size:clamp(37px,3.36vw,46px); margin:0 0 8px }
+  .explorer-intro p { font-size:17px }
+  .trace-guide { font-size:14px; margin-bottom:14px }
   .trace-card { padding:17px 20px 11px }
   #path-name { margin-top:9px; font-size:14px }
-  .trace-level { margin:8px 0 15px; padding-top:10px }
+  .trace-level { margin:14px 0; padding-top:10px }
   .path-metric strong { font-size:25px }
-  .path-actions { margin-top:8px }
-  .path-actions .button { height:40px }
+  #play-path { margin-top:8px; height:40px }
   .trace-result { padding-top:13px }
-  #copy-id { margin-top:9px; min-height:48px; padding-block:3px }
+  #copy-id { min-height:48px; padding-block:3px }
   #details { margin-top:2px; min-height:36px }
 }
 @media(max-width:800px) {
@@ -327,19 +311,15 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .trace-card .eyebrow { font-size:10px; gap:7px }
   .pin { width:9px; height:9px }
   #path-name { font-size:13px; margin-top:6px }
-  .trace-source .read { min-height:30px; margin:0; font-size:13px }
-  .trace-level { margin:5px 0 10px; padding-top:7px }
+  .trace-guide { font-size:13px; line-height:1.4; margin-bottom:10px }
+  .trace-level { margin:10px 0; padding-top:7px }
   .path-metric { font-size:14px }
   .path-metric strong { font-size:20px }
   #depth { height:24px; margin-top:1px }
   .path-labels button { min-height:25px; font-size:12px }
-  .path-actions { margin-top:5px }
-  .path-actions .button { height:36px; font-size:14px }
+  #play-path { margin-top:5px; height:36px; font-size:14px }
   .trace-result { padding-top:10px }
-  #octant-row { font-size:16px }
-  .bits { font-size:12px }
-  .bits span { padding:3px 5px }
-  #copy-id { margin-top:6px; min-height:44px; padding:3px 9px }
+  #copy-id { min-height:44px; padding:3px 9px }
   #path-id { font-size:12px }
   #details { font-size:14px; min-height:32px; margin-top:2px }
 }
@@ -347,50 +327,44 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .wrap { width:92% }
   #intro {
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto auto;
+    grid-template-rows:auto minmax(180px,1fr) auto;
     grid-template-areas:"title" "scene" "controls";
     padding:12px 0;
-    min-height:0;
   }
   .explorer-intro,.trace-card { width:min(92%,610px); justify-self:center }
   .explorer-intro { padding:0; text-align:center }
-  .explorer-intro .eyebrow { display:none }
   h1 { font-size:clamp(19px,6.2vw,38px); margin:0 0 5px }
   .explorer-intro p { font-size:14px; text-wrap:balance; line-height:1.4 }
   #scene {
     --left:0px; --right:0px; --top:0px; --tools:22px;
     grid-area:scene; position:relative;
-    height:clamp(260px,min(108vw,100svh - 476px),700px); margin:6px 0 4px;
+    margin:6px 0 4px;
   }
   #map::after { background:linear-gradient(to top,#0209158c,transparent var(--reserve)) }
   .hint { display:none }
   .trace-card { padding:10px 14px 6px }
-  .trace-card .eyebrow { display:none }
-  #path-name { margin-top:0 }
-  #path-name::before { content:""; display:inline-block; background:#ff883d; border:1px solid white; width:8px; height:8px; border-radius:50%; margin-right:8px }
-}
-@media(min-width:551px) and (max-width:1040px) and (orientation:portrait) {
-  #scene { height:clamp(280px,calc(100svh - 511px),1000px) }
+  .trace-source { display:flex; flex-wrap:wrap; align-items:center; gap:5px 10px }
+  #path-name { margin-top:0; font-size:12px }
 }
 @media(max-width:550px) and (max-height:760px) {
-  .explorer-intro p { display:none }
+  .explorer-intro p { font-size:13px; margin-top:4px }
   #intro { padding-block:7px }
   .explorer-intro h1 { margin-bottom:0 }
-  #scene { height:clamp(225px,calc(100svh - 411px),350px) }
-  .trace-level { margin:2px 0 6px; padding-top:4px }
+  .trace-level { margin:6px 0; padding-top:4px }
   .trace-result { padding-top:6px }
 }
 @media(min-width:551px) and (max-height:640px) and (orientation:landscape) {
   .header-row { height:44px }
   #intro { --panel:min(43vw,292px); padding-block:6px; min-height:calc(100svh - 45px) }
   .explorer-intro { padding-bottom:6px }
-  .explorer-intro p,.explorer-intro .eyebrow,.trace-card .eyebrow,.hint { display:none }
+  .hint { display:none }
+  .explorer-intro p { margin-top:4px; font-size:13px; line-height:1.25 }
+  .trace-guide { font-size:12px; margin-bottom:6px }
+  #path-name { margin-top:4px; font-size:12px }
   h1 { font-size:clamp(16px,2.85vw,20px); margin:0 }
   .trace-card { padding:8px 11px 5px }
-  #path-name { font-size:12px; margin-top:0 }
-  .links { gap:12px }
-  .trace-level { margin:2px 0 6px; padding-top:5px }
-  #copy-id { min-height:36px; margin-top:4px; padding:0 6px }
+  .trace-level { margin:6px 0; padding-top:5px }
+  #copy-id { min-height:36px; padding:0 6px }
   #path-id { font-size:11px; line-height:1.35 }
   .trace-result { padding-top:6px }
   #scene { --top:4px; --tools:22px; --reserve:calc(var(--tools) + 44px) }
@@ -406,27 +380,28 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   .tools button { width:32px }
   #recenter { padding:0 4px; font-size:12px }
 }
-@media(max-height:380px) and (min-width:551px), (max-width:550px) and (max-height:640px) {
+@media(max-height:410px) and (min-width:551px), (max-width:550px) and (max-height:700px) {
   .brand span { display:none }
   .header-row { height:40px }
-  #intro { padding-block:3px }
+  #intro { padding-block:3px; min-height:calc(100svh - 41px) }
   .trace-card { padding:6px 9px 2px }
-  .trace-level { padding-top:2px; margin:0 0 5px }
-  .path-actions { margin-top:2px }
-  .path-actions .button { height:32px }
+  .trace-guide { font-size:12px; margin-bottom:6px }
+  .trace-level { padding-top:2px; margin:5px 0 }
+  #play-path { margin-top:2px; height:32px }
   #depth { height:20px }
-  #intro { min-height:calc(100svh - 41px) }
+  #details { min-height:28px }
 }
-@media(max-height:380px) and (min-width:551px) and (max-width:800px) {
-  .explorer-intro { position:absolute; grid-area:auto; left:calc(var(--edge) + 134px); top:-30px }
+@media(max-height:410px) and (min-width:551px) and (max-width:800px) {
+  #intro { --panel:290px }
+  .explorer-intro { position:absolute; grid-area:auto; left:calc(var(--edge) + 134px); top:-38px; padding:0 }
   .explorer-intro h1 { font-size:17px }
+  .explorer-intro p { margin:0; font:12px/1.25 Arial,sans-serif }
 }
-@media(max-width:550px) and (max-height:640px) {
-  #scene { --reserve:70px; height:clamp(200px,calc(100svh - 344px),305px); margin-block:4px 2px }
+@media(max-width:550px) and (max-height:700px) {
+  #scene { --reserve:70px; margin-block:4px 2px }
   .tools button { height:36px }
   #copy-id { min-height:36px; padding:0 6px }
   #path-id { font-size:11px; line-height:1.35 }
-  #details { min-height:28px }
 }
 @media(max-width:540px) {
   .sheet { padding:0 16px 20px }
