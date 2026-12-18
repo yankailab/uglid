@@ -6,9 +6,10 @@ The source [ISS_stationary.glb](https://assets.science.nasa.gov/content/dam/scie
 
 ## Geometry and scale
 
-- `station.glb` retains the source configuration. Identical textures were shared, opaque PNG textures converted to JPEG, and selected textures downsampled. The geometry was optimized with gltfpack 1.3.0 using `-vp 16 -vt 14 -cc -ce ext -si 0.55 -se 0.00050 -sv -sp`. The result has 158,686 triangles in 28 draw calls.
+- `station.glb` is a simplified UGLID adaptation of NASA’s model. The module placements, truss dimensions and solar blanket planes come from the source geometry. Low-polygon shells replace detailed assemblies, and small struts and fittings are omitted. Vertex colors and one shared solar cell texture distinguish the main structures, including at globe scale.
+- The GLB contains 10,164 triangles in three draw calls and occupies 97,260 bytes. It was packed with gltfpack 1.3.0 using `-cc -ce ext -vp 14`. Occupied cells reflect this simplified geometry.
 - [The loader](../../station.js) centers the model on its bounding box and scales its truss axis to [NASA’s stated 109 m span](https://www.nasa.gov/international-space-station/space-station-facts-and-figures/). Its local axes point forward (+X), port (+Y) and away from Earth (+Z). The geometric center approximates the tracked reference point.
-- `station.webp` is an orthographic rendering of the same model for the Canvas fallback. Its 1024 × 1024 transparent frame covers 128 × 128 m, centered on the origin. The camera looks toward the origin from the direction (0.81, 0.36, 0.46), with +Z projected upward.
+- `station.webp` is an orthographic rendering of the same model for the Canvas fallback. Its 512 × 512 transparent frame covers 128 × 128 m, centered on the origin. The camera looks toward the origin from the direction (0.81, 0.36, 0.46), with +Z projected upward.
 
 ## Local loader dependencies
 

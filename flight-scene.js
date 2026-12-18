@@ -3,11 +3,12 @@ import { equator, pole } from "./occlusion.js";
 import { cellSize } from "./uglid.js";
 import { createOccupancy } from "./occupancy.js";
 import { loadStation } from "./station.js";
+import { makeEarth, setSurface } from "./earth.js";
+import { drawAxes, rootAxes, drawOverviewAxes } from "./grid.js";
+import { drawSurfaceGrid } from "./surface-grid.js";
 
 const V = T.Vector3;
 const {smoothstep,clamp} = T.MathUtils;
-const origin = new V();
-const tangent = Math.tan(22 * Math.PI/180);
 
 // A local orbital frame is illustrative. GP elements do not describe attitude,
 // articulated arrays or docked vehicles. Use this same rotation for the mesh
@@ -19,166 +20,105 @@ export function stationAttitude(xyz,velocity) {
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
 }
 
-// Keep the station at the local origin for float precision. Start with the
-// whole Earth in view, then follow the ISS. Ease the magnification near the
-// last few levels to keep the complete 109 m structure in view.
-export function frameOrbit(camera,{w,h,frame},position,attitude,depth,angles) {
-  const short = Math.max(1,Math.min(frame.w,frame.h));
-  const span = 2**(29-Math.min(depth,20)) * .715**Math.max(0,depth-20);
-  const distance = span/(2*tangent);
-  const close = smoothstep(depth,5,10);
-  const focus = position.clone().multiplyScalar(smoothstep(depth,5,6.5)-1);
-  const ray = new V(.55,.4,.76).lerp(new V(.81,.36,.46),close).normalize();
-  const yaw = Math.atan2(ray.y,ray.x) + angles.yaw;
-  const pitch = clamp(Math.asin(ray.z)+angles.pitch,.38-.30*close,1.48);
-  ray.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch));
-  camera.position.copy(ray.applyQuaternion(attitude)).multiplyScalar(distance).add(focus);
-  camera.up.set(0,0,1).applyQuaternion(attitude);
-  camera.lookAt(focus);
-  camera.rotateZ(.92*(1-close));
-  camera.fov = 2*Math.atan(tangent*h/short)*180/Math.PI;
-  camera.near = distance*.025;
-  camera.far = distance + 3*equator;
-  camera.setViewOffset(w,h,w/2-frame.x,h/2-frame.y,w,h);
-  camera.updateMatrixWorld();
-  return short/span;
-}
-
-// Perspective view of the same WGS 84 Earth and textures used by the explorer.
-// During the approach the horizon and surface naturally recede behind the ISS.
-function planet(maps) {
-  const sphere = new T.SphereGeometry(1,160,96).rotateX(Math.PI/2);
-  const vertexShader = `
-    varying vec3 n, v;
-    varying vec2 coords;
-    void main(){
-      vec4 p=modelViewMatrix*vec4(position,1.);
-      n=normalMatrix*normal; v=-p.xyz; coords=uv;
-      gl_Position=projectionMatrix*p;
-    }`;
-  const globe = new T.Mesh(sphere,new T.ShaderMaterial({
-    vertexShader, uniforms:{terrain:maps.terrain,lights:maps.lights,shade:{value:0}},
-    fragmentShader:`
-      uniform sampler2D terrain, lights;
-      uniform float shade;
-      varying vec3 n, v;
-      varying vec2 coords;
-      void main(){
-        vec3 N=normalize(n);
-        vec3 day=texture2D(terrain,coords).rgb;
-        vec3 night=texture2D(lights,coords).rgb;
-        vec3 land=day*vec3(.74,.87,.65)+vec3(.09,.18,.28);
-        vec3 sea=day*vec3(.21,.90,1.18)+vec3(.02,.07,.106);
-        vec3 color=day.r+1.6*day.g>day.b*1.95?land:sea;
-        float sun=max(0.,dot(N,vec3(.38,.72,.43)));
-        float city=max(0.,night.r-night.b*.44-.051)*1.85;
-        float rim=1.-clamp(dot(N,normalize(v)),0.,1.);
-        color=color*(.18+.83*sun)+city*vec3(1.,.79,.5)*(1.2-.8*sun);
-        color+=vec3(.28,.85,1.5)*(.46+sun)*(.92*pow(rim,4.)+.12*rim);
-        gl_FragColor=vec4(mix(color,vec3(.01,.045,.095)+color*.38,shade),1.);
-      }`
-  }));
-  globe.scale.set(equator,equator,pole);
-  const glow = new T.Mesh(sphere,new T.ShaderMaterial({
-    vertexShader, side:T.BackSide, transparent:true, depthWrite:false,
-    blending:T.AdditiveBlending,
-    fragmentShader:`
-      varying vec3 n, v;
-      void main(){
-        float rim=max(0.,-dot(normalize(n),normalize(v)));
-        gl_FragColor=vec4(.08,.56,1.,.64*smoothstep(0.,.34,rim)*pow(rim/.34,4.));
-      }`
-  }));
-  glow.scale.setScalar(1.06);
-  globe.add(glow);
-  return globe;
-}
-
-// All highlighted boxes share geometry and a single draw call. Blend faces
-// lightly so modules remain visible even through several adjoining voxels.
-function voxelLayer(scene) {
-  const material = new T.ShaderMaterial({
-    transparent:true,depthWrite:false, uniforms:{strength:{value:1}},
-    vertexShader:`
-      varying vec2 face;
-      void main(){
-        face=uv;
-        gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      varying vec2 face;
-      uniform float strength;
-      void main(){
-        vec2 d=min(face,1.-face)/max(fwidth(face),vec2(.00001));
-        float edge=1.-smoothstep(.1,1.45,min(d.x,d.y));
-        gl_FragColor=vec4(mix(vec3(0.,.55,.85),vec3(.34,.88,1.),edge),
-          (.072+.62*edge)*strength);
-      }`
-  });
-  const geometry = new T.BoxGeometry();
-  const matrix = new T.Matrix4();
-  let boxes;
-  return (cells,position,side,strength) => {
-    if (!boxes || boxes.instanceMatrix.count<cells.length) {
-      if (boxes) {scene.remove(boxes); boxes.dispose()}
-      boxes = new T.InstancedMesh(geometry,material,Math.max(64,2*cells.length));
-      boxes.frustumCulled = false;
-      boxes.renderOrder = 3;
-      scene.add(boxes);
-    }
-    material.uniforms.strength.value = strength;
-    boxes.count = cells.length;
-    matrix.makeScale(side,side,side);
-    for (const [i,[x,y,z]] of cells.entries()) {
-      matrix.setPosition(x-position.x,y-position.y,z-position.z);
-      boxes.setMatrixAt(i,matrix);
-    }
-    boxes.instanceMatrix.needsUpdate = true;
+// Orbit, ground, station and all cell bounds share one orthographic ECEF
+// projection. Once the globe no longer fits, follow the moving ISS centre.
+// Reserve space for all 109 m of the truss through the last three levels.
+export function frameOrbit({w,h,frame},position,depth,{lat,lon,panX,panY}) {
+  const short = Math.min(frame.w,frame.h);
+  const direction = new V(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat));
+  const right = new V(-Math.sin(lon),Math.cos(lon),0);
+  const up = direction.clone().cross(right);
+  const scale = short*.392/equator * 2**(Math.min(depth,20)-6) * 1.7**Math.max(0,depth-20);
+  const follow = smoothstep(depth,6,7.25);
+  const center = {
+    x:frame.x+panX-position.dot(right)*scale*follow,
+    y:frame.y+panY+position.dot(up)*scale*follow
   };
+  const level = Math.round(depth);
+  return {w,h,frame,lat,lon,right,up,direction,scale,level,center,planetRadius:equator*scale,
+    detail:.95*smoothstep(depth,8,13)};
 }
 
-function project(p,{w,h},camera) {
-  p.project(camera);
-  return {x:(1+p.x)*w/2,y:(1-p.y)*h/2,z:p.z};
+export function project({center,right,up,scale},point) {
+  return {x:center.x+point.dot(right)*scale,y:center.y-point.dot(up)*scale};
 }
 
-// Intersection of the segment from camera to orbital sample with WGS 84.
-// Only the near portion of the orbit should be visible through the atmosphere.
-export function eclipsed(eye,point) {
-  const a = eye.clone(), b = point.clone();
+// An orthographic ray from the sample toward the camera is eclipsed if
+// its nearest forward point in ellipsoid space lies below the surface.
+export function eclipsed(direction,point) {
+  const a = point.clone(), ray = direction.clone();
   a.z *= equator/pole;
-  b.z *= equator/pole;
-  b.sub(a);
-  const t = clamp(-a.dot(b)/b.lengthSq(),0,1);
-  return a.addScaledVector(b,t).lengthSq() < equator**2;
+  ray.z *= equator/pole;
+  const t = -a.dot(ray)/ray.lengthSq();
+  return t>0 && a.addScaledVector(ray,t).lengthSq()<equator**2;
 }
 
-function drawPath({ctx,w,h},camera,position,points,alpha) {
-  const eye = camera.position.clone().add(position);
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.lineJoin = ctx.lineCap = "round";
-  ctx.shadowColor = "#008bc8";
-  ctx.shadowBlur = 7;
-  const middle = (points.length-1)/2;
-  for (const past of [true,false]) {
-    ctx.beginPath();
-    let next = false;
-    for (let i=past?0:middle; i<=(past?middle:points.length-1); i++) {
-      const point = new V(...points[i]);
-      if (eclipsed(eye,point)) {next=false; continue}
-      const {x,y,z} = project(point.sub(position),{w,h},camera);
-      if (Math.abs(z)>1 || x< -w || x>2*w || y< -h || y>2*h) {next=false; continue}
-      if (next) ctx.lineTo(x,y);
-      else ctx.moveTo(x,y);
-      next = true;
+const iconCamera = new T.Quaternion().setFromRotationMatrix(
+  new T.Matrix4().lookAt(new V(.81,.36,.46),new V(),new V(0,0,1))
+).invert();
+
+// Display geometry only. A distant ISS is a readable miniature within
+// its real cell. Never magnify the mesh used for the intersection tests.
+// Prefer moving along the line of sight (zero screen displacement). Near
+// a corner, clamp the miniature to the nearest point inside that cell.
+export function stationDisplay(view,position,attitude,half,depth) {
+  const {right,up,direction,scale,level} = view;
+  const side = cellSize(level);
+  // A continuous size target avoids snapping when the selected level changes.
+  const target = Math.min(68,2**(27-depth)*scale*(.77-.45*smoothstep(depth,12,18)));
+  const factor = Math.max(1,target/(109*scale));
+  if (factor<=1) return {point:position,pose:attitude,factor:1};
+  const pose = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,direction))
+    .multiply(iconCamera).slerp(attitude,smoothstep(depth,15,18.5));
+  const matrix = new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(pose));
+  for (let i=0;i<9;i++) matrix.elements[i]=Math.abs(matrix.elements[i]);
+  const extent = half.clone().applyMatrix3(matrix);
+  let fit = Math.min(factor,.499*side/Math.max(extent.x,extent.y,extent.z));
+  if (fit<=1) return {point:position,pose:attitude,factor:1};
+  const base = position.clone().divideScalar(side).floor().multiplyScalar(side);
+  const point = new V(), lo = new V(), hi = new V();
+  function place(size) {
+    lo.copy(base).addScaledVector(extent,size).addScalar(side*1e-8);
+    hi.copy(base).addScalar(side*(1-1e-8)).addScaledVector(extent,-size);
+    let near = -Infinity, far = Infinity;
+    for (const k of ["x","y","z"]) {
+      if (Math.abs(direction[k])<1e-8) continue;
+      const a = (lo[k]-position[k])/direction[k], b = (hi[k]-position[k])/direction[k];
+      near = Math.max(near,Math.min(a,b));
+      far = Math.min(far,Math.max(a,b));
     }
-    ctx.setLineDash(past?[5,6]:[]);
-    ctx.lineWidth = past?1.6:2.2;
-    ctx.strokeStyle = past?"#80d8ffdc":"#9aeaff";
-    ctx.stroke();
+    let offset = near<=far ? clamp(0,near,far) : 0;
+    // Alternating projections give the closest feasible point for a ray
+    // that misses the inset box. Bound the work for nearly parallel rays.
+    for (let i=0;i<6;i++) {
+      point.copy(position).addScaledVector(direction,offset).clamp(lo,hi);
+      const next = point.dot(direction)-position.dot(direction);
+      if (Math.abs(next-offset)<1e-6) break;
+      offset = next;
+    }
+    const dx = point.dot(right)-position.dot(right), dy = point.dot(up)-position.dot(up);
+    return Math.hypot(dx,dy)*scale;
   }
-  ctx.restore();
+  const miss = place(fit);
+  // Trade some magnification for a closer anchor near cell boundaries.
+  if (miss>4 && depth<16) {
+    fit *= 1-.47*smoothstep(miss,4,26)*(1-smoothstep(depth,11,16));
+    place(fit);
+  }
+  return {point,pose,factor:fit};
+}
+
+// Keep all extrema of the model clear of the viewport and address label.
+// The simplified solar arrays extend at most .641 of the span from centre.
+export function frameStation(view,display,span,reserve) {
+  const {center,frame} = view;
+  const icon = project(view,display.point);
+  const dx = view.w/2-.65*span, dy = frame.h/2-.65*span;
+  const x = clamp(icon.x,frame.x-dx,frame.x+dx);
+  const y = clamp(icon.y,frame.y-dy,frame.y+dy-reserve);
+  center.x += x-icon.x;
+  center.y += y-icon.y;
+  return {x,y};
 }
 
 // Reuse the long arc between updates. Anchor the dashed/solid junction at
@@ -197,137 +137,258 @@ export function refinePath(track,orbit,trackTime,ms,xyz,depth) {
   return [...track.slice(0,mid-1),...near,...track.slice(mid+2)];
 }
 
-function marker({ctx,frame},p,alpha) {
-  const r = Math.min(frame.w,frame.h)<280 ? 5 : 7;
+function drawPath(ctx,view,points,mini=false) {
+  const {w,h,direction} = view;
+  const middle = (points.length-1)/2;
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.translate(p.x,p.y);
-  ctx.fillStyle = "#ff883d";
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 2;
-  ctx.shadowColor = "#ff883d";
-  ctx.shadowBlur = 14;
-  ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill(); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.beginPath(); ctx.arc(0,0,r+5,0,Math.PI*2);
-  ctx.strokeStyle = "#ffd4b4ab"; ctx.lineWidth = 1; ctx.stroke();
-  const x = p.x>frame.x ? -60 : 18;
-  const y = p.y<frame.y-0.32*frame.h ? 6 : -31;
-  ctx.fillStyle = "#041325f2";
-  ctx.beginPath(); ctx.roundRect(x,y,42,25,7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "white";
-  ctx.textAlign = "center";
-  ctx.font = '700 13px "Geist Sans",sans-serif';
-  ctx.fillText("ISS",x+21,y+17);
+  ctx.lineJoin = ctx.lineCap = "round";
+  // Separate the front and muted far arcs, without closing the ground track.
+  for (const past of [true,false]) {
+    const paths = [new Path2D(),new Path2D()];
+    let previous, lastPath;
+    for (let i=past?0:middle; i<=(past?middle:points.length-1); i++) {
+      const point = new V(...points[i]);
+      const p = project(view,point);
+      if (previous && Math.max(previous.x,p.x)>0 && Math.min(previous.x,p.x)<w &&
+          Math.max(previous.y,p.y)>0 && Math.min(previous.y,p.y)<h) {
+        const path = paths[Number(eclipsed(direction,point))];
+        if (path!==lastPath) path.moveTo(previous.x,previous.y);
+        path.lineTo(p.x,p.y);
+        lastPath = path;
+      } else lastPath = null;
+      previous = p;
+    }
+    ctx.setLineDash(past?(mini?[2,3]:[6,6]):[]);
+    ctx.lineWidth = mini?1.2:past?1.65:2.1;
+    ctx.strokeStyle = past?"#78d6ff":"#b2f4ff";
+    ctx.shadowColor = "#008bc8";
+    ctx.shadowBlur = mini?0:5;
+    ctx.globalAlpha = mini ? .88 : .36;
+    ctx.stroke(paths[1]);
+    ctx.globalAlpha = 1;
+    ctx.stroke(paths[0]);
+  }
   ctx.restore();
 }
 
-// Without WebGL, keep the dynamic orbit and projected grid, using a fixed
-// rendering of the same NASA asset in the standard viewing direction.
-function softwareView(software,screen,camera,position,depth,scale,image,cells,side) {
-  const {ctx,w,h,frame} = screen;
-  const center = project(position.clone().negate(),screen,camera);
-  const eye = camera.position.clone().add(position);
-  const radius = Math.min(frame.w,frame.h)/(2*tangent)*equator/
-    Math.sqrt(Math.max(1,eye.lengthSq()-equator**2));
-  software?.draw({w,h,planetRadius:radius,center,
-    lat:Math.asin(eye.z/eye.length()),lon:Math.atan2(eye.y,eye.x),
-    detail:smoothstep(depth,6,10)},true);
-  const dim = 128*scale;
-  if (depth>15 && image.naturalWidth) ctx.drawImage(image,frame.x-dim/2,frame.y-dim/2,dim,dim);
+// The highlighted cubes are ECEF-aligned even as the spacecraft turns.
+// Stroke each edge just once; more transparent strokes at high speed keep
+// individual panels visible as the station crosses hundreds of cells/s.
+function drawCells(ctx,view,cells) {
+  const {right,up,scale,level} = view;
+  const side = cellSize(level);
+  const corners = Array.from({length:8},(_,i)=>{
+    const v = new V(i&4?1:-1,i&2?1:-1,i&1?1:-1).multiplyScalar(side/2);
+    return {x:scale*v.dot(right),y:-scale*v.dot(up)};
+  });
+  const strength = 1-.69*smoothstep(level,17,23);
   ctx.save();
-  ctx.strokeStyle = "#6adfff99";
-  ctx.lineWidth = 1;
-  const right = new V(1,0,0).applyQuaternion(camera.quaternion);
-  const up = new V(0,1,0).applyQuaternion(camera.quaternion);
+  ctx.strokeStyle = "#68e5ff";
+  ctx.lineWidth = level<16?1.75:1.1;
+  ctx.fillStyle = "#008bc8";
+  const lines = new Path2D();
   for (const cell of cells) {
-    const corners = Array.from({length:8},(_,i)=>{
-      const offset = new V(i&4?1:-1,i&2?1:-1,i&1?1:-1).multiplyScalar(side/2);
-      offset.add(new V(...cell)).sub(position);
-      if (depth<15) return project(offset,screen,camera);
-      return {x:frame.x+scale*offset.dot(right),y:frame.y-scale*offset.dot(up)};
-    });
-    ctx.beginPath();
-    corners.forEach((p,i)=>{
+    const p = project(view,new V(...cell));
+    const points = corners.map(v=>({x:p.x+v.x,y:p.y+v.y}));
+    points.forEach(({x,y},i)=>{
       for (const bit of [1,2,4]) if (!(i&bit)) {
-        const q = corners[i|bit];
-        ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y);
+        const q = points[i|bit];
+        lines.moveTo(x,y); lines.lineTo(q.x,q.y);
       }
     });
-    ctx.stroke();
+    ctx.globalAlpha = .13*strength;
+    for (const face of [[0,1,3,2],[0,4,5,1],[0,2,6,4]]) {
+      ctx.beginPath();
+      for (const i of face) ctx.lineTo(points[i].x,points[i].y);
+      ctx.fill();
+    }
   }
+  ctx.globalAlpha = .92*strength;
+  ctx.stroke(lines);
   ctx.restore();
 }
 
-export function createFlightScene(invalidate) {
-  const camera = new T.PerspectiveCamera();
-  const scene = new T.Scene();
+function overview(ctx,view,points,position,inset) {
+  const {right,up} = view;
+  const {x,y,r} = inset;
+  const scale = r/equator;
+  const mini = {...view,center:{x,y},scale,level:5,frame:{x,y,w:2.65*r,h:2.65*r}};
+  drawSurfaceGrid(ctx,mini);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.beginPath();
+  ctx.arc(0,0,r+1,0,2*Math.PI);
+  ctx.strokeStyle="#7ad9ffc2";
+  ctx.stroke();
+  drawOverviewAxes(ctx,rootAxes({x:0,y:0},right,up,scale),r);
+  ctx.restore();
+  drawPath(ctx,mini,points,true);
+  const pin = project(mini,position);
+  ctx.beginPath();
+  ctx.arc(pin.x,pin.y,3.2,0,2*Math.PI);
+  ctx.fillStyle = "#ff944c";
+  ctx.fill();
+  ctx.strokeStyle = "white";
+  ctx.stroke();
+}
+
+// Soft contrast under the solar panels, especially over snow and the limb.
+// A single small texture works both as a Three.js sprite and in Canvas 2D.
+function shadowMap() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const shade = ctx.createRadialGradient(64,64,0,64,64,64);
+  shade.addColorStop(0,"#01091bf5");
+  shade.addColorStop(.48,"#01091bc9");
+  shade.addColorStop(1,"#01091b00");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0,0,128,128);
+  return canvas;
+}
+
+export function createFlightScene(canvas) {
+  const camera = new T.OrthographicCamera();
+  const planet = new T.Scene(), station = new T.Scene();
   const light = new T.DirectionalLight(0xfff7e8,2.4);
-  scene.add(new T.AmbientLight(0xdbeaff,1.75),light);
-  const highlight = voxelLayer(scene);
-  let globe, model, occupied, preview, loading, failed;
+  station.add(new T.AmbientLight(0xdbeaff,1.75),light);
+  const context = canvas.getContext("webgl2",{alpha:true,antialias:true});
+  const shadow = shadowMap();
+  let renderer, earth, software, mini, miniCanvas, shade;
+  let model, occupied, half, preview;
   let track, trackTime, trackOrbit;
+  let width, height;
 
-  async function prepare() {
-    if (model || loading) return;
-    loading = true;
-    failed = false;
-    try {
-      const asset = await loadStation();
-      occupied = createOccupancy(asset);
-      model = asset;
-      scene.add(model);
-    } catch (error) {
-      failed = true;
-      console.warn("NASA ISS model unavailable",error);
-    } finally {
-      loading = false;
-      invalidate();
-    }
+  function getPreview() {
+    preview = new Image();
+    preview.src = "assets/iss/station.webp";
   }
+  if (context) {
+    renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.autoClear = false;
+    earth = makeEarth(()=>{});
+    shade = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(shadow),depthWrite:false}));
+    shade.renderOrder = 1;
+    planet.add(earth.surface,shade,earth.overview);
+  } else {
+    getPreview();
+    import("./fallback.js").then(({createFallback})=>{
+      software = createFallback(canvas,()=>{});
+      miniCanvas = document.createElement("canvas");
+      mini = createFallback(miniCanvas,()=>{});
+    });
+  }
+  loadStation().then(asset=>{
+    occupied = createOccupancy(asset);
+    half = new T.Box3().setFromObject(asset).getSize(new V()).multiplyScalar(.5);
+    station.add(asset);
+    model = asset;
+  }).catch(error=>{
+    console.warn("Could not load ISS geometry",error);
+    if (!preview) getPreview();
+  });
 
-  function draw(screen,graphics,state) {
-    const {depth,level,orbit,ms,xyz,velocity,paused,angles,showCells} = state;
-    const {renderer,maps,software} = graphics;
+  function draw(screen,state) {
+    const {ctx,w,h,frame} = screen;
+    const {depth,angles,orbit,ms,xyz,velocity} = state;
     const position = new V(...xyz);
     const attitude = stationAttitude(xyz,velocity);
-    const scale = frameOrbit(camera,screen,position,attitude,depth,angles);
+    const view = frameOrbit(screen,position,depth,angles);
+    const {center,right,up,direction,scale,level} = view;
     const side = cellSize(level);
-    const cells = occupied ? occupied(xyz,attitude,level) : [];
-    if (model) {
-      model.visible = depth>15;
-      model.quaternion.copy(attitude);
-    }
-    if (renderer) {
-      if (!globe) {globe=planet(maps);scene.add(globe)}
-      globe.position.copy(position).negate();
-      globe.material.uniforms.shade.value = smoothstep(depth,7,16);
-      light.position.set(.91,.19,1.2).applyQuaternion(attitude);
-      const strength = 1-(paused ? .24 : .55)*smoothstep(depth,18,23);
-      highlight(showCells?cells:[],position,side,strength);
-      renderer.render(scene,camera);
-    } else {
-      if (!preview) {
-        preview = new Image();
-        preview.onload = invalidate;
-        preview.src = "assets/iss/station.webp";
-      }
-      softwareView(software,screen,camera,position,depth,scale,preview,showCells?cells:[],side);
-    }
+    const cells = occupied ? occupied(xyz,attitude,level) :
+      [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
+    const display = stationDisplay(view,position,attitude,half ?? new V(30,54.5,35),depth);
+    const span = 109*display.factor*scale;
+    const reserve = depth>=7.25 && !screen.phone ? 37 : 0;
+    const icon = frameStation(view,display,span,reserve);
+    const pin = project(view,position);
+    const short = Math.min(frame.w,frame.h);
+    const r = clamp(short*.125,28,68);
+    const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:frame.y-frame.h/2+r+7,r,alpha:1} : null;
 
-    if (depth<19) {
-      if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
-        track = orbit.trajectory(ms);
-        trackTime = ms;
-        trackOrbit = orbit;
-      }
-      const points = refinePath(track,orbit,trackTime,ms,xyz,depth);
-      drawPath(screen,camera,position,points,1-smoothstep(depth,16,19));
+    if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
+      track = orbit.trajectory(ms);
+      trackTime = ms;
+      trackOrbit = orbit;
     }
-    const pin = project(origin.clone(),screen,camera);
-    const alpha = model ? 1-smoothstep(depth,17,19) : 1;
-    if (alpha>0) marker(screen,pin,alpha);
-    return {cells,failed,loading,software:!renderer,pin};
+    const points = refinePath(track,orbit,trackTime,ms,xyz,depth);
+    if (renderer) {
+      if (width!==w || height!==h) {
+        width=w; height=h;
+        renderer.setSize(w,h,false);
+      }
+      setSurface(earth.surface,view);
+      earth.overview.visible = !!inset;
+      if (inset) setSurface(earth.overview,view,inset);
+      // Render in metres relative to the model, keeping the depth buffer
+      // tight enough for the small modules even in the full-Earth view.
+      camera.position.copy(direction).multiplyScalar(256*display.factor);
+      camera.up.copy(up);
+      camera.lookAt(0,0,0);
+      camera.left = -icon.x/scale;
+      camera.right = (w-icon.x)/scale;
+      camera.top = icon.y/scale;
+      camera.bottom = (icon.y-h)/scale;
+      camera.far = 512*display.factor;
+      camera.updateProjectionMatrix();
+      shade.scale.setScalar(234*display.factor);
+      shade.material.opacity = 1-smoothstep(depth,16,21);
+      renderer.clear();
+      renderer.render(planet,camera);
+      if (model) {
+        model.quaternion.copy(display.pose);
+        model.scale.setScalar(display.factor);
+        light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
+        renderer.render(station,camera);
+      }
+    } else software?.draw(view,true);
+
+    ctx.clearRect(0,0,w,h);
+    ctx.save();
+    if (inset) {
+      ctx.beginPath();
+      ctx.rect(0,0,w,h);
+      ctx.moveTo(inset.x+inset.r+1,inset.y);
+      ctx.arc(inset.x,inset.y,inset.r+1,0,2*Math.PI,true);
+      ctx.clip("evenodd");
+    }
+    drawSurfaceGrid(ctx,view);
+    const axes = rootAxes(center,right,up,scale);
+    drawAxes(ctx,axes,pin,inset,frame);
+    drawPath(ctx,view,points);
+    // Give the model priority over grid lines and the orbit at every scale.
+    const mask = ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.63*span);
+    mask.addColorStop(.48,"#000");
+    mask.addColorStop(1,"transparent");
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = mask;
+    ctx.fillRect(icon.x-span,icon.y-span,2*span,2*span);
+    ctx.restore();
+    if (preview?.naturalWidth) {
+      const size = 128*display.factor*scale;
+      ctx.drawImage(shadow,icon.x-span,icon.y-span,span*2,span*2);
+      ctx.drawImage(preview,icon.x-size/2,icon.y-size/2,size,size);
+    }
+    drawCells(ctx,view,cells);
+    if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
+      ctx.beginPath();
+      ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
+      ctx.fillStyle = "#ff944c";
+      ctx.fill();
+      ctx.strokeStyle = "white";
+      ctx.stroke();
+    }
+    if (inset) {
+      if (mini) {
+        const {x,y,r} = inset;
+        mini.draw({...view,w:r*2,h:r*2,planetRadius:r,center:{x:r,y:r},detail:0},true);
+        ctx.drawImage(miniCanvas,x-r,y-r,r*2,r*2);
+      }
+      overview(ctx,view,track,position,inset);
+    }
+    return {view,icon,span,cells:occupied ? cells : []};
   }
-  return {draw,prepare};
+  return draw;
 }

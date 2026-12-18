@@ -44,7 +44,7 @@ export function panFrom(target,right,up,scale) {
 
 // Sample the WGS 84 surface directly under each pixel. Projecting a giant
 // sphere mesh loses the sub-metre offsets between Earth and the selected cell.
-function makeEarth(invalidate) {
+export function makeEarth(invalidate) {
   const loader = new THREE.TextureLoader();
   function map(name) {
     const texture = loader.load("assets/" + name + ".jpg", invalidate);
@@ -128,7 +128,7 @@ function makeEarth(invalidate) {
 // The viewport and optional overview use the same orientation and textures.
 // Keep projected dimensions in JS doubles. Neither canvas ever grows beyond
 // the screen, even with a projected radius of trillions of pixels.
-function setSurface(mesh, view, inset) {
+export function setSurface(mesh, view, inset) {
   const {w,h,lat,lon,center,planetRadius,detail} = view;
   const radius = inset ? inset.r : planetRadius;
   const ratio = Math.hypot(Math.sin(lat),pole/equator*Math.cos(lat));
@@ -405,17 +405,12 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function graphics(w,h) {
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
       renderer?.setSize(w,h,false);
     }
-    return {renderer, software, maps:earth?.surface.material.uniforms};
-  }
-
-  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale}) {
-    graphics(w,h);
     const s = Math.sin(lat), c = Math.cos(lat);
     direction.set(c*Math.cos(lon),c*Math.sin(lon),s);
     right.set(-Math.sin(lon),Math.cos(lon),0);
@@ -500,7 +495,7 @@ export function createWorld(canvas, fallback, invalidate) {
     return {labels,grids,root:rootAxes(center,right,up,scale),marker:project(split.point.clone().sub(target)),inset,
       focus:zoom ? target.clone() : null};
   }
-  return {draw, pick, beginPan, inOverview, anchorAt, graphics};
+  return {draw, pick, beginPan, inOverview, anchorAt};
 }
 
 export function vectorAt(center) {

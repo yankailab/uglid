@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
-  <meta name="description" content="Explore Earth in UGLID, a 128-bit address system for 3D space. Pick a point on Earth, explore eight child voxels at each octree split and read the Draft 1.3 specifications.">
+  <meta name="description" content="Follow the ISS through UGLID, a 128-bit address system for 3D space. Pick a point on Earth, explore eight child voxels at each octree split and read the Draft 1.3 specifications.">
   <title>UGLID: Universal Geolocation ID</title>
   <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
   <link rel="preload" as="font" href="assets/geist-sans.woff2" type="font/woff2" crossorigin>
@@ -29,90 +29,43 @@
     <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
     <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4m12 0h4"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M21 15v6h-6M3 15v6h6"/></symbol>
-    <symbol id="satellite" viewBox="0 0 24 24"><g transform="rotate(-36 12 12)"><rect x="8.5" y="7" width="7" height="10" rx="1.5"/><path d="M1 9h5v6H1zM18 9h5v6h-5zM6 12h2m8 0h2m-6-5V4m-2 0h4m-2 13v3"/></g></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
-    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
   </svg>
   <a href="#specifications" class="skip">Skip to specifications</a>
   <div class="universe" id="globe">
-    <span id="explorer" aria-hidden="true"></span>
-    <canvas id="stars" aria-hidden="true"></canvas>
+    <span id="iss" aria-hidden="true"></span>
+    <canvas id="hero-stars" aria-hidden="true"></canvas>
     <header>
       <div class="wrap header-row">
-        <a class="brand" href="#explorer" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID <span>Universal Geolocation ID</span></a>
+        <a class="brand" href="#globe" aria-label="UGLID home"><img src="assets/mark.svg" width="42" height="42" alt="">UGLID <span>Universal Geolocation ID</span></a>
         <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
         <nav aria-label="Main" id="nav">
-          <a href="#explorer" aria-current="page">Explorer</a>
           <a href="#specifications">Specifications</a>
+          <a href="#explorer">Explore UGLID</a>
           <a href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener">Illustrated guide <svg><use href="#out"/></svg></a>
           <a href="https://github.com/yankailab/uglid" class="git" target="_blank" rel="noopener"><svg><use href="#gh"/></svg> GitHub</a>
         </nav>
       </div>
     </header>
-    <main id="intro">
-      <div class="explorer-intro">
+    <main id="hero">
+      <div class="hero-heading">
         <h1><span>UGLID:</span> Universal Geolocation ID</h1>
         <p>A real-time 3D occupancy grid for vehicles in the quantum age.</p>
       </div>
-      <div id="scene" role="region" aria-label="Interactive Earth and child cells">
-        <span id="expanded-level"></span>
-        <div id="map">
-          <div class="halo"></div>
-          <canvas id="earth" aria-hidden="true"></canvas>
-          <canvas id="planet" aria-hidden="true"></canvas>
-          <canvas id="markers" tabindex="0" role="application" aria-label="Click or tap to pick a point. Drag or use arrows to rotate the globe or pan when zoomed in. Hold Shift to rotate at any level. Scroll to zoom at the pointer or pinch to zoom between your fingers. Plus and minus change level. Enter opens the address."></canvas>
+      <div id="hero-scene" role="region" aria-label="International Space Station orbit">
+        <div id="hero-halo"></div>
+        <canvas id="hero-planet" aria-hidden="true"></canvas>
+        <canvas id="hero-overlay" tabindex="0" role="application" aria-label="ISS tracking. Drag to rotate. Shift-drag, right-drag or move two fingers to pan. Scroll, pinch or press plus and minus to zoom. Home resets the view. Enter opens the current ISS address."></canvas>
+        <div id="hero-framing" aria-hidden="true"></div>
+        <button id="iss-label" hidden title="Inspect this ISS address and its occupied cells"><strong>ISS</strong> <code></code></button>
+        <div class="tools" id="hero-tools" aria-label="ISS view controls" role="group">
+          <button id="hero-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+          <button id="hero-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+          <span id="hero-level"></span><span id="hero-size"></span>
+          <button id="hero-full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="#expand"/></svg></button>
         </div>
-        <div id="framing" aria-hidden="true"></div>
-        <button id="back-to-point" hidden title="Centre on the selected cell at this level"><svg aria-hidden="true"><use href="#target"/></svg>Back to point</button>
-        <div class="tools" aria-label="View controls" role="group">
-          <button id="spin"><svg><use href="#rotate"/></svg></button>
-          <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
-          <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
-          <button id="recenter" title="Centre Earth on the selected point at L5"><svg><use href="#target"/></svg><span>Earth view</span></button>
-          <button id="track-iss" aria-pressed="false" title="Follow the International Space Station"><svg aria-hidden="true"><use href="#satellite"/></svg><span>Track ISS</span></button>
-          <button id="enlarge" title="Expand explorer" aria-label="Expand explorer" aria-expanded="false"><svg><use href="#expand"/></svg></button>
-        </div>
-        <p class="hint" id="gesture-hint">Drag to rotate · Click to select · Scroll to zoom</p>
-        <p id="iss-notice" role="status"></p>
-        <div id="imagery-credit" hidden></div>
+        <noscript>Enable JavaScript to follow the International Space Station.</noscript>
       </div>
-      <section class="trace-card" aria-label="Voxel controls">
-        <p class="trace-guide">Pick a point on Earth. Follow the blue cell through each split to see how its 128-bit address changes.</p>
-        <div id="iss-summary" class="iss-only">
-          <div><strong id="iss-status"></strong><span id="iss-clock"></span></div>
-          <div><span id="iss-speed" title="Altitude above WGS 84 and orbital speed"></span>
-            <button id="iss-cells" aria-pressed="true" aria-label="Show occupied cells">
-              <svg aria-hidden="true"><use href="#eye"/></svg><span id="iss-count"></span>
-            </button>
-          </div>
-        </div>
-        <div class="trace-source">
-          <div class="eyebrow"><i class="pin"></i><span id="point-label">Selected point</span></div>
-          <div id="path-name"></div>
-        </div>
-        <div class="trace-level">
-          <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
-          <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
-          <div class="path-labels">
-            <button id="path-root" title="Show the eight children of the root">Root split</button>
-            <button id="path-street" title="Zoom to street scale">L20 · 128 m</button>
-            <button id="path-metre">L27 · 1 m</button>
-            <button id="path-leaf">L40</button>
-          </div>
-          <div class="path-labels iss-only">
-            <button data-level="5">Orbit</button>
-            <button data-level="17">L17 · 1 km</button>
-            <button data-level="20">L20 · 128 m</button>
-            <button data-level="23">L23 · 16 m</button>
-          </div>
-          <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Zoom</span></button>
-        </div>
-        <div class="trace-result">
-          <button class="copy" id="copy-id" title="Copy canonical UGLID" aria-label="Copy canonical UGLID"><code id="path-id"></code><svg><use href="#copy"/></svg></button>
-          <button class="read" id="details">Address &amp; Morton path <svg><use href="#forward"/></svg></button>
-        </div>
-      </section>
-      <noscript>Enable JavaScript to explore the globe and voxel grid.</noscript>
     </main>
   </div>
 
@@ -140,6 +93,59 @@
       </a>
     </div>
   </section>
+
+  <section class="universe" id="explorer" aria-labelledby="explorer-title">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <div id="intro">
+      <div class="explorer-intro">
+        <h2 id="explorer-title">Explore <span>UGLID</span></h2>
+      </div>
+      <div id="scene" role="region" aria-label="Interactive Earth and child cells">
+        <span id="expanded-level"></span>
+        <div id="map">
+          <div class="halo"></div>
+          <canvas id="earth" aria-hidden="true"></canvas>
+          <canvas id="planet" aria-hidden="true"></canvas>
+          <canvas id="markers" tabindex="0" role="application" aria-label="Click or tap to pick a point. Drag or use arrows to rotate the globe or pan when zoomed in. Hold Shift to rotate at any level. Scroll to zoom at the pointer or pinch to zoom between your fingers. Plus and minus change level. Enter opens the address."></canvas>
+        </div>
+        <div id="framing" aria-hidden="true"></div>
+        <button id="back-to-point" hidden title="Centre on the selected cell at this level"><svg aria-hidden="true"><use href="#target"/></svg>Back to point</button>
+        <div class="tools" aria-label="View controls" role="group">
+          <button id="spin"><svg><use href="#rotate"/></svg></button>
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+          <button id="recenter" title="Centre Earth on the selected point at L5"><svg><use href="#target"/></svg><span>Earth view</span></button>
+          <button id="enlarge" title="Expand explorer" aria-label="Expand explorer" aria-expanded="false"><svg><use href="#expand"/></svg></button>
+        </div>
+        <p class="hint" id="gesture-hint">Drag to rotate · Click to select · Scroll to zoom</p>
+        <div id="imagery-credit" hidden></div>
+      </div>
+      <section class="trace-card" aria-label="Voxel controls">
+        <p class="trace-guide">Pick a point on Earth. Follow the blue cell through each split to see how its 128-bit address changes.</p>
+        <div class="trace-source">
+          <div class="eyebrow"><i class="pin"></i>Selected point</div>
+          <div id="path-name"></div>
+        </div>
+        <div class="trace-level">
+          <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
+          <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
+          <div class="path-labels">
+            <button id="path-root" title="Show the eight children of the root">Root split</button>
+            <button id="path-street" title="Zoom to street scale">L20 · 128 m</button>
+            <button id="path-metre">L27 · 1 m</button>
+            <button id="path-leaf">L40</button>
+          </div>
+          <button id="play-path" class="button primary"><svg><use href="#play"/></svg><span>Zoom</span></button>
+        </div>
+        <div class="trace-result">
+          <button class="copy" id="copy-id" title="Copy canonical UGLID" aria-label="Copy canonical UGLID"><code id="path-id"></code><svg><use href="#copy"/></svg></button>
+          <button class="read" id="details">Address &amp; Morton path <svg><use href="#forward"/></svg></button>
+        </div>
+      </section>
+      <noscript>Enable JavaScript to explore the globe and voxel grid.</noscript>
+    </div>
+  </section>
+
   <section class="wrap lesson">
     <div>
       <div class="eyebrow">Illustrated guide</div>
@@ -164,9 +170,9 @@
   </dialog>
   <template id="credits">
     <h3>International Space Station</h3>
-    <p>Track ISS estimates the station’s position using <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak orbital elements</a> and <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (<a href="assets/satellite/LICENSE">MIT license</a>). The dashed arc shows the past half orbit. The solid arc predicts the next half. The Earth rotates between samples.</p>
+    <p>The globe estimates the station’s position using <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak orbital elements</a> and <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (<a href="assets/satellite/LICENSE">MIT license</a>). The dashed arc shows the past half orbit. The solid arc predicts the next half. The Earth rotates between samples.</p>
     <p>Estimates can drift, especially after manoeuvres. A saved orbit older than 72 hours is shown as a replay. The UGLID represents the station centre. Blue cells intersect the surface of an optimized <a href="https://science.nasa.gov/resource/international-space-station-3d-model/">NASA / VTAD model</a> in an illustrative flight attitude. The model depicts an earlier configuration. Cell size does not indicate position accuracy.</p>
-    <p>The station uses <a href="assets/iss/meshoptimizer-LICENSE.txt">meshoptimizer</a>. This visualization is intended for exploration only.</p>
+    <p>At a distance, the station is enlarged within its occupied cell. The model uses <a href="assets/iss/meshoptimizer-LICENSE.txt">meshoptimizer</a>. This visualization is intended for exploration only.</p>
     <h3>Earth</h3>
     <p>Globe selections use the WGS 84 ellipsoid at height zero. All point and address calculations run in your browser.</p>
     <p>The eight cells share a parent cube. The blue cell contains the selected point. Near edges appear brighter than distant edges. Faces, edges, axes and cell numbers fade where Earth blocks the view. The orange point stays highlighted.</p>

@@ -47,13 +47,24 @@ function readCache() {
   } catch { return pageCache }
 }
 
-async function elements(now) {
-  const cache = readCache();
-  const cached = valid(cache?.record, now) ? cache.record : null;
+function available(cached,now) {
   let best = {record:snapshot, source:"snapshot"};
   if (cached && (!valid(snapshot,now) || epochOf(cached) >= epochOf(snapshot))) {
     best = {record:cached, source:"cache"};
   }
+  return best;
+}
+
+// Show the last valid orbit immediately, even while the network is pending.
+export function initialOrbit(now = Date.now()) {
+  const record = readCache()?.record;
+  return orbitFor(available(valid(record,now) ? record : null,now),now);
+}
+
+async function elements(now) {
+  const cache = readCache();
+  const cached = valid(cache?.record, now) ? cache.record : null;
+  let best = available(cached,now);
   // CelesTrak asks clients to fetch at most once per two hours. Cache the
   // elements and the time of the last response, including rate-limit replies.
   if ((cached || cache?.record === null) && Number.isFinite(cache.checked)) {
