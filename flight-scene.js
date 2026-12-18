@@ -115,7 +115,9 @@ export function frameStation(view,display,span,reserve) {
   const icon = project(view,display.point);
   const dx = view.w/2-.65*span, dy = frame.h/2-.65*span;
   const x = clamp(icon.x,frame.x-dx,frame.x+dx);
-  const y = clamp(icon.y,frame.y-dy,frame.y+dy-reserve);
+  const top = frame.heading && x-.65*span<frame.heading.right
+    ? Math.max(frame.y-dy,frame.heading.bottom+.65*span) : frame.y-dy;
+  const y = clamp(icon.y,top,frame.y+dy-reserve);
   center.x += x-icon.x;
   center.y += y-icon.y;
   return {x,y};
