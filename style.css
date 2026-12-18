@@ -410,27 +410,26 @@ dialog::backdrop { background: #010611bd; backdrop-filter: blur(5px) }
   display:flex; flex-direction:column;
   background:radial-gradient(ellipse at 50% 46%,#09326377,transparent 56%),var(--space);
 }
-#hero { display:flex; flex-direction:column; flex:1; position:relative }
-.hero-heading { text-align:left; margin:clamp(18px,4svh,52px) auto 0; z-index:1; pointer-events:none }
-.hero-heading > * { max-width:clamp(322px,29vw,398px); pointer-events:auto }
-#hero-scene {
+/* Draw across the whole hero. Only the camera framing is constrained
+   by the heading row and the toolbar. */
+#hero {
   --tools:max(24px,3.3svh,env(safe-area-inset-bottom));
-  --left:0px; --right:0px;
-  position:relative; flex:1; min-height:300px; overflow:hidden; user-select:none;
+  display:grid; grid-template-rows:auto minmax(300px,1fr); flex:1; position:relative;
 }
+.hero-heading { grid-row:1; text-align:left; margin:clamp(18px,4svh,52px) auto 0; z-index:1; pointer-events:none }
+.hero-heading > * {
+  max-width:clamp(322px,29vw,398px);
+  /* Keep light letters legible over ice without covering the terrain. */
+  paint-order:stroke fill;
+  -webkit-text-stroke:1.5px #021022a6;
+}
+#hero-scene { --left:0px; --right:0px; position:absolute; inset:0; overflow:hidden; user-select:none }
 #hero-planet,#hero-overlay { position:absolute; inset:0; width:100%; height:100% }
 #hero-overlay { cursor:grab; touch-action:none; outline-offset:-3px }
 #hero-overlay:active { cursor:grabbing }
-#hero-framing { position:absolute; inset:12px 2.5% calc(var(--tools) + 58px); pointer-events:none }
-/* On wide screens the globe can rise alongside the copy. Leave the
-   star field behind the words, even when zooming in over bright terrain. */
+#hero-framing { position:absolute; grid-row:2; inset:12px 2.5% calc(var(--tools) + 58px); pointer-events:none }
 @media(min-width:1041px) and (min-aspect-ratio:7/5) {
-  body:not(.hero-full) #hero-scene {
-    --lift:min(10svh,88px);
-    margin-top:calc(-1 * var(--lift));
-    mask-image:linear-gradient(to right,transparent var(--copy-edge),black calc(var(--copy-edge) + 24px)),
-               linear-gradient(transparent var(--lift),black calc(var(--lift) + 24px));
-  }
+  body:not(.hero-full) #hero-framing { top:calc(12px - min(10svh,88px)) }
 }
 #hero-level,#hero-size { text-align:center; font-variant-numeric:tabular-nums; line-height:22px }
 #hero-level { width:50px; padding-left:6px; border-left:1px solid var(--line); color:var(--sky); font-weight:650 }
@@ -472,7 +471,7 @@ body.hero-full :is(.specs,#explorer,.lesson,footer) { visibility:hidden }
   .hero-heading > * { max-width:clamp(218px,32vw,285px) }
   .hero-heading h1 { font-size:clamp(18px,4.9svh,29px); margin-bottom:2px }
   .hero-heading p { font-size:13px }
-  #hero-scene { --tools:8px; min-height:200px }
+  #hero { --tools:8px; grid-template-rows:auto minmax(200px,1fr) }
   #hero-framing { top:3px; bottom:54px }
   #explorer-title { font-size:20px }
 }
