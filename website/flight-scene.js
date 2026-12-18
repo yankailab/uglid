@@ -114,10 +114,11 @@ export function frameStation(view,display,span,reserve) {
   const {center,frame} = view;
   const icon = project(view,display.point);
   const dx = view.w/2-.65*span, dy = frame.h/2-.65*span;
-  const x = clamp(icon.x,frame.x-dx,frame.x+dx);
-  const top = frame.heading && x-.65*span<frame.heading.right
-    ? Math.max(frame.y-dy,frame.heading.bottom+.65*span) : frame.y-dy;
-  const y = clamp(icon.y,top,frame.y+dy-reserve);
+  const y = clamp(icon.y,frame.y-dy,frame.y+dy-reserve);
+  const {heading} = frame;
+  const besideTitle = heading && y+.65*span>heading.top && y-.65*span<heading.bottom;
+  const left = besideTitle ? heading.right+.65*span : frame.x-dx;
+  const x = clamp(icon.x,left,frame.x+dx);
   center.x += x-icon.x;
   center.y += y-icon.y;
   return {x,y};
@@ -214,8 +215,7 @@ function overview(ctx,view,points,position,inset) {
   const {right,up} = view;
   const {x,y,r} = inset;
   const scale = r/equator;
-  const mini = {...view,center:{x,y},scale,level:5,frame:{x,y,w:2.65*r,h:2.65*r}};
-  drawSurfaceGrid(ctx,mini);
+  const mini = {...view,center:{x,y},scale};
   ctx.save();
   ctx.translate(x,y);
   ctx.beginPath();
@@ -308,7 +308,7 @@ export function createFlightScene(canvas) {
     const pin = project(view,position);
     const short = Math.min(frame.w,frame.h);
     const r = clamp(short*.125,28,68);
-    const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:frame.y-frame.h/2+r+7,r,alpha:1} : null;
+    const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:r+16,r,alpha:1} : null;
 
     if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
       track = orbit.trajectory(ms);
@@ -350,6 +350,7 @@ export function createFlightScene(canvas) {
     ctx.clearRect(0,0,w,h);
     ctx.save();
     if (inset) {
+      // Keep both the surface grid and the occupied cells off the mini globe.
       ctx.beginPath();
       ctx.rect(0,0,w,h);
       ctx.moveTo(inset.x+inset.r+1,inset.y);
@@ -362,6 +363,7 @@ export function createFlightScene(canvas) {
     drawAxes(ctx,axes,pin,inset,frame);
     drawPath(ctx,view,points);
     // Give the model priority over grid lines and the orbit at every scale.
+    ctx.save();
     const mask = ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.63*span);
     mask.addColorStop(.48,"#000");
     mask.addColorStop(1,"transparent");
@@ -383,6 +385,7 @@ export function createFlightScene(canvas) {
       ctx.strokeStyle = "white";
       ctx.stroke();
     }
+    ctx.restore();
     if (inset) {
       if (mini) {
         const {x,y,r} = inset;
