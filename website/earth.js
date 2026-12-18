@@ -405,12 +405,17 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale}) {
+  function graphics(w,h) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
       renderer?.setSize(w,h,false);
     }
+    return {renderer, software, maps:earth?.surface.material.uniforms};
+  }
+
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale}) {
+    graphics(w,h);
     const s = Math.sin(lat), c = Math.cos(lat);
     direction.set(c*Math.cos(lon),c*Math.sin(lon),s);
     right.set(-Math.sin(lon),Math.cos(lon),0);
@@ -495,7 +500,7 @@ export function createWorld(canvas, fallback, invalidate) {
     return {labels,grids,root:rootAxes(center,right,up,scale),marker:project(split.point.clone().sub(target)),inset,
       focus:zoom ? target.clone() : null};
   }
-  return {draw, pick, beginPan, inOverview, anchorAt};
+  return {draw, pick, beginPan, inOverview, anchorAt, graphics};
 }
 
 export function vectorAt(center) {

@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { fromECEF } from "./uglid.js";
+
+const hour = 3_600_000;
+const sample = Date.parse("2026-12-18T08:00:00Z");
+const record = {
+  NORAD_CAT_ID:25544, OBJECT_ID:"1998-067A", EPOCH:"2026-12-18T06:00:00.123456",
+  MEAN_MOTION:15.499, ECCENTRICITY:.00069, INCLINATION:51.63, RA_OF_ASC_NODE:110,
+  ARG_OF_PERICENTER:139, MEAN_ANOMALY:220, BSTAR:.000073, MEAN_MOTION_DOT:.00004,
+  MEAN_MOTION_DDOT:0
+};
+
+// Treat each module instance as a page load sharing the same browser storage.
+let page = 0;
+async function loadPage() {
+  return (await import(`./orbit.js?page=${++page}`)).loadOrbit;
+}
+
+function browser(t, respond) {
+  const clock = {now:sample};
+  t.mock.method(Date, "now", () => clock.now);
+  const fetch = t.mock.method(globalThis, "fetch", respond);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const storage = new Map();
+  Object.defineProperty(globalThis, "localStorage", {configurable:true, value:{
+    getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value)
+  }});
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  });
+  return {clock, fetch, storage};
+}
+
+test("SGP4 matches a reference ISS state in ECEF axes and selects the expected L20 voxel", async t => {
+  browser(t, () => Promise.reject(new Error("offline")));
+  const orbit = await (await loadPage())();
+  assert.equal(orbit.source, "snapshot");
+  assert.equal(orbit.epoch, Date.parse("2026-12-17T20:04:38.680Z") + .32);
+  assert.equal(orbit.staleAt(sample), false);
+  assert.equal(orbit.time(sample), sample);
+  // Independent Python sgp4 (WGS72) plus Vallado GMST rotation of both vectors.
+  const {xyz, velocity, speed} = orbit.at(sample);
+  const expected = [-3746129.575,2445939.912,-5122856.991];
+  const tangent = [-2358.970,-7083.513,-1664.452];
+  assert.ok(xyz.every((x,i) => Math.abs(x - expected[i]) < .05));
+  assert.ok(velocity.every((x,i) => Math.abs(x - tangent[i]) < .001));
+  assert.ok(Math.abs(speed - 7.64926746) < .000001);
+  assert.equal(fromECEF(...xyz,20).id, "UGLID1-L20-25554310643570705605");
+  assert.throws(() => orbit.at(NaN), RangeError);
+});
+
+test("The open, Earth-fixed trajectory spans one orbit centred on the moving ISS", async t => {
+  browser(t, () => Response.json([record]));
+  const orbit = await (await loadPage())();
+  const points = orbit.trajectory(sample);
+  assert.equal(points.length, 361);
+  assert.ok(orbit.period > 5500 && orbit.period < 5600);
+  assert.deepEqual(points[180], orbit.at(sample).xyz);
+  assert.deepEqual(points[0], orbit.at(sample - orbit.period*500).xyz);
+  assert.deepEqual(points.at(-1), orbit.at(sample + orbit.period*500).xyz);
+  assert.ok(Math.hypot(...points[0].map((x,i) => x - points.at(-1)[i])) > 1e6);
+  for (const xyz of points) {
+    const radius = Math.hypot(...xyz);
+    assert.ok(radius > 6.7e6 && radius < 6.9e6);
+  }
+});
+
+test("Concurrent requests share a fetch, and the two-hour cache survives a page reload", async t => {
+  const {clock, fetch} = browser(t, () => Response.json([record]));
+  const load = await loadPage();
+  const [first, second] = await Promise.all([load(),load()]);
+  assert.equal(first,second);
+  assert.equal(first.source,"celestrak");
+  assert.equal(first.epoch, Date.parse("2026-12-18T06:00:00.123Z") + .456);
+  const [url,options] = fetch.mock.calls[0].arguments;
+  assert.equal(url,"https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON");
+  assert.ok(options.signal instanceof AbortSignal);
+  clock.now += 2*hour - 1;
+  const next = await loadPage();
+  const cached = await next();
+  assert.equal(cached.source,"cache");
+  assert.equal(fetch.mock.callCount(),1);
+  assert.deepEqual(cached.at(clock.now), first.at(clock.now));
+  clock.now++;
+  assert.equal((await next()).source,"celestrak");
+  assert.equal(fetch.mock.callCount(),2);
+});
+
+test("Invalid or stale responses do not replace a newer ISS record", async t => {
+  const {clock, fetch} = browser(t, () => Response.json([record]));
+  const load = await loadPage();
+  const first = await load();
+  for (const data of [
+    new Response("blocked", {status:429}), new Response("not JSON"), Response.json([]),
+    Response.json([record,record]), ...[
+      {NORAD_CAT_ID:25545}, {INCLINATION:null}, {ECCENTRICITY:.5}, {MEAN_MOTION:1},
+      {EPOCH:"2026-02-31T00:00:00"}, {EPOCH:"2026-12-17T00:00:00"}, {REF_FRAME:"ITRF"}
+    ].map(change => Response.json([{...record,...change}]))
+  ]) {
+    clock.now += 2*hour;
+    fetch.mock.mockImplementationOnce(() => data);
+    const orbit = await load();
+    assert.equal(orbit.source,"cache");
+    assert.equal(orbit.epoch,first.epoch);
+  }
+});
+
+test("Blocked storage still permits propagation and reuse on the current page", async t => {
+  const {fetch} = browser(t, () => Response.json([record]));
+  Object.defineProperty(globalThis,"localStorage", {
+    configurable:true, get() { throw new Error("storage unavailable") }
+  });
+  const load = await loadPage();
+  assert.equal((await load()).source, "celestrak");
+  assert.equal((await load()).source, "cache");
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("Rate limiting falls back to the snapshot without repeatedly hitting the server", async t => {
+  const {fetch} = browser(t, () => new Response("rate limited", {status:429}));
+  const first = await loadPage();
+  assert.equal((await first()).source, "snapshot");
+  const next = await loadPage();
+  assert.equal((await next()).source, "snapshot");
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("Old elements run a labelled moving demo near their own epoch after a timeout", async t => {
+  const {clock, storage} = browser(t, (url,{signal}) => new Promise((resolve,reject) => {
+    signal.addEventListener("abort",() => reject(signal.reason),{once:true});
+  }));
+  clock.now += 30*24*hour;
+  storage.set("uglid.iss.gp.v1", "{broken");
+  const load = await loadPage();
+  t.mock.method(globalThis, "setTimeout", callback => { queueMicrotask(callback) });
+  const orbit = await load();
+  assert.equal(orbit.source,"snapshot");
+  assert.equal(orbit.staleAt(clock.now),true);
+  assert.equal(orbit.time(clock.now),orbit.epoch);
+  assert.equal(orbit.time(clock.now+1000),orbit.epoch+1000);
+  assert.notDeepEqual(orbit.at(orbit.time(clock.now)),orbit.at(orbit.time(clock.now+1000)));
+});
+
+test("A suspended tab switches to replay when its elements age past 72 hours", async t => {
+  browser(t, () => Response.json([record]));
+  const orbit = await (await loadPage())();
+  const cutoff = orbit.epoch + 72*hour;
+  assert.equal(orbit.time(cutoff),cutoff);
+  assert.equal(orbit.staleAt(cutoff+1),true);
+  assert.ok(Math.abs(orbit.time(cutoff+1)-orbit.epoch)<orbit.period*1000);
+});

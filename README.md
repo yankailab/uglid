@@ -2,7 +2,7 @@
 
 **Uniform GeoLocation ID** gives each cubic cell (voxel) in a global 3D grid a 128-bit address. The same 16 bytes identify the cell on the wire and serve as its database key. An occupancy map can store point counts, timestamps and other observations separately under that key.
 
-**[Open the voxel explorer](https://yankailab.github.io/uglid/)** · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+**[Open the voxel explorer](https://yankailab.github.io/uglid/)** · **[Track ISS](https://yankailab.github.io/uglid/#iss)** · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
 
 The explorer opens at **UGLID1-L5-16667** with a point in downtown Seattle selected. The globe rotates until you pause it or interact with the map. Click or tap Earth to select a point. At every split, the eight children fit together inside their parent cube. The blue cube contains the orange point. Near edges appear brighter than distant edges. Where Earth blocks the view, cells, numbers and axes fade. The orange point stays highlighted. The X, Y and Z axes span the L0 root and meet at Earth’s centre at every zoom level.
 
@@ -11,6 +11,8 @@ Drag to rotate the globe or pan the map when zoomed in. Scroll or pinch to move 
 Try **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** to see streets and rooftops beneath the cells in Seattle. Drag the map to explore nearby blocks. To zoom in on a building, place the pointer over its roof and scroll, or spread two fingers with the roof between them. Click or tap a new point to update the grid while the map stays still. **Back to point** centres the view on your selection. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
 
 Select the UGLID box to copy the current address. **Address & Morton path** shows the XYZ bits, grid indices and copyable 128-bit key.
+
+**[Track ISS](https://yankailab.github.io/uglid/#iss)** follows the International Space Station using CelesTrak orbital elements and satellite.js. Choose **Station view** to see the cells intersecting NASA’s 3D model. Pause the orbit to inspect individual addresses. The station’s position is an estimate and the model shows an earlier configuration. [How tracking works](website/README.md#track-iss).
 
 [![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/#guide-example)
 

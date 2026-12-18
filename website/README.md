@@ -24,6 +24,20 @@ When the globe grows beyond the screen, an overview in the upper right shows the
 
 With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. Hold **Shift** while dragging or using the arrow keys to rotate the globe at any level. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
 
+## Track ISS
+
+[Track ISS](https://yankailab.github.io/uglid/#iss) follows the International Space Station, NORAD 25544. The dashed arc traces the previous half orbit. The solid arc predicts the next half. Earth rotates during each orbit, so the Earth-fixed path stays open.
+
+- Select the orange marker or **Station view** to fly to the model. Use the slider, mouse wheel, pinch or **Zoom** to follow it from L5 through L23 (16 m cells). Drag to change the viewing angle. **Orbit view** returns to L5 and **Exit ISS** restores the previous Earth selection.
+- The pause button on the globe freezes orbital time. With the globe focused, **P** does the same. Resuming returns to the current estimate. **Pause zoom** stops only the camera. The eye beside the cell count toggles the grid.
+- The displayed UGLID identifies the cell containing the estimated station centre. **Address & Morton path** captures that instant, with UTC time, the epoch of the orbital elements, the 128-bit ID and a list of cells intersecting the model. The station can span cells in several octree branches.
+
+The browser requests [CelesTrak GP data](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON) only when tracking is requested. It caches the elements and rechecks after two hours in line with [CelesTrak’s guidance](https://celestrak.org/NORAD/documentation/gp-data-formats.php). [The propagator](orbit.js) uses a local ESM bundle of [satellite.js 7.2.0](https://www.npmjs.com/package/satellite.js/v/7.2.0) ([MIT license](assets/satellite/LICENSE)). SGP4 predicts a TEME position for each UTC timestamp. A Greenwich sidereal rotation gives approximate Earth-fixed coordinates, converted from kilometres to metres before UGLID encoding.
+
+If CelesTrak is unreachable, tracking can use cached elements or a bundled snapshot. Elements more than 72 hours from the current time produce a labelled **Orbit replay** near their epoch. Estimates can drift, especially after manoeuvres. The grid resolution does not measure positional accuracy.
+
+[NASA’s historical ISS model](assets/iss/README.md) is centred on the estimated position, with the truss across the flight direction and the local vertical pointing away from Earth. This illustrative attitude and module layout do not track current onboard conditions. [The occupancy calculation](occupancy.js) tests the optimized model’s triangles against half-open Earth-fixed cells. It uses the same pose as the renderer. The L23 limit keeps the full station visible and bounds the cost of this calculation on phones. Browsers without WebGL2 show a fixed view of the model with the moving cells projected over it.
+
 ## Geometry
 
 [The grid](grid.js) uses the Earth-centred, Earth-fixed (ECEF) axis directions. The axes cross at ECEF (0, 0, 0). The eight children share 27 vertices and 54 edges. The renderer projects each vertex through the Three.js camera, then shades each edge from end to end according to its depth within the parent. Each edge gets a single gradient stroke.
