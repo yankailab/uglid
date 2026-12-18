@@ -151,3 +151,17 @@ test("A suspended tab switches to replay when its elements age past 72 hours", a
   assert.equal(orbit.staleAt(cutoff+1),true);
   assert.ok(Math.abs(orbit.time(cutoff+1)-orbit.epoch)<orbit.period*1000);
 });
+
+test("Page load has an orbit before the network completes and uses the freshest local epoch", async t=>{
+  const {fetch} = browser(t,()=>Response.json([record]));
+  const {initialOrbit,loadOrbit} = await import(`./orbit.js?page=${++page}`);
+  const first = initialOrbit();
+  assert.equal(first.source,"snapshot");
+  assert.equal(fetch.mock.callCount(),0);
+  assert.equal(first.trajectory(sample).length,361);
+  const updated = await loadOrbit();
+  const local = initialOrbit();
+  assert.equal(local.source,"cache");
+  assert.deepEqual(local.at(sample),updated.at(sample));
+  assert.equal(fetch.mock.callCount(),1);
+});

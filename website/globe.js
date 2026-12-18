@@ -8,7 +8,7 @@ const panLevel = 7;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const byId = id => document.getElementById(id);
 
-function resizeCanvas(canvas, w, h) {
+export function resizeCanvas(canvas, w, h) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
@@ -19,8 +19,11 @@ function resizeCanvas(canvas, w, h) {
   return ctx;
 }
 
-function drawStars() {
-  const canvas = byId("stars");
+export function watchStars(canvas) {
+  new ResizeObserver(() => drawStars(canvas)).observe(canvas);
+}
+
+function drawStars(canvas) {
   const { width: w, height: h } = canvas.getBoundingClientRect();
   const ctx = resizeCanvas(canvas, w, h);
   let seed = 4173;
@@ -57,7 +60,7 @@ function coordinates({lat,lon},digits=5) {
     Math.abs(lon).toFixed(digits) + "° " + (lon<0 ? "W" : "E");
 }
 
-function splitAt(xyz,level) {
+export function splitAt(xyz,level) {
   const code = fromECEF(...xyz,level);
   const path = cellHierarchy(code.id);
   const parent = path[level-1];
@@ -71,7 +74,12 @@ function splitAt(xyz,level) {
 
 export function createGlobe(showDetails,copy) {
   const scene = byId("map"), canvas = byId("markers"), framing = byId("framing");
-  const world = createWorld(byId("planet"),byId("earth"),() => { dirty = true });
+  // Delay the second WebGL context and the large Earth textures until
+  // the independent point explorer is first drawn or used.
+  let globe;
+  function world() {
+    return globe ??= createWorld(byId("planet"),byId("earth"),() => { dirty = true });
+  }
   const spin = byId("spin"), slider = byId("depth");
   const back = byId("back-to-point");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -86,58 +94,6 @@ export function createGlobe(showDetails,copy) {
   let auto = false, playing = false;
   let visible = false, dirty = true, lastFrame = 0;
   let wheel = 0, wheelTime = 0;
-  const toggle = byId("track-iss");
-  let tracker, flight, pending, wasRotating;
-
-  function trackingButton(active,loading=false) {
-    toggle.setAttribute("aria-pressed",String(active));
-    toggle.querySelector("span").textContent = active ? "Exit ISS" : loading ? "Cancel" : "Track ISS";
-    toggle.title = active ? "Return to your Earth selection" : "Follow the International Space Station";
-    toggle.querySelector("use").setAttribute("href",active || loading?"#cross":"#satellite");
-  }
-
-  function exitFlight() {
-    pending = null;
-    if (location.hash==="#iss") history.replaceState(history.state,"",location.pathname+location.search);
-    trackingButton(false);
-    byId("iss-notice").textContent = "";
-    if (!flight) return;
-    flight.leave();
-    flight = null;
-    fingers.clear();
-    drag = pinch = null;
-    setAuto(wasRotating);
-    readout();
-  }
-
-  async function trackISS() {
-    if (flight || pending) {exitFlight();return}
-    const request = pending = {};
-    trackingButton(false,true);
-    byId("iss-notice").textContent = "Getting orbit from CelesTrak…";
-    try {
-      const [{createTracker},orbit] = await Promise.all([
-        import("./tracker.js"),import("./orbit.js").then(module=>module.loadOrbit())
-      ]);
-      if (request!==pending) return;
-      wasRotating = auto;
-      setAuto(false);
-      play(false);
-      fingers.clear();
-      drag = pinch = null;
-      tracker ??= createTracker(()=>{dirty=true},motion);
-      flight = tracker;
-      flight.enter(orbit);
-      trackingButton(true);
-      pending = null;
-    } catch (error) {
-      if (request!==pending) return;
-      exitFlight();
-      byId("iss-notice").textContent = "Orbit unavailable · Try Track ISS again";
-      console.warn("ISS tracking unavailable",error);
-    }
-  }
-  toggle.onclick = trackISS;
 
   function setPan(focus) {
     zoom = null;
@@ -220,17 +176,13 @@ export function createGlobe(showDetails,copy) {
     ctx.restore();
   }
 
-  function draw(dt=0) {
+  function draw() {
     if (!w || !h) return;
     dirty = false;
     ctx.clearRect(0,0,w,h);
-    if (flight) {
-      flight.update({ctx,w,h,frame},world.graphics(w,h),dt,length,coordinates);
-      return;
-    }
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
     const panning = !!drag?.pan && drag.moved && fingers.size===1;
-    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale});
+    const view = world().draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale});
     if (zoom) {
       // Keep the final focus as a normal pan after the gesture settles.
       pan = view.focus;
@@ -361,24 +313,18 @@ export function createGlobe(showDetails,copy) {
     xyz = wgs84ToECEF(position.lat,position.lon,position.h);
     // Keep the surface under the tap fixed, even mid-zoom or after a long
     // pan. The new parent supplies depth, while the map keeps its projection.
-    const anchor = split.level>=panLevel && world.anchorAt(...xy);
+    const anchor = split.level>=panLevel && world().anchorAt(...xy);
     if (anchor) {
       levelAt(split.level,false,{anchor});
       fixedScale = anchor.scale;
     } else {
-      levelAt(split.level,!world.inOverview(...xy),{recenter:true});
+      levelAt(split.level,!world().inOverview(...xy),{recenter:true});
     }
   }
 
-  // Keep ordinary links as scroll targets. The examples and ISS deep link
-  // explicitly select a mode. Preserve the guide's exact ECEF coordinates.
+  // Normal section links only scroll. The illustrated guide explicitly loads
+  // the worked example and keeps its original ECEF coordinates exact.
   function fromHash() {
-    if (location.hash==="#iss") {
-      if (!flight && !pending) trackISS();
-      byId("explorer").scrollIntoView();
-      return;
-    }
-    if (location.hash==="#street-scale" || location.hash==="#guide-example") exitFlight();
     if (location.hash==="#street-scale") {
       levelAt(20,false,{recenter:true});
       byId("explorer").scrollIntoView();
@@ -396,22 +342,11 @@ export function createGlobe(showDetails,copy) {
     if (location.hash==="#guide-example") fromHash();
   };
 
-  byId("copy-id").onclick = () => copy(byId("copy-id"),flight?.sample?.code.id ?? split.code.id);
-  byId("details").onclick = () => {
-    if (flight) {
-      const sample = flight.sample;
-      if (sample) showDetails(splitAt(sample.xyz,sample.level),sample.xyz,sample.position,sample);
-      return;
-    }
-    play(false);
-    showDetails(split,xyz,position);
-  };
-  byId("play-path").onclick = () => flight ? flight.play() : play(!playing);
-  slider.oninput = () => flight ? flight.zoom(slider.valueAsNumber,false) : levelAt(slider.valueAsNumber,false);
-  slider.onpointerdown = () => { if (!flight) play(false) };
-  for (const preset of document.querySelectorAll(".path-labels [data-level]")) {
-    preset.onclick = () => flight?.zoom(+preset.dataset.level);
-  }
+  byId("copy-id").onclick = () => copy(byId("copy-id"),split.code.id);
+  byId("details").onclick = () => { play(false); showDetails(split,xyz,position) };
+  byId("play-path").onclick = () => play(!playing);
+  slider.oninput = () => levelAt(slider.valueAsNumber,false);
+  slider.onpointerdown = () => play(false);
   byId("path-root").onclick = () => levelAt(1);
   byId("path-street").onclick = () => levelAt(20,true,{recenter:true});
   byId("path-metre").onclick = () => levelAt(27,true,{recenter:true});
@@ -422,18 +357,18 @@ export function createGlobe(showDetails,copy) {
       const dt = lastFrame ? clamp(time-lastFrame,0,120) : 0;
       lastFrame = time;
       if (pinch?.pending) movePinch();
-      if (!flight) advance(dt);
+      advance(dt);
       if (auto && !drag) {
         lon += dt*rad*.0015;
         dirty = true;
       }
-      if (dirty || flight?.moving) draw(dt);
+      if (dirty) draw();
     } else {
       lastFrame = 0;
     }
     requestAnimationFrame(loop);
   }
-  // Fill the entire hero, but place the optical centre in the clear area
+  // Fill the entire explorer, but place the optical centre in the clear area
   // between the panel, toolbar and edges. The expanded view uses the same math.
   const resize = new ResizeObserver(() => {
     fixedScale = null;
@@ -447,7 +382,7 @@ export function createGlobe(showDetails,copy) {
   });
   resize.observe(scene);
   resize.observe(framing);
-  new ResizeObserver(drawStars).observe(byId("globe"));
+  watchStars(byId("stars"));
   new IntersectionObserver(entries => { visible = entries[0].isIntersecting }).observe(scene);
 
   function locationOnCanvas(event) {
@@ -461,13 +396,12 @@ export function createGlobe(showDetails,copy) {
   }
   function beginPinch() {
     const {x,y,span} = gesture();
-    pinch = {span,level:flight?.depth ?? split.level,anchor:!flight && world.anchorAt(x,y),pending:false};
+    pinch = {span,level:split.level,anchor:world().anchorAt(x,y),pending:false};
   }
   function movePinch() {
     pinch.pending = false;
     const {x,y,span} = gesture();
     const depth = clamp(pinch.level+Math.log2(span/pinch.span),1,40);
-    if (flight) {flight.zoom(depth,false);return}
     const wanted = Math.round(depth);
     if (!pinch.anchor) {
       if (wanted!==split.level) levelAt(wanted);
@@ -481,27 +415,24 @@ export function createGlobe(showDetails,copy) {
     dirty = true;
   }
   function endPinch() {
-    if (flight && pinch) flight.zoom(Math.round(flight.depth));
     pinch = null;
-    if (flight || !zoom?.liveScale) return;
+    if (!zoom?.liveScale) return;
     // Settle onto the nearest integer level about the last midpoint.
     const {liveScale,...anchor} = zoom;
     anchor.scale = liveScale;
     levelAt(split.level,true,{anchor});
   }
   function start(event, afterPinch) {
-    const local = !flight && split.level>=panLevel && !event.shiftKey && !world.inOverview(...locationOnCanvas(event));
+    const local = split.level>=panLevel && !event.shiftKey && !world().inOverview(...locationOnCanvas(event));
     drag = { x:event.clientX, y:event.clientY, lat, lon, moved:false, afterPinch,
-      angles:{...flight?.angles}, pan:local && world.beginPan() };
+      pan:local && world().beginPan() };
   }
   canvas.onpointerdown = event => {
     if (event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
     fingers.set(event.pointerId,event);
-    if (!flight) {
-      if (playing) play(false);
-      setAuto(false);
-    }
+    if (playing) play(false);
+    setAuto(false);
     if (fingers.size === 1) start(event,false);
     if (fingers.size === 2) {
       drag.moved = true;
@@ -511,8 +442,8 @@ export function createGlobe(showDetails,copy) {
   };
   canvas.onpointermove = event => {
     if (!fingers.has(event.pointerId)) {
-      if (!flight && !drag && event.pointerType==="mouse") {
-        canvas.style.cursor = split.level<panLevel && world.pick(...locationOnCanvas(event)) ? "crosshair" : "grab";
+      if (!drag && event.pointerType==="mouse") {
+        canvas.style.cursor = split.level<panLevel && world().pick(...locationOnCanvas(event)) ? "crosshair" : "grab";
       }
       return;
     }
@@ -526,11 +457,6 @@ export function createGlobe(showDetails,copy) {
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
     canvas.style.cursor = "grabbing";
-    if (flight) {
-      const distance = Math.max(90,Math.min(frame.w,frame.h)*.42);
-      flight.rotate(drag.angles.yaw-dx/distance,drag.angles.pitch+dy/distance);
-      return;
-    }
     if (drag.pan) {
       setPan(drag.pan(dx,dy));
       return;
@@ -554,11 +480,10 @@ export function createGlobe(showDetails,copy) {
       Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5;
     drag = null;
     canvas.style.cursor = "";
-    if (tap && flight) flight.tap(...locationOnCanvas(event));
-    else if (tap) {
+    if (tap) {
       if (dirty && pan) draw();
       const xy = locationOnCanvas(event);
-      const point = world.pick(...xy);
+      const point = world().pick(...xy);
       if (point) choose(point,xy);
     }
     dirty = true;
@@ -569,9 +494,7 @@ export function createGlobe(showDetails,copy) {
     const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? h : 1;
     const delta = clamp(event.deltaY*step,-300,300);
     // Let page scrolling resume at the ends of the octree.
-    const atLimit = flight ? (delta<0 ? flight.depth>=23 : flight.depth<=5)
-      : (delta<0 ? split.level===40 : split.level===1);
-    if (!event.ctrlKey && atLimit) return;
+    if (!event.ctrlKey && ((split.level===40 && delta<0) || (split.level===1 && delta>0))) return;
     event.preventDefault();
     const now = performance.now();
     if (now-wheelTime>180 || wheel*delta>0) wheel = 0;
@@ -579,40 +502,21 @@ export function createGlobe(showDetails,copy) {
     wheel -= delta/(event.ctrlKey ? 48 : 100);
     if (Math.abs(wheel)>=.45) {
       const steps = Math.sign(wheel)*Math.max(1,Math.round(Math.abs(wheel)));
-      if (flight) flight.step(steps);
-      else levelAt(split.level+steps,true,{anchor:world.anchorAt(...locationOnCanvas(event))});
+      const anchor = world().anchorAt(...locationOnCanvas(event));
+      levelAt(split.level+steps,true,{anchor});
       wheel = Math.abs(wheel)>Math.abs(steps) ? wheel-steps : 0;
     }
   }, {passive:false});
 
   canvas.onkeydown = event => {
     const step = .17;
-    if (flight) {
-      const {yaw,pitch} = flight.angles;
-      switch (event.key) {
-        case "ArrowLeft": flight.rotate(yaw-step,pitch); break;
-        case "ArrowRight": flight.rotate(yaw+step,pitch); break;
-        case "ArrowUp": flight.rotate(yaw,pitch+step); break;
-        case "ArrowDown": flight.rotate(yaw,pitch-step); break;
-        case "Home": flight.zoom(5); break;
-        case "End": flight.zoom(23); break;
-        case "p": case "P": flight.freeze(); break;
-        case " ": flight.play(); break;
-        case "+": case "=": flight.step(1); break;
-        case "-": flight.step(-1); break;
-        case "Enter": byId("details").click(); break;
-        default: return;
-      }
-      event.preventDefault();
-      return;
-    }
     if (split.level>=panLevel && !event.shiftKey && event.key.startsWith("Arrow")) {
       event.preventDefault();
       if (playing) play(false);
       setAuto(false);
       const dx = Number(event.key==="ArrowLeft")-Number(event.key==="ArrowRight");
       const dy = Number(event.key==="ArrowUp")-Number(event.key==="ArrowDown");
-      const move = world.beginPan();
+      const move = world().beginPan();
       if (move) setPan(move(dx*frame.w*.15,dy*frame.h*.15));
       return;
     }
@@ -635,15 +539,14 @@ export function createGlobe(showDetails,copy) {
     setPan(null);
     dirty = true;
   };
-  spin.onclick = () => flight ? flight.freeze() : setAuto(!auto);
-  byId("zoom-in").onclick = () => flight ? flight.step(1) : levelAt(split.level+1);
-  byId("zoom-out").onclick = () => flight ? flight.step(-1) : levelAt(split.level-1);
+  spin.onclick = () => setAuto(!auto);
+  byId("zoom-in").onclick = () => levelAt(split.level+1);
+  byId("zoom-out").onclick = () => levelAt(split.level-1);
   back.onclick = () => {
     levelAt(split.level,true,{recenter:true});
     canvas.focus({preventScroll:true});
   };
   byId("recenter").onclick = () => {
-    if (flight) {flight.jump();return}
     setAuto(false);
     aim();
     levelAt(5);

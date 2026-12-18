@@ -1,8 +1,10 @@
+import { createHero } from "./hero.js";
 import { createGlobe, length } from "./globe.js";
 import { fromECEF } from "./uglid.js";
 
 const $ = id => document.getElementById(id);
 const panel = $("panel"), content = $("content");
+createHero(details);
 createGlobe(details,copy);
 
 function el(tag, text, className) {
@@ -120,6 +122,7 @@ document.addEventListener("click",event => {
 document.addEventListener("keydown",event => {
   if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
     if (document.body.classList.contains("expanded")) enlarge.click();
+    if (document.body.classList.contains("hero-full")) $("hero-full").click();
     nav(false);
   }
 });

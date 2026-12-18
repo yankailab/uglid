@@ -1,12 +1,15 @@
-import { Box3, Group } from "./assets/three/three.module.min.js";
+import { Box3, FileLoader, Group } from "./assets/three/three.module.min.js";
 
 // Local metres: X forward, Y along the truss towards port, Z away from Earth.
 // The same centred model supplies the geometry for occupied-cell tests.
 export async function loadStation() {
-  const { GLTFLoader, MeshoptDecoder } = await import("./assets/iss/loaders.min.js");
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const url = new URL("./assets/iss/station.glb", import.meta.url);
-  const { scene } = await loader.loadAsync(url.href);
+  const [{ GLTFLoader, MeshoptDecoder }, bytes] = await Promise.all([
+    import("./assets/iss/loaders.min.js"),
+    new FileLoader().setResponseType("arraybuffer").loadAsync(url.href)
+  ]);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = await loader.parseAsync(bytes,"");
 
   // The NASA model uses +Z forward, +X port, +Y up. Rotate axes cyclically.
   scene.quaternion.set(0.5, 0.5, 0.5, 0.5);

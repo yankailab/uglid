@@ -1,10 +1,12 @@
 # UGLID portal
 
-The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxel explorer at **UGLID1-L5-16667**, with the pin in downtown Seattle (47.6062° N, 122.3321° W) at zero ellipsoidal height. Click or tap Earth to pick a new point. All calculations run in your browser.
+The [UGLID homepage](https://yankailab.github.io/uglid/) follows the International Space Station in a continuously rotating Three.js globe. [Explore UGLID](https://yankailab.github.io/uglid/#explorer) below Specifications has separate controls for selecting a point on Earth. Both views calculate addresses locally.
 
 ## Explore a split
 
-The globe starts rotating on the homepage. Use the pause button to stop it and the rotation button to start again. Picking a point, dragging or zooming stops rotation. The street and guide examples open still, as does the homepage when your device requests reduced motion.
+The point explorer opens at **UGLID1-L5-16667**, with the pin in downtown Seattle (47.6062° N, 122.3321° W) at zero ellipsoidal height. Click or tap Earth to pick a new point.
+
+The point explorer starts rotating automatically. Use the pause button to stop it and the rotation button to start again. Picking a point, dragging or zooming stops rotation. The street and guide examples open still, as does the point explorer when your device requests reduced motion.
 
 Drag to rotate the globe at L1–L6. From L7 onward, drag with a mouse or one finger to pan. The grid and orange dot move with the imagery.
 
@@ -14,7 +16,7 @@ Panning and zooming preserve the selected coordinates. From L7 onward, clicking 
 
 The X, Y and Z axes span the L0 root cube at every level. They meet at Earth’s centre and extend 67,108,864 m in each direction. The main view clips the axes at the edges of the viewing area. When the origin is offscreen, the small globe shows the axis directions. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces. Cell faces, edges, numbers and axes fade where Earth blocks them. The orange pin stays highlighted even when it moves behind the globe.
 
-When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** returns to the selected point at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
+When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** returns to the selected point at L5. The specifications are above the explorer and the illustrated guide is below it. Returning via **Voxel explorer** preserves your point and level.
 
 - **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
 - **[L20 · 128 m](https://yankailab.github.io/uglid/#street-scale)** jumps to street scale. Try L20 through L22 to inspect city blocks and buildings where detailed surveys are available.
@@ -26,17 +28,21 @@ With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to
 
 ## Track ISS
 
-[Track ISS](https://yankailab.github.io/uglid/#iss) follows the International Space Station, NORAD 25544. The dashed arc traces the previous half orbit. The solid arc predicts the next half. Earth rotates during each orbit, so the Earth-fixed path stays open.
+[The opening globe](https://yankailab.github.io/uglid/#iss) tracks the International Space Station, NORAD 25544, from page load. Earth turns counterclockwise around +Z. The dashed arc traces the previous half orbit and the solid arc predicts the next half. The path stays open because Earth rotates between samples. The far arc dims behind Earth. The station stays visible, even on the far side.
 
-- Select the orange marker or **Station view** to fly to the model. Use the slider, mouse wheel, pinch or **Zoom** to follow it from L5 through L23 (16 m cells). Drag to change the viewing angle. **Orbit view** returns to L5 and **Exit ISS** restores the previous Earth selection.
-- The pause button on the globe freezes orbital time. With the globe focused, **P** does the same. Resuming returns to the current estimate. **Pause zoom** stops only the camera. The eye beside the cell count toggles the grid.
-- The displayed UGLID identifies the cell containing the estimated station centre. **Address & Morton path** captures that instant, with UTC time, the epoch of the orbital elements, the 128-bit ID and a list of cells intersecting the model. The station can span cells in several octree branches.
+- Drag to orbit the globe. Use the right mouse button, Shift-drag or move two fingers together to pan. Scroll, pinch or use **+** and **−** to follow the ISS from L5 to L23. The toolbar shows the level and cell width in metres. At high zoom the small globe keeps the full orbit in view.
+- Select the ISS label to capture its estimated centre address, UTC time, orbital element epoch, 128-bit key and occupied cells. The station keeps moving while the address panel shows that sample.
+- With the scene focused, use the arrow keys to rotate or **Shift** and the arrow keys to pan. **Home** restores the starting framing at L6. **End** zooms to L23. **Enter** opens the address. **Escape** closes the dialog or exits full screen.
 
-The browser requests [CelesTrak GP data](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON) only when tracking is requested. It caches the elements and rechecks after two hours in line with [CelesTrak’s guidance](https://celestrak.org/NORAD/documentation/gp-data-formats.php). [The propagator](orbit.js) uses a local ESM bundle of [satellite.js 7.2.0](https://www.npmjs.com/package/satellite.js/v/7.2.0) ([MIT license](assets/satellite/LICENSE)). SGP4 predicts a TEME position for each UTC timestamp. A Greenwich sidereal rotation gives approximate Earth-fixed coordinates, converted from kilometres to metres before UGLID encoding.
+[The surface grid](surface-grid.js) traverses the Earth-fixed octree from the root, keeping cells that intersect the WGS 84 ellipsoid. It skips the back and offscreen cells, combines shared edges and uses coarser cells where finer ones would crowd the horizon. The station’s bright cells always use the level shown on the toolbar.
 
-If CelesTrak is unreachable, tracking can use cached elements or a bundled snapshot. Elements more than 72 hours from the current time produce a labelled **Orbit replay** near their epoch. Estimates can drift, especially after manoeuvres. The grid resolution does not measure positional accuracy.
+The browser checks for [CelesTrak GP data](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON) when the page opens. A saved orbit is available while the request is pending. The browser caches the elements and rechecks after two hours in line with [CelesTrak’s guidance](https://celestrak.org/NORAD/documentation/gp-data-formats.php). [The propagator](orbit.js) uses a local ESM bundle of [satellite.js 7.2.0](https://www.npmjs.com/package/satellite.js/v/7.2.0) ([MIT license](assets/satellite/LICENSE)). SGP4 predicts a TEME position for each UTC timestamp. A Greenwich sidereal rotation gives approximate Earth-fixed coordinates, converted from kilometres to metres before UGLID encoding.
 
-[NASA’s historical ISS model](assets/iss/README.md) is centred on the estimated position, with the truss across the flight direction and the local vertical pointing away from Earth. This illustrative attitude and module layout do not track current onboard conditions. [The occupancy calculation](occupancy.js) tests the optimized model’s triangles against half-open Earth-fixed cells. It uses the same pose as the renderer. The L23 limit keeps the full station visible and bounds the cost of this calculation on phones. Browsers without WebGL2 show a fixed view of the model with the moving cells projected over it.
+If CelesTrak is unreachable, tracking can use cached elements or a bundled snapshot. Elements more than 72 hours from the current time produce a labelled **ISS replay** near their epoch. Estimates can drift, especially after manoeuvres. The grid resolution does not measure positional accuracy.
+
+[The simplified NASA model](assets/iss/README.md) is 97,260 bytes. The truss spans 109 m across the direction of flight, with local vertical pointing away from Earth. This pose is illustrative and the model depicts an earlier configuration. [The occupancy calculation](occupancy.js) tests the true-size mesh against half-open Earth-fixed cells in that pose. The L23 limit (16 m per side) keeps the full station visible and bounds the cost of testing intersections on phones.
+
+At a distance, a magnified version of the station fits inside its centre cell. Near a cell boundary it may shift slightly within that cell, with an orange dot marking the estimated centre if needed. The display adjustment never changes the trajectory, UGLID or occupied cells. Close up, the model appears at the calculated position and physical scale. Browsers without WebGL2 use a fixed rendering of the same model with the moving grid over it.
 
 ## Geometry
 
