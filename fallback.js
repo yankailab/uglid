@@ -122,29 +122,26 @@ function overlay(levels, data, i, u, v, forward) {
   }
 }
 
-function paint(tex, image, {w,h,lat,lon,roll = 0,center,planetRadius,detail = 0,tiles}) {
+function paint(tex, image, {w,h,lat,lon,center,planetRadius,detail = 0,tiles}) {
   const {width, height, data} = image;
   const levels = tiles?.length ? indexTiles(tiles) : null;
   const dx = w / width, dy = h / height;
   const s = Math.sin(lat), c = Math.abs(lat) === Math.PI/2 ? 0 : Math.cos(lat);
-  const sr = Math.sin(roll), cr = Math.cos(roll);
   const height2 = B2 + (1-B2)*s*s;
   const shift = ((lon/tau + .5) % 1 + 1) % 1;
   data.fill(0);
 
-  // The equatorial circle bounds the projected ellipse at any roll.
-  // Unroll each sample before intersecting it with the WGS 84 ellipsoid.
+  // Rasterize only the visible strip of each row. Centre and radius stay
+  // in double-precision CSS pixels, even when Earth spans trillions of pixels.
   for (let row = 0; row < height; row++) {
-    const sy = (center.y - (row+.5)*dy) / planetRadius;
+    const y = (center.y - (row+.5)*dy) / planetRadius;
     const vy = 2*(row+.5)/height-1;
-    if (Math.abs(sy)>1) continue;
-    const span = planetRadius * Math.sqrt((1-sy)*(1+sy));
-    const rowX = -sr*sy, rowY = cr*sy;
+    if (y*y > height2) continue;
+    const span = planetRadius * Math.sqrt(1 - y*y/height2);
     const first = Math.max(0, Math.floor((center.x - span)/dx));
     const end = Math.min(width, Math.ceil((center.x + span)/dx));
     for (let col = first; col < end; col++) {
-      const sx = ((col+.5)*dx - center.x) / planetRadius;
-      const x = cr*sx + rowX, y = sr*sx + rowY;
+      const x = ((col+.5)*dx - center.x) / planetRadius;
       // Same WGS 84 near intersection as pickSurface, in the camera
       // meridian frame. The normal gives both geodetic latitude and lighting.
       const disc = height2 * ((1-x)*(1+x)) - y*y;

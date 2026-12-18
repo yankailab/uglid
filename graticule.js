@@ -10,7 +10,7 @@ export function graticule(ctx,view,right,up) {
   const {w,h,center,planetRadius:r,lat,lon,inset,detail} = view;
   if (!detail) return;
   const x = (w/2-center.x)/r, y = (center.y-h/2)/r;
-  const mid = pickSurface(x,y,lat,lon,view.roll);
+  const mid = pickSurface(x,y,lat,lon);
   if (!mid) return;
   const cosine = Math.cos(mid.lat*radians);
   const face = Math.sqrt(Math.max(0,1-x*x-y*y));

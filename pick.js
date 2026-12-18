@@ -5,13 +5,9 @@ const DEG = 180 / Math.PI;
 
 // Screen x points right and y points up. Camera angles are geocentric
 // radians. The returned surface location is in geodetic degrees.
-export function pickSurface(x, y, lat, lon, roll = 0) {
-  if (![x, y, lat, lon, roll].every(Number.isFinite) || Math.abs(lat)>Math.PI/2) return null;
-  if (roll) {
-    const c = Math.cos(roll), s = Math.sin(roll);
-    [x,y] = [c*x-s*y,s*x+c*y];
-  }
-  if (Math.abs(x)>1) return null;
+export function pickSurface(x, y, lat, lon) {
+  if (![x, y, lat, lon].every(Number.isFinite) ||
+      Math.abs(lat) > Math.PI / 2 || Math.abs(x) > 1) return null;
 
   const s = Math.sin(lat);
   const c = Math.abs(lat) === Math.PI / 2 ? 0 : Math.cos(lat);
