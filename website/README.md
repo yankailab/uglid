@@ -32,7 +32,8 @@ With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to
 
 - Drag to orbit the globe. Use the right mouse button, Shift-drag or move two fingers together to pan. Scroll, pinch or use **+** and **−** to follow the ISS from L5 to L23. The toolbar shows the level and cell width in metres. At high zoom the small globe keeps the full orbit in view.
 - Select the ISS label to capture its estimated centre address, UTC time, orbital element epoch, 128-bit key and occupied cells. The station keeps moving while the address panel shows that sample.
-- With the scene focused, use the arrow keys to rotate or **Shift** and the arrow keys to pan. **Home** restores the starting framing at L6. **End** zooms to L23. **Enter** opens the address. **Escape** closes the dialog or exits full screen.
+- Select **Reset camera** beside the full-screen button to centre Earth and restore the opening angle and zoom at L6. The ISS keeps moving. With the scene focused, **Home** does the same.
+- Use the arrow keys to rotate or **Shift** and the arrow keys to pan. **End** zooms to L23. **Enter** opens the address. **Escape** closes the dialog or exits full screen.
 
 [The surface grid](surface-grid.js) traverses the Earth-fixed octree from the root, keeping cells that intersect the WGS 84 ellipsoid. It skips the back and offscreen cells, combines shared edges and uses coarser cells where finer ones would crowd the horizon. The station’s bright cells always use the level shown on the toolbar.
 

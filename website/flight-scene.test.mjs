@@ -128,3 +128,17 @@ test("Panning keeps the entire ISS visible and clear of the compact toolbar",()=
     }
   }
 });
+
+test("Panning under the heading keeps the station clear without limiting the other side",()=>{
+  const heading = {right:480,bottom:112};
+  const frame = {...screen.frame,heading};
+  const display = {point:position};
+  for (const x of [300,900]) {
+    const view = frameOrbit({...screen,frame},position,8,angles);
+    view.center.x += x-frame.x;
+    view.center.y += 55-frame.y;
+    const icon = frameStation(view,display,60,37);
+    assert.equal(icon.x,x);
+    assert.equal(icon.y,x<heading.right ? heading.bottom+39 : 55);
+  }
+});

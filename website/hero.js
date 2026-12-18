@@ -27,6 +27,7 @@ export function createHero(showDetails) {
   setInterval(refresh,2*3600_000);
 
   const scene = $("hero-scene"), framing = $("hero-framing");
+  const tagline = document.querySelector(".hero-heading p");
   const overlay = $("hero-overlay"), halo = $("hero-halo");
   const label = $("iss-label"), code = label.querySelector("code");
   const full = $("hero-full"), plus = $("hero-in"), minus = $("hero-out");
@@ -37,21 +38,26 @@ export function createHero(showDetails) {
   let depth = 6, target = 6, last = 0, visible = true;
   let screen, sample, pinch, drag, previousLevel, labelWidth, labelHeight;
 
-  function home() {
+  function resetCamera() {
     const now = Date.now();
     const [x,y,z] = orbit.at(orbit.time(now)).xyz;
     angles.lon = Math.atan2(y,x)-53*rad;
     angles.lat = (z<0?-21:21)*rad;
     angles.panX = angles.panY = 0;
-    target = 6;
+    zoom(6);
   }
-  home();
+  resetCamera();
 
   function resize() {
     const map = scene.getBoundingClientRect(), safe = framing.getBoundingClientRect();
     const w = scene.clientWidth, h = scene.clientHeight;
     const frame = {w:safe.width,h:safe.height,
       x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
+    const copy = tagline.getBoundingClientRect();
+    if (copy.bottom > map.top + 1) {
+      scene.style.setProperty("--copy-edge",copy.right-map.left+"px");
+      frame.heading = {right:copy.right-map.left+24,bottom:copy.bottom-map.top+24};
+    }
     screen = {w,h,frame,phone:phoneLayout.matches,ctx:resizeCanvas(overlay,w,h)};
     labelWidth = 0;
     pan(0,0);
@@ -60,6 +66,7 @@ export function createHero(showDetails) {
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(scene);
   resizeObserver.observe(framing);
+  resizeObserver.observe(tagline);
   new IntersectionObserver(entries=>{ visible = entries[0].isIntersecting }).observe(scene);
 
   function indicators({view,icon,span},address,replay) {
@@ -105,6 +112,9 @@ export function createHero(showDetails) {
         y = bottom-labelHeight;
       } else if (y+labelHeight>bottom) y = icon.y-span*.58-10-labelHeight;
     }
+    if (frame.heading && x<frame.heading.right && y<frame.heading.bottom) {
+      y = Math.max(frame.heading.bottom,icon.y+span*.65+10);
+    }
     label.style.transform = "translate("+Math.round(clamp(x,6,view.w-labelWidth-6))+"px,"+
       Math.round(clamp(y,top,screen.h-labelHeight-5))+"px)";
   }
@@ -142,6 +152,7 @@ export function createHero(showDetails) {
   }
   plus.onclick = () => zoom(Math.round(target)+1);
   minus.onclick = () => zoom(Math.round(target)-1);
+  $("hero-reset").onclick = resetCamera;
   full.onclick = ()=>{
     const expanded = document.body.classList.toggle("hero-full");
     full.setAttribute("aria-expanded",expanded);
@@ -213,7 +224,7 @@ export function createHero(showDetails) {
       case "ArrowDown": move(0,18); break;
       case "+": case "=": plus.click(); break;
       case "-": case "_": minus.click(); break;
-      case "Home": home(); zoom(6); break;
+      case "Home": resetCamera(); break;
       case "End": zoom(maxLevel); break;
       case "Enter": label.click(); break;
       default: return;

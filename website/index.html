@@ -28,6 +28,7 @@
     <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
     <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
     <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4m12 0h4"/></symbol>
+    <symbol id="reset-view" viewBox="0 0 24 24"><path d="M3 5v6h6M3 11a9 9 0 1 1 2.5 7"/><circle cx="12" cy="12" r="2.3"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M21 9V3h-6M21 15v6h-6M3 15v6h6"/></symbol>
     <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
   </svg>
@@ -48,7 +49,7 @@
       </div>
     </header>
     <main id="hero">
-      <div class="hero-heading">
+      <div class="hero-heading wrap">
         <h1><span>UGLID:</span> Universal Geolocation ID</h1>
         <p>A real-time 3D occupancy grid for vehicles in the quantum age.</p>
       </div>
@@ -62,6 +63,7 @@
           <button id="hero-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
           <button id="hero-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
           <span id="hero-level"></span><span id="hero-size"></span>
+          <button id="hero-reset" title="Reset camera (Home)" aria-label="Reset camera"><svg aria-hidden="true"><use href="#reset-view"/></svg></button>
           <button id="hero-full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="#expand"/></svg></button>
         </div>
         <noscript>Enable JavaScript to follow the International Space Station.</noscript>
