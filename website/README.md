@@ -1,8 +1,10 @@
 # UGLID portal
 
-The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxel explorer at L5 with a point near New York City selected. Click or tap Earth to pick a new point, or use **Edit coordinates** to enter latitude, longitude and ellipsoidal height. All calculations run in your browser.
+The [UGLID homepage](https://yankailab.github.io/uglid/) opens the Three.js voxel explorer at **UGLID1-L5-16667**, with the pin in downtown Seattle (47.6062° N, 122.3321° W) at zero ellipsoidal height. Click or tap Earth to pick a new point, or use **Edit coordinates** to enter latitude, longitude and ellipsoidal height. All calculations run in your browser.
 
 ## Explore a split
+
+The globe starts rotating on the homepage. Use the pause button to stop it and the rotation button to start again. Picking a point, dragging, zooming or starting **Play splits** stops rotation. The street and guide examples open still, as does the homepage when your device requests reduced motion.
 
 Drag to rotate the globe at L1–L6. From L7 onward, drag with a mouse or one finger to pan. The grid and orange dot move with the imagery.
 
@@ -10,7 +12,7 @@ Use the mouse wheel to zoom around the location under the pointer. On a touchscr
 
 Panning and zooming preserve the selected coordinates. From L7 onward, clicking or tapping the map updates the pin and grid while the imagery stays in place. Use **Back to point** to centre the selected cell at the current level.
 
-The X, Y and Z axes span the L0 root cube at every level. They meet at Earth’s centre and extend 67,108,864 m in each direction. The main view clips the axes at the edges of the viewing area. When the origin is offscreen, the small globe shows the axis directions. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces. Cell faces and edges fade where Earth blocks them. The numbers and orange pin stay visible.
+The X, Y and Z axes span the L0 root cube at every level. They meet at Earth’s centre and extend 67,108,864 m in each direction. The main view clips the axes at the edges of the viewing area. When the origin is offscreen, the small globe shows the axis directions. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces. Cell faces, edges, numbers and axes fade where Earth blocks them. The orange pin stays highlighted even when it moves behind the globe.
 
 When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Earth view** returns to the selected point at L5. Scroll below the explorer for the specifications and illustrated guide. Returning via **Voxel explorer** preserves your point and level.
 
@@ -26,7 +28,7 @@ With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to
 
 [The grid](grid.js) uses the Earth-centred, Earth-fixed (ECEF) axis directions. The axes cross at ECEF (0, 0, 0). The eight children share 27 vertices and 54 edges. The renderer projects each vertex through the Three.js camera, then shades each edge from end to end according to its depth within the parent. Each edge gets a single gradient stroke.
 
-[Earth occlusion](occlusion.js) tests each line of sight against the WGS 84 ellipsoid at zero height. It uses the same surface as the imagery and point selection. The Three.js shader checks each face pixel, and the wireframe uses the exact interval of each edge behind Earth. Covered faces retain 18% of their usual opacity, ordinary edges retain 32% and selected edges retain 40%. The Canvas fallback uses the same edge intersections to trace the covered parts of the selected faces.
+[Earth occlusion](occlusion.js) tests each line of sight against the WGS 84 ellipsoid at zero height. It uses the same surface as the imagery and point selection. The Three.js shader checks each face pixel, and the wireframe uses the exact interval of each edge behind Earth. The renderer checks each number at the centre of its cell and clips the L0 axes to the visible area on both globes. Covered faces retain 18% of their usual opacity. Covered axes, edges and numbers retain 32%, or 40% for the selected cell’s edges and number. The Canvas fallback uses the same edge intersections to trace the covered parts of the selected faces.
 
 [Point selection](pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](earth.js) subtracts the camera target before sending vertices to the GPU to retain precision down to L40. The surface shader uses the same ellipsoid intersection as point selection. It evaluates the visible portion of Earth in a screen-sized buffer. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
 

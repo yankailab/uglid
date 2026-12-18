@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bounds, location, mercator, plan, sources } from "./imagery.js";
-import { wgs84ToECEF } from "./uglid.js";
+import { fromWGS84, wgs84ToECEF } from "./uglid.js";
+import { defaultPoint } from "./globe.js";
 
 const frame = {x:935,y:388,w:866,h:685};
 const view = {w:1440,h:820,frame,center:frame,lat:0,lon:0,planetRadius:500000};
@@ -17,7 +18,14 @@ test("Web Mercator round trips, wraps the date line and excludes the polar caps"
   }
 });
 
-test("The default point uses the correct New York survey footprint and fallback order", () => {
+test("The opening pin is on the surface in UGLID1-L5-16667 with US aerial imagery", () => {
+  const {lat,lon,h} = defaultPoint;
+  assert.equal(h,0);
+  assert.equal(fromWGS84(lat,lon,h,5).id,"UGLID1-L5-16667");
+  assert.match(sources(lat,lon)[0].name,/USGS/);
+});
+
+test("New York uses the correct survey footprint and fallback order", () => {
   const {u,v} = mercator(40.7128,-74.006);
   const x = Math.floor(u*2**18), y = Math.floor(v*2**18);
   assert.equal(bounds(18,x,y),"-8238382.908576,4969935.579102,-8238230.034520,4970088.453159");

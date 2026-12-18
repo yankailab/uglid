@@ -50,6 +50,8 @@ export function length(metres) {
   return (metres*1000).toLocaleString("en-US",{maximumFractionDigits:10}) + " mm";
 }
 
+// Downtown Seattle is a surface point inside UGLID1-L5-16667.
+export const defaultPoint = {lat:47.6062,lon:-122.3321,h:0};
 const guideXYZ = [6378137.25,6.5,5.75];
 function coordinates({lat,lon},digits=5) {
   return Math.abs(lat).toFixed(digits) + "° " + (lat<0 ? "S" : "N") + "  ·  " +
@@ -81,8 +83,8 @@ export function createGlobe(showDetails,copy) {
       "Tap a point on Earth. Drag with one finger to explore, or pinch to zoom.";
   }
   const fingers = new Map();
-  let lat = 25*rad, lon = -58*rad;
-  let position = {lat:40.7128,lon:-74.006,h:0};
+  let lat, lon;
+  let position = defaultPoint;
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
   let pan = null, zoom = null, fixedScale = null;
@@ -136,6 +138,7 @@ export function createGlobe(showDetails,copy) {
     ctx.font = "600 " + (r+1) + "px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    const opacity = ctx.globalAlpha;
     labels.sort((a,b) => a.z-b.z);
     for (const p of labels) {
       if (p.x < -r || p.x > w+r || p.y < -r || p.y > h+r) continue;
@@ -151,6 +154,7 @@ export function createGlobe(showDetails,copy) {
         y = clamp(p.y+d*Math.sin(angle),r+3,h-r-3);
       }
       used.push({x,y});
+      ctx.globalAlpha = opacity*p.visibility;
       ctx.lineWidth = selected ? 2 : 1;
       ctx.strokeStyle = selected ? "#baf6ff" : "#79c6f0a1";
       ctx.fillStyle = selected ? "#007fb8" : "#04162fe3";
@@ -230,6 +234,7 @@ export function createGlobe(showDetails,copy) {
   }
 
   function levelAt(level,animate=true,{recenter=false,anchor=null}={}) {
+    if (auto) setAuto(false);
     level = clamp(level,1,40);
     fixedScale = null;
     playing = false;
@@ -250,7 +255,10 @@ export function createGlobe(showDetails,copy) {
   }
 
   function play(on) {
-    if (on) setPan(null);
+    if (on) {
+      setAuto(false);
+      setPan(null);
+    }
     if (on && !transition?.automatic) {
       if (split.level===40) levelAt(1,false);
       transition = nextSplit();
@@ -528,7 +536,6 @@ export function createGlobe(showDetails,copy) {
     if (Math.abs(wheel)>=.45) {
       const steps = Math.sign(wheel)*Math.max(1,Math.round(Math.abs(wheel)));
       const anchor = world.anchorAt(...locationOnCanvas(event));
-      if (anchor) setAuto(false);
       levelAt(split.level+steps,true,{anchor});
       wheel = Math.abs(wheel)>Math.abs(steps) ? wheel-steps : 0;
     }
@@ -577,7 +584,8 @@ export function createGlobe(showDetails,copy) {
     aim();
     levelAt(5);
   };
-  setAuto(false);
+  aim();
+  setAuto(!motion.matches);
   readout();
   fromHash();
   requestAnimationFrame(loop);

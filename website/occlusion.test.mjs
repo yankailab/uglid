@@ -42,7 +42,7 @@ function shaderCovered({centre,ray,curvature},p) {
   return q.dot(vec(...c))+c[3]+Math.fround(curvature)*q.lengthSq()<0;
 }
 
-test("Faces and edges agree with the surface picked on the same ray through L40", () => {
+test("Faces, edges and label anchors agree with the surface picked on the same ray through L40", () => {
   const path = cellHierarchy(fromWGS84(40.7128,-74.006,0,40).id);
   for (const [lat,lon] of [[.44,-1.01],[-.44,Math.PI-1.01],[.17,.23]]) {
     const eye = vec(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(lat));
@@ -63,6 +63,7 @@ test("Faces and edges agree with the surface picked on the same ray through L40"
             const hidden = !!pick && vec(...wgs84ToECEF(pick.lat,pick.lon)).sub(point).dot(eye)>0;
             const msg = 'L'+(parent.level+1)+' at '+point.toArray();
             assert.equal(!!span && t>span[0] && t<span[1],hidden,msg);
+            assert.equal(field.isCovered(local),hidden,msg);
             assert.equal(shaderCovered(field,local),hidden,msg);
           }
         }

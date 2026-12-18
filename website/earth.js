@@ -1,5 +1,5 @@
 import * as THREE from "./assets/three/three.module.min.js";
-import { equator, pole, earthDepth, depthShader, buriedFace } from "./occlusion.js";
+import { equator, pole, earthDepth, depthShader, buriedFace, buriedEdge, buriedSelected } from "./occlusion.js";
 import { pickSurface } from "./pick.js";
 import { graticule } from "./graticule.js";
 import { createImagery } from "./imagery.js";
@@ -341,10 +341,13 @@ export function createWorld(canvas, fallback, invalidate) {
       box.visible = opacity>0;
       box.position.fromArray(child.center).sub(target);
       box.scale.setScalar(child.size);
-      if (labelled) labels.push({...project(box.position),i});
-      if (!box.visible) continue;
       const uniforms = box.material.uniforms;
-      uniforms.childOffset.value.fromArray(child.center).sub(parent.center3).divideScalar(child.size);
+      const offset = uniforms.childOffset.value.fromArray(child.center).sub(parent.center3).divideScalar(child.size);
+      if (labelled) {
+        const visibility = depth.isCovered(offset) ? (selected ? buriedSelected : buriedEdge) : 1;
+        labels.push({...project(box.position),i,visibility});
+      }
+      if (!box.visible) continue;
       uniforms.centre.value = depth.centre;
       uniforms.ray.value = depth.ray;
       uniforms.curvature.value = depth.curvature;

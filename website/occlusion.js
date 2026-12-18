@@ -4,6 +4,8 @@ import { wgs84ToECEF } from "./uglid.js";
 export const equator = 6378137;
 export const pole = wgs84ToECEF(90,0)[2];
 export const buriedFace = .18;
+export const buriedEdge = .32;
+export const buriedSelected = .4;
 const stretch = equator/pole;
 
 // Stretch the polar axis to turn the WGS 84 ellipsoid into a sphere.
@@ -42,6 +44,14 @@ export function earthDepth(parent,direction) {
   const ray = new Vector4(eye.x,eye.y,eye.z,z/side);
   const curvature = side/(2*equator);
 
+  // A label is anchored to its 3D cell centre even when layout nudges
+  // the drawn badge away from an axis or the selected point.
+  function isCovered(local) {
+    const p = scaled(local).multiplyScalar(side).add(origin);
+    p.addScaledVector(eye,-Math.min(0,p.dot(eye)));
+    return p.lengthSq()<equator**2;
+  }
+
   // The shadow is the union of the sphere and the cylinder extending
   // away from the viewer. It is convex, so an edge has at most one span
   // behind Earth, even if both ends are in front of empty space.
@@ -59,7 +69,7 @@ export function earthDepth(parent,direction) {
     if (!sphere) return behind;
     return [Math.min(behind[0],sphere[0]),Math.max(behind[1],sphere[1])];
   }
-  return {centre,ray,curvature,covered};
+  return {centre,ray,curvature,covered,isCovered};
 }
 
 // The orthographic ray has a single direction for all fragments. Subtract

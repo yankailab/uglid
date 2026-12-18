@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { vectorAt, zoomAnchor, zoomFocus } from "./earth.js";
-import { clipAxis, drawEdges, projectGrid, rootAxes } from "./grid.js";
+import { equator, vectorAt, zoomAnchor, zoomFocus } from "./earth.js";
+import { clipAxis, drawEdges, drawOverviewAxes, projectGrid, rootAxes } from "./grid.js";
 import { cellHierarchy, cellSize, fromWGS84, wgs84ToECEF } from "./uglid.js";
 
 const project = ({x,y,z}) => ({x,y,z});
@@ -85,4 +85,50 @@ test("Changing parent depth after a map pick preserves the projection of every l
   const anchor = zoomAnchor(start,right,up,frame,scale,715,244);
   const end = zoomFocus(parent,right,up,frame,scale,anchor);
   for (const axis of [right,up]) assert.ok(Math.abs((end.dot(axis)-start.dot(axis))*scale)<1e-7);
+});
+
+test("L0 axes fade inside Earth and continue fading beyond the far side as the camera turns", () => {
+  const up = vectorAt([0,0,1]);
+  const near = equator/(cellSize(0)/2);
+  const polar = wgs84ToECEF(90,0)[2]/(cellSize(0)/2);
+  for (const sign of [-1,1]) {
+    const right = vectorAt([0,sign,0]);
+    for (const scale of [1e-6,1,1e6]) {
+      const {axes:[x,y,z]} = rootAxes({x:500,y:400},right,up,scale);
+      const check = ({covered},lo,hi) => {
+        assert.ok(Math.abs(covered[0]-lo)<1e-12);
+        assert.ok(Math.abs(covered[1]-hi)<1e-12);
+      };
+      check(x,sign===1 ? -1 : -near,sign===1 ? near : 1);
+      check(y,-near,near);
+      check(z,-polar,polar);
+    }
+  }
+});
+
+test("Clipped overview axes and badges fade while the pin retains the overview opacity", () => {
+  const r = 70, s = Math.SQRT1_2;
+  const right = vectorAt([-s,s,0]), up = vectorAt([0,0,1]);
+  const axes = rootAxes({x:0,y:0},right,up,r/equator);
+  const strokes = [], labels = {};
+  const stack = [];
+  const ctx = {
+    globalAlpha:.8,
+    save(){stack.push(this.globalAlpha)}, restore(){this.globalAlpha=stack.pop()},
+    createLinearGradient(){
+      const stops = [];
+      strokes.push(stops);
+      return {addColorStop(t,c){stops.push([t,parseInt(c.slice(7),16)/255])}};
+    },
+    beginPath(){},moveTo(){},lineTo(){},setLineDash(){},stroke(){},arc(){},fill(){},
+    fillText(t){labels[t]=this.globalAlpha}
+  };
+  drawOverviewAxes(ctx,axes,r);
+  assert.equal(ctx.globalAlpha,.8);
+  for (const stops of strokes) assert.ok(stops[0][1]<.5);
+  // X and Y point toward the eye, emerging before the clipped tips.
+  assert.equal(strokes[0].at(-1)[1],1);
+  assert.equal(strokes[1].at(-1)[1],1);
+  assert.ok(strokes[2].at(-1)[1]<.5);
+  assert.deepEqual(labels,{X:.8,Y:.8,Z:.8*.32});
 });
