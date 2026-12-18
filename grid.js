@@ -1,4 +1,5 @@
 import { cellSize } from "./uglid.js";
+import { earthDepth, buriedEdge, buriedSelected } from "./occlusion.js";
 
 // All eight children share 27 lattice points and 54 distinct edges.
 // Drawing shared edges once keeps internal seams from overpowering depth.
@@ -9,7 +10,7 @@ const axes = [
   {name:"Y",color:"#65edac",step:3},
   {name:"Z",color:"#74baff",step:1}
 ];
-const rootHalf = cellSize(0)/2;
+const root = {center3:{x:0,y:0,z:0},size:cellSize(0)};
 for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) {
   const i = nodes.length;
   const xyz = [x,y,z];
@@ -49,10 +50,15 @@ export function projectGrid(parent,octant,target,project,depth) {
 // L0 is centred at ECEF (0,0,0) and extends 2^26 metres in both
 // directions on each axis. Its projection is independent of the selection.
 export function rootAxes(origin,right,up,scale) {
-  const half = rootHalf*scale;
+  const half = root.size*scale/2;
+  const depth = earthDepth(root,right.clone().cross(up));
   const projected = axes.map(({name,color},i) => {
     const dx = half*right.getComponent(i), dy = -half*up.getComponent(i);
-    return {name,color,minus:{x:origin.x-dx,y:origin.y-dy},plus:{x:origin.x+dx,y:origin.y+dy}};
+    // Keep the shadow in the same [-1,1] parameter as clipAxis, even
+    // when only a tiny part of the L0 axis fits in the viewport.
+    const unit = right.clone().set(0,0,0).setComponent(i,1);
+    const covered = depth.covered(unit.clone().negate(),unit).map(t=>2*t-1);
+    return {name,color,covered,minus:{x:origin.x-dx,y:origin.y-dy},plus:{x:origin.x+dx,y:origin.y+dy}};
   });
   return {origin,axes:projected};
 }
@@ -83,6 +89,31 @@ function colour(t,selected,weight=1) {
     : `rgba(${39+148*t},${89+145*t},${132+123*t},${(.72+.28*t)*weight})`;
 }
 
+// A single stroke preserves dash patterns and depth lighting. Feather
+// the two crossings of the visible Earth surface over ~2 CSS pixels.
+function depthStroke(ctx,a,b,covered,weight,colourAt) {
+  const stroke = ctx.createLinearGradient(a.x,a.y,b.x,b.y);
+  const stop = (t,alpha=1) => stroke.addColorStop(t,colourAt(t,alpha));
+  if (!covered) {
+    stop(0);
+    stop(1);
+    return stroke;
+  }
+  const [lo,hi] = covered;
+  const feather = Math.min((hi-lo)/3,1/Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)));
+  if (lo>0) {
+    stop(0);
+    stop(Math.max(0,lo-feather));
+  }
+  stop(lo===0 ? 0 : lo+feather,weight);
+  stop(hi===1 ? 1 : hi-feather,weight);
+  if (hi<1) {
+    stop(Math.min(1,hi+feather));
+    stop(1);
+  }
+  return stroke;
+}
+
 // Use the high-DPI overlay for consistent line widths in WebGL and Canvas.
 export function drawEdges(ctx,grid,opacity,w,h) {
   ctx.save();
@@ -91,30 +122,8 @@ export function drawEdges(ctx,grid,opacity,w,h) {
   for (const {a,b,covered,selected,light} of grid.lines) {
     if (Math.max(a.x,b.x)<-2 || Math.min(a.x,b.x)>w+2 ||
         Math.max(a.y,b.y)<-2 || Math.min(a.y,b.y)>h+2) continue;
-    const stroke = ctx.createLinearGradient(a.x,a.y,b.x,b.y);
-    // Preserve the near-to-far lighting along a single stroke. Fade only
-    // the interval behind Earth, easing the two crossings over ~2 pixels.
-    function stop(t,weight) {
-      stroke.addColorStop(t,colour(a.light+(b.light-a.light)*t,selected,weight));
-    }
-    if (covered) {
-      const [lo,hi] = covered;
-      const feather = Math.min((hi-lo)/3,1/Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)));
-      const weight = selected ? .4 : .32;
-      if (lo>0) {
-        stop(0);
-        stop(Math.max(0,lo-feather));
-      }
-      stop(lo===0 ? 0 : lo+feather,weight);
-      stop(hi===1 ? 1 : hi-feather,weight);
-      if (hi<1) {
-        stop(Math.min(1,hi+feather));
-        stop(1);
-      }
-    } else {
-      stop(0);
-      stop(1);
-    }
+    const stroke = depthStroke(ctx,a,b,covered,selected ? buriedSelected : buriedEdge,
+      (t,weight)=>colour(a.light+(b.light-a.light)*t,selected,weight));
     ctx.beginPath();
     ctx.moveTo(a.x,a.y);
     ctx.lineTo(b.x,b.y);
@@ -135,7 +144,14 @@ export function clearOfAxes(axes,x,y,r) {
   });
 }
 
-function segment(ctx,a,b,width,dashed=false) {
+// Intersect the Earth shadow with the *drawn* span, including clipping
+// for the toolbar, arrowheads and the small overview globe.
+function segment(ctx,axis,a,b,from,to,width,dashed=false) {
+  if (to<=from) return;
+  const lo = Math.max(axis.covered[0],from), hi = Math.min(axis.covered[1],to);
+  const span = lo<hi ? [(lo-from)/(to-from),(hi-from)/(to-from)] : null;
+  ctx.strokeStyle = depthStroke(ctx,a,b,span,buriedEdge,
+    (t,alpha)=>axis.color+Math.round(alpha*255).toString(16).padStart(2,"0"));
   ctx.lineWidth = width;
   ctx.setLineDash(dashed ? [4,5] : []);
   ctx.beginPath();
@@ -164,22 +180,24 @@ export function drawAxes(ctx,{origin,axes},pin,inset,frame) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold "+(radius+2)+"px monospace";
-  for (const {plus,name,color} of axes) {
+  const opacity = ctx.globalAlpha;
+  for (const axis of axes) {
+    const {plus,name,color} = axis;
+    ctx.globalAlpha = opacity;
     const line = clipAxis(origin,plus,frame,2);
     if (!line) continue;
-    ctx.strokeStyle = color;
-    if (line.lo<0) segment(ctx,line.minus,line.hi<0 ? line.plus : origin,1.35,true);
+    if (line.lo<0) segment(ctx,axis,line.minus,line.hi<0 ? line.plus : origin,line.lo,Math.min(0,line.hi),1.35,true);
     ctx.setLineDash([]);
     if (line.hi<=0) continue;
     const positive = clipAxis(origin,plus,frame,2*radius+10);
     if (!positive || positive.hi<=0) {
-      segment(ctx,line.lo>0 ? line.minus : origin,line.plus,1.9);
+      segment(ctx,axis,line.lo>0 ? line.minus : origin,line.plus,Math.max(0,line.lo),line.hi,1.9);
       continue;
     }
     const dx = plus.x-origin.x, dy = plus.y-origin.y;
     const angle = Math.atan2(dy,dx);
     const tip = positive.plus, start = line.lo>0 ? line.minus : origin;
-    let length = Math.hypot(tip.x-start.x,tip.y-start.y);
+    let length = Math.hypot(tip.x-start.x,tip.y-start.y), end = positive.hi;
     // If an arrow would disappear under the overview globe, stop it
     // before the circle with enough room for its label.
     if (inset) {
@@ -191,11 +209,13 @@ export function drawAxes(ctx,{origin,axes},pin,inset,frame) {
         if (retreat<length) {
           tip.x -= u*retreat;
           tip.y -= v*retreat;
+          end -= retreat/Math.hypot(dx,dy);
           length -= retreat;
         }
       }
     }
-    segment(ctx,start,tip,1.9);
+    segment(ctx,axis,start,tip,Math.max(0,line.lo),end,1.9);
+    ctx.globalAlpha = opacity*(end<=axis.covered[1] ? buriedEdge : 1);
     if (length>12) {
       ctx.save();
       ctx.translate(tip.x,tip.y);
@@ -223,6 +243,7 @@ export function drawAxes(ctx,{origin,axes},pin,inset,frame) {
   }
   if (Math.abs(origin.x-frame.x)<frame.w/2 && Math.abs(origin.y-frame.y)<frame.h/2) {
     ctx.beginPath();
+    ctx.globalAlpha = opacity*buriedEdge;
     ctx.arc(origin.x,origin.y,3.6,0,2*Math.PI);
     ctx.fillStyle = "white";
     ctx.fill();
@@ -239,13 +260,16 @@ export function drawOverviewAxes(ctx,{origin,axes},radius) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold "+(size+3)+"px monospace";
-  for (const {plus,name,color} of axes) {
+  const opacity = ctx.globalAlpha;
+  for (const axis of axes) {
+    const {plus,name,color} = axis;
     const length = Math.hypot(plus.x,plus.y);
     if (length<1) continue;
     const k = Math.min(1,(radius-size-2)/length);
     const tip = {x:plus.x*k,y:plus.y*k};
-    ctx.strokeStyle = color;
-    segment(ctx,origin,tip,1.5);
+    ctx.globalAlpha = opacity;
+    segment(ctx,axis,origin,tip,0,k,1.5);
+    ctx.globalAlpha = opacity*(k<=axis.covered[1] ? buriedEdge : 1);
     badge(ctx,name,color,tip.x,tip.y,size);
   }
   ctx.restore();

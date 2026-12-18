@@ -157,8 +157,8 @@
         <h2 id="position-title">WGS 84 coordinates</h2>
         <button type="button" aria-label="Close" id="close-position"><svg><use href="#cross"/></svg></button>
       </div>
-      <label>Latitude (°)<input id="latitude" type="number" step="any" min="-90" max="90" value="40.7128" required></label>
-      <label>Longitude (°)<input id="longitude" type="number" step="any" min="-180" max="180" value="-74.006" required></label>
+      <label>Latitude (°)<input id="latitude" type="number" step="any" min="-90" max="90" required></label>
+      <label>Longitude (°)<input id="longitude" type="number" step="any" min="-180" max="180" required></label>
       <label>Ellipsoidal height (m)<input id="height" title="Ellipsoidal height in metres" type="number" step="any" min="-20000" max="60000000" value="0" required></label>
       <button type="submit" class="button primary" id="go">Apply point <svg><use href="#forward"/></svg></button>
     </form>
@@ -171,7 +171,7 @@
   </dialog>
   <template id="credits">
     <p>Globe selections use the WGS 84 ellipsoid at height zero. You can also enter an ellipsoidal height in metres. All point and address calculations run in your browser.</p>
-    <p>The eight cells share a parent cube. The blue cell contains the selected point. Near edges appear brighter than distant edges. Faces and edges fade where they pass below the surface or behind Earth.</p>
+    <p>The eight cells share a parent cube. The blue cell contains the selected point. Near edges appear brighter than distant edges. Faces, edges, axes and cell numbers fade where Earth blocks the view. The orange point stays highlighted.</p>
     <p>The red X, green Y and blue Z axes span the L0 root cube at every zoom level. They cross at Earth’s centre. Arrows show the positive directions. When the origin is out of view, the small globe shows the axis directions.</p>
     <p>At close range, a small globe shows your position and the area in view. When you zoom in, the browser requests imagery tiles for the visible area from the providers below. Image dates and coverage vary. Photos are projected onto the ellipsoid at zero height. Roofs in the photos can appear displaced from their ground footprints. Rendered with <a href="assets/three/LICENSE">Three.js</a>.</p>
     <h3>Satellite and aerial imagery</h3>
