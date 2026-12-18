@@ -53,7 +53,9 @@ The browser requests visible tiles from these providers over HTTPS, which reveal
 
 [Three.js 0.185.1](https://www.npmjs.com/package/three/v/0.185.1) renders the WGS 84 ellipsoid and wireframes in a shared ECEF coordinate system. The two minified ES modules are served locally under the [MIT license](assets/three/LICENSE), copyright © 2010–2026 three.js authors. Browsers without WebGL2 use a Canvas fallback with the same camera and cell bounds.
 
-The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) terrain by Reto Stöckli, NASA GSFC, with [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) lights by Joshua Stevens using Suomi NPP VIIRS data. The maps have a fixed resolution. At fine scales a single texture pixel can cover the view, so [latitude and longitude lines](graticule.js) provide surface references. The illumination is illustrative. [Space Grotesk](assets/Space-Grotesk-OFL.txt) is distributed under the SIL Open Font License.
+The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) terrain by Reto Stöckli, NASA GSFC, with [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) lights by Joshua Stevens using Suomi NPP VIIRS data. The maps have a fixed resolution. At fine scales a single texture pixel can cover the view, so [latitude and longitude lines](graticule.js) provide surface references. The illumination is illustrative.
+
+The portal self-hosts [Geist Sans](https://www.npmjs.com/package/geist/v/1.10.0) under the [SIL Open Font License](assets/Geist-OFL.txt). The overview diagram and offline explorer embed subsets of the same variable font. Coordinates, addresses and Morton bits use a system monospace font.
 
 ## Build and test
 
