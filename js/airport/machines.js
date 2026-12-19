@@ -51,7 +51,7 @@ function batch(build) {
   return geometry;
 }
 
-function mount(parent,key,build,material=paint) {
+export function mount(parent,key,build,material=paint) {
   if (!parts.has(key)) parts.set(key,batch(build));
   const mesh=new T.Mesh(parts.get(key),material);
   mesh.name=key;
