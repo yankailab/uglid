@@ -27,8 +27,8 @@ test("The ISS and the point explorer have separate pages with matching menus",()
   assert.match(read("explorer/index.html"),/\.\.\/explorer\.html/);
 });
 
-test("Both pages resolve their local links and assets under the GitHub Pages project path",()=>{
-  for (const page of ["index.html","explorer.html"]) {
+test("All pages resolve their local links and assets under the GitHub Pages project path",()=>{
+  for (const page of ["index.html","explorer.html","airport.html"]) {
     const html = read(page);
     assert.match(html,/href="css\/site\.css"/);
     for (const [,link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
