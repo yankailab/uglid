@@ -9,6 +9,9 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
 export function cameraControl(scene,select,updateOrbit) {
   const {canvas,camera}=scene;
   scene.screenSpaceCameraController.enableInputs=false;
+  // When jumping sites Cesium can still hold the previous location's
+  // terrain height. Use the destination DEM in render() for clearance.
+  scene.screenSpaceCameraController.enableCollisionDetection=false;
   let target,heading,pitch,range,spinning=false,frame=0;
   const pointers=new Map();
   let drag=false;
