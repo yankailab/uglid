@@ -4,6 +4,8 @@ import { setIcon } from "./view.js";
 import { createA350 } from "./airport/a350.js";
 import { createApron } from "./airport/apron.js";
 import { createCrane, createDrone } from "./airport/machines.js";
+import { createLift } from "./airport/lift.js";
+import { createSky } from "./airport/sky.js";
 import { controlCamera } from "./airport/camera.js";
 import { Inspection, period } from "./airport/traffic.js";
 import { createOverlays } from "./airport/overlays.js";
@@ -45,17 +47,17 @@ function setup() {
   sun.shadow.bias=-.00012;
   const rim=new T.DirectionalLight(0x94dbff,1.1);
   rim.position.set(40,30,-40);
-  scene.add(sun,rim);
+  scene.add(sun,rim,createSky(scene.fog.color,sun.position));
 
   const sim=new Inspection(plane);
+  const fleet=[1,2,3,4].map(createCrane).concat([1,2].map(createDrone),createLift());
   const overlays=createOverlays(scene,sim,plane);
-  const fleet=[1,2,3,4].map(createCrane).concat([1,2].map(createDrone));
-  let time=0,active=0,level=27,mode=1;
+  let time=0,active=0,level=27,showGrid=true;
   let frame=sim.sample(time),snapshot,dirty=true,playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tags=fleet.map(({group},i)=>{
     scene.add(group);
     const button=document.createElement("button");
-    button.className=i<4?"tag":"tag drone";
+    button.className=frame.units[i].base?"tag":"tag drone";
     button.textContent=frame.units[i].id;
     button.title="Follow "+frame.units[i].name;
     button.setAttribute("aria-label",button.title);
@@ -78,14 +80,21 @@ function setup() {
   function focus(i) {
     active=i;
     const target=()=>frame.units[i].head;
-    orbit.focus(target(),(i<4?27:26)*Math.max(1,.85/camera.aspect),target);
+    const fit=Math.max(1,.85/camera.aspect);
+    if(frame.units[i].id==="S01") {
+      // Look across the deck from outboard of the port engine.
+      const centre=new T.Vector3();
+      const underWing=()=>centre.copy(target()).setY(2.55);
+      orbit.focus(underWing(),12.7*Math.max(1,.70/camera.aspect),underWing,{yaw:.06,pitch:-.071});
+    } else {
+      orbit.focus(target(),(frame.units[i].base?27:26)*fit,target);
+    }
     dirty=true;
   }
   function changeLevel(n) {
     level=T.MathUtils.clamp(n,25,29);
     $("finer").disabled=level===29;
     $("coarser").disabled=level===25;
-    if(!mode) mode=1;
     dirty=true;
   }
   function toggle(run) {
@@ -104,13 +113,12 @@ function setup() {
   $("reset").onclick=orbit.reset;
   $("overhead").onclick=orbit.top;
   $("layers").onclick=()=>{
-    mode=(mode+1)%3;
+    showGrid=!showGrid;
     dirty=true;
   };
   $("replay").onclick=()=>{
     time=8.5;
     frame=sim.sample(time);
-    mode=1;
     changeLevel(27);
     toggle(true);
     orbit.reset();
@@ -160,7 +168,6 @@ function setup() {
       panel.close();
       time=2;
       frame=sim.sample(time);
-      mode=1;
       changeLevel(27);
       toggle(true);
       orbit.reset();
@@ -173,7 +180,7 @@ function setup() {
     const u=snapshot.units[active];
     openSheet(u.name+" · "+u.zone);
     add("p",u.action+" · "+count(u.cells.size)+" occupied cells at L"+level+" ("+distance(sim.display.size)+" per side).");
-    add("small",u.base?"Scanner basket centre":"Drone centre");
+    add("small",u.id==="S01"?"Lift scanner centre":u.base?"Scanner basket centre":"Drone centre");
     const b=add("button","","copy");
     const id=document.createElement("code");
     id.textContent=u.code.id;
@@ -188,7 +195,7 @@ function setup() {
     add("p",p.x.toFixed(2)+" m east · "+(-p.z).toFixed(2)+" m north · "+p.y.toFixed(2)+" m up");
     if(u.warning) {
       add("h3","Refused extension");
-      add("p","These L28 aircraft cells overlap the requested basket position. The arm stops 1.6 m before that position.");
+      add("p","The arm stops 1.6 m short of the requested position. These L28 addresses identify the overlap with the aircraft skin.");
       for(const key of sim.approach.conflict) add("code",sim.control.address(key).id).style.display="block";
     }
     add("button","Follow "+u.name,"button primary").onclick=()=>{panel.close(); focus(active)};
@@ -213,26 +220,28 @@ function setup() {
       return;
     }
     snapshot=approved;
-    overlays.refresh(snapshot,active,mode);
+    overlays.refresh(snapshot,active,showGrid);
     const unit=snapshot.units[active];
     const shown=new Set();
     for(const u of snapshot.units) for(const cell of u.cells) shown.add(cell);
-    $("counts").textContent="6 units · "+count(shown.size)+" cells";
+    $("counts").textContent=snapshot.units.length+" units · "+count(shown.size)+" cells";
     $("selected").querySelector("b").textContent=unit.id;
     $("selected").querySelector("span").textContent=unit.zone+" · "+unit.action;
     $("address").querySelector("code").textContent=unit.code.id;
     $("resolution").firstElementChild.textContent="L"+level;
     $("resolution").lastElementChild.textContent=distance(sim.display.size)+"/side";
-    $("layers").title=["Grid off · Show machine cells","Machines · Add aircraft cells","All cells · Hide grid"][mode];
-    $("layers").setAttribute("aria-pressed",mode!==0);
+    $("layers").title=showGrid?"Hide all cells":"Show all cells";
+    $("layers").setAttribute("aria-pressed",showGrid);
     $("layers").setAttribute("aria-label",$("layers").title);
     tags.forEach((b,i)=>{
       b.setAttribute("aria-pressed",i===active);
       b.classList.toggle("warning",!!snapshot.units[i].warning);
     });
     const {t,warning,withdrawing,lift}=snapshot;
-    if(warning) notice("C01 · Safety stop",sim.approach.conflict.length+" fuselage cells block the next move.",true);
-    else if(withdrawing) notice("C01 · Retracting","The other five units continue scanning.");
+    if(warning) {
+      const n=sim.approach.conflict.length;
+      notice("C01 · Safety stop",n===1?"One fuselage cell blocks the next move.":n+" fuselage cells block the next move.",true);
+    } else if(withdrawing) notice("C01 · Retracting","The other units continue scanning.");
     else if(t>=8.5&&t<13) notice("C01 · Approach","Checking the next boom position…",true);
     else if(lift>.1) notice("D02 · Crossing reserved","Flying "+lift.toFixed(1)+" m higher to clear D01.");
     else notice();
@@ -247,7 +256,9 @@ function setup() {
     const close=camera.position.distanceTo(frame.units[active].head)<39;
     tags.forEach((b,i)=>{
       const unit=frame.units[i];
-      anchor.copy(unit.head).project(camera);
+      anchor.copy(unit.head);
+      if(close&&unit.id==="S01") anchor.y=4.95;
+      anchor.project(camera);
       const x=Math.round((1+anchor.x)*width/2);
       const y=Math.round((1-anchor.y)*height/2);
       const stem=Math.round(T.MathUtils.clamp(2.7*height*camera.zoom/camera.position.distanceTo(unit.head),15,84));

@@ -39,6 +39,38 @@ export class StandGrid {
       .sub(this.shift).multiplyScalar(this.size).applyMatrix4(inverse);
   }
 
+  // Each corner owns the edges extending along the positive ECEF axes.
+  // Merge the three direction bits so neighbouring cells share one stroke.
+  edges(keys,buffer) {
+    const x=1<<20,y=1<<10,z=1;
+    const starts=new Map();
+    function add(key,mask) {
+      starts.set(key,(starts.get(key)??0)|mask);
+    }
+    for(const k of keys) {
+      add(k,7);
+      add(k+x,6); add(k+y,5); add(k+z,3);
+      add(k+y+z,1); add(k+x+z,2); add(k+x+y,4);
+    }
+    const vertices=starts.size*6;
+    if(!buffer || buffer.length<vertices*3) {
+      buffer=new Float32Array(3*2**Math.ceil(Math.log2(Math.max(32,vertices))));
+    }
+    let used=0;
+    function vertex(i,j,k) {
+      buffer[used++]=i;
+      buffer[used++]=j;
+      buffer[used++]=k;
+    }
+    for(const [key,mask] of starts) {
+      const i=(key>>>20)-512, j=((key>>>10)&1023)-512, k=(key&1023)-512;
+      if(mask&1) { vertex(i,j,k); vertex(i+1,j,k); }
+      if(mask&2) { vertex(i,j,k); vertex(i,j+1,k); }
+      if(mask&4) { vertex(i,j,k); vertex(i,j,k+1); }
+    }
+    return {buffer,used};
+  }
+
   address(key) {
     let code=this.addresses.get(key);
     if (!code) {
@@ -79,6 +111,12 @@ export class StandGrid {
     if (!base) {
       // Include the rotor disc and the underslung camera.
       return this.box(set,head,[1.32+margin,.63+margin,1.32+margin]);
+    }
+    if(unit.id==="S01") {
+      // Cover the moving deck, scissors and sensor mast down to the tyres.
+      const height=head.y+.18;
+      return this.box(set,base.clone().addScaledVector(Y,height/2),
+        [1.3+margin,height/2+margin,.77+margin]);
     }
     this.box(set,base.clone().addScaledVector(Y,.91),[2.24+margin,.91+margin,1.22+margin]);
     const pivot=base.clone().addScaledVector(Y,1.65);

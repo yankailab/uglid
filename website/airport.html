@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
-  <meta name="description" content="Explore a simulated Airbus A350-900 inspection. See how four robotic cranes and two drones share UGLID occupancy cells to avoid collisions.">
+  <meta name="description" content="Explore a simulated Airbus A350-900 inspection. See how four robotic cranes, a scissor lift and two drones share UGLID occupancy cells to avoid collisions.">
   <title>Automated MRO · UGLID</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/mark.svg">
   <link rel="preload" as="font" href="assets/fonts/geist-sans.woff2" type="font/woff2" crossorigin>
@@ -55,7 +55,7 @@
         <button id="coarser" title="Coarser UGLID cells" aria-label="Coarser UGLID cells"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
         <span id="resolution"><strong>L27</strong><span>1 m/side</span></span>
         <span class="divider"></span>
-        <button id="layers" aria-label="Grid layers" title="Grid layers" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
+        <button id="layers" aria-label="Hide all cells" title="Hide all cells" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
         <button id="overhead" aria-label="Overhead view" title="Overhead view"><svg viewBox="0 0 24 24"><path d="M11 3q1-2 2 0l.7 5 8 5v2l-8-2.2-.3 5.2 2.6 2v1.5l-4-1-4 1V20l2.6-2-.3-5.2L2 15v-2l8.3-5Z"/></svg></button>
         <button id="reset" aria-label="Reset camera" title="Reset camera (Home)"><svg><use href="assets/images/icons.svg#reset-view"/></svg></button>
         <button id="full" aria-label="Full screen" title="Full screen" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
@@ -71,18 +71,20 @@
     </div>
   </dialog>
   <template id="about">
-    <p>Four robotic cranes and two inspection drones share the airspace around an A350-900. This simulation explores how UGLID could coordinate aircraft maintenance, repair and overhaul (MRO).</p>
+    <p>Four robotic cranes, a scissor lift and two inspection drones share the airspace around an A350-900. This simulation explores how UGLID could coordinate aircraft maintenance, repair and overhaul (MRO).</p>
     <h3>Watch a safety stop</h3>
-    <p>Choose <strong>Replay near miss</strong>. Crane 01 requests space already occupied by the fuselage. The grid marks the refused path in red. The boom stops short and retracts while the other machines keep working.</p>
+    <p>Choose <strong>Replay near miss</strong>. Crane 01 requests space already occupied by the fuselage. Only the L28 cells shared by the requested basket position and the aircraft turn red. The boom stops short and retracts while the other machines keep working.</p>
+    <h3>Inspect the underside</h3>
+    <p>Select <strong>S01</strong> for a view under the port wing beside the engine. The scissor lift raises its scanner at each inspection point and lowers the deck before moving.</p>
     <h3>Share the crossing</h3>
     <p>Drone 01 surveys the crown. Drone 02 crosses its path twice per cycle. The scheduler checks future cells and chooses the smallest tested climb that lets both fly without waiting. Select <strong>Fleet simulation</strong> to follow a unit.</p>
     <h3>Explore the grid</h3>
-    <p>Blue cells cover the crane envelopes. Mint cells cover the drones. The bright cube marks the selected sensor or drone reference point. Select its UGLID to inspect the address.</p>
-    <p>Use + and − to change the displayed level. The layers button cycles through machines, machines with the aircraft skin, and no grid. Collision checks stay at L28 (50 cm). The in-browser store uses Earth-fixed UGLID addresses at an illustrative Hong Kong airport location.</p>
+    <p>Blue cells cover the aircraft skin, cranes and lift. Mint cells cover the drones. The bright cube marks the selected sensor or drone reference point. Select its UGLID to inspect the address.</p>
+    <p>Use + and − to change the displayed level. The layers button hides or shows all cells together. Collision checks stay at L28 (50 cm). The in-browser store uses Earth-fixed UGLID addresses at an illustrative Hong Kong airport location.</p>
     <h3>Camera</h3>
     <p>Drag to orbit. Shift-drag, right-drag or use two fingers to pan. Scroll or pinch to zoom. Select a machine to follow it. Press Home to reset or Space to pause.</p>
     <h3>About the model</h3>
-    <p>This is a fictional, dimensioned visualization with simulated scans, simplified equipment envelopes and a local occupancy database. It is unsuitable for operational clearances or live machine control. Rendered with <a href="js/vendor/three/LICENSE">Three.js</a> and <a href="assets/fonts/Geist-OFL.txt">Geist Sans</a>.</p>
+    <p>The A350-900 uses cross-sections adapted from an A350F CAD model. Scans, equipment envelopes and the shared occupancy database are simulated locally. It is unsuitable for operational clearances or live machine control. Rendered with <a href="js/vendor/three/LICENSE">Three.js</a> and <a href="assets/fonts/Geist-OFL.txt">Geist Sans</a>.</p>
   </template>
 </body>
 </html>

@@ -2,57 +2,56 @@ import * as T from "../vendor/three/three.module.min.js";
 import { rotation } from "./grid.js";
 
 const axes=rotation.clone().transpose();
-const corners=new T.EdgesGeometry(new T.BoxGeometry()).attributes.position;
-const v=new T.Vector3();
 
-// One line draw per machine, whether it covers ten cells or ten thousand.
-// The center attributes stay in stand coordinates. Only edge offsets rotate.
+// One draw per grid. Shared edges are drawn once, allowing a stronger
+// stroke without dark seams where several neighbours meet. Reduce opacity
+// gradually when an entire cell projects to just a few pixels.
 function wireCells(parent) {
-  const geometry=new T.InstancedBufferGeometry();
-  geometry.setAttribute("position",corners);
+  const geometry=new T.BufferGeometry();
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{frame:{value:new T.Matrix3().setFromMatrix4(axes)},side:{value:1},
-      tint:{value:new T.Color()},alpha:{value:1}},
+    uniforms:{side:{value:1},tint:{value:new T.Color()},alpha:{value:1}},
     vertexShader:`
-      uniform mat3 frame;
       uniform float side;
-      attribute vec3 cell;
+      varying float coverage;
       void main() {
-        vec3 p=cell+frame*position*side;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        float span=side*projectionMatrix[1][1]/max(1.,-mv.z);
+        coverage=.27+.73*smoothstep(.008,.09,span);
+        gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`
       uniform vec3 tint;
       uniform float alpha;
+      varying float coverage;
       void main() {
-        gl_FragColor=vec4(tint,alpha);
+        gl_FragColor=vec4(tint,alpha*coverage);
         #include <colorspace_fragment>
       }`
   });
   const mesh=new T.LineSegments(geometry,material);
+  mesh.rotation.setFromRotationMatrix(axes);
   mesh.frustumCulled=false;
   mesh.renderOrder=2;
-  mesh.visible=false;
   parent.add(mesh);
-  let attr;
-  return {mesh,fill(grid,keys,color,opacity) {
-    if(!attr || attr.count<keys.size) {
-      if(attr) geometry.dispose();
-      const capacity=2**Math.ceil(Math.log2(Math.max(32,keys.size)));
-      attr=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3);
-      attr.setUsage(T.DynamicDrawUsage);
-      geometry.setAttribute("cell",attr);
+  let position;
+  return (grid,keys,color,opacity)=>{
+    const {buffer,used}=grid.edges(keys,position?.array);
+    if(position?.array!==buffer) {
+      if(position) geometry.dispose();
+      position=new T.BufferAttribute(buffer,3).setUsage(T.DynamicDrawUsage);
+      geometry.setAttribute("position",position);
     }
-    let n=0;
-    for(const key of keys) grid.center(key,v).toArray(attr.array,n++*3);
-    attr.needsUpdate=true;
-    geometry.instanceCount=n;
+    position.clearUpdateRanges();
+    position.addUpdateRange(0,used);
+    position.needsUpdate=true;
+    geometry.setDrawRange(0,used/3);
+    mesh.position.copy(grid.shift).multiplyScalar(-grid.size).applyMatrix4(axes);
+    mesh.scale.setScalar(grid.size);
     material.uniforms.side.value=grid.size;
     material.uniforms.tint.value.setHex(color);
     material.uniforms.alpha.value=opacity;
-    mesh.visible=!!n;
-  }};
+  };
 }
 
 function locator(parent,color) {
@@ -95,11 +94,11 @@ function sensor(parent,simulation,i) {
     return end;
   }
   return (unit,t)=>{
-    const color=unit.warning?0xff5134:unit.base?0x1fffd2:0x4edfff;
+    const color=unit.base?0x1fffd2:0x4edfff;
     for(const o of group.children) o.material.color.setHex(color);
     const {head,target}=unit;
     const sweep=Math.sin(t*2.6+i*3.7);
-    const axis=Math.abs(target.z-head.z)>2?"y":"z";
+    const axis=unit.id==="S01"?"x":Math.abs(target.z-head.z)>2?"y":"z";
     const a=target.clone(), b=target.clone();
     a[axis]-=unit.base?1.1:2.1;
     b[axis]+=unit.base?1.1:2.1;
@@ -116,46 +115,47 @@ function sensor(parent,simulation,i) {
 
 export function createOverlays(parent,sim,plane) {
   const group=new T.Group();
+  group.name="Occupancy grid";
   parent.add(group);
-  const fleet=Array.from({length:6},(_,i)=>({wire:wireCells(group),scan:sensor(parent,sim,i)}));
+  const fleet=sim.sample(0).units.map((_,i)=>({wire:wireCells(group),scan:sensor(parent,sim,i)}));
   const air=wireCells(group), chosen=locator(group,0xcaffff);
+  // The warning is the precise L28 intersection used by the interlock,
+  // even when the surrounding grid is displayed at another resolution.
   const danger=new T.Group();
-  parent.add(danger);
-  const projected=locator(danger,0xff5941);
-  projected.position.copy(sim.approach.proposed);
-  projected.rotation.set(0,0,0);
-  projected.scale.set(2,1.64,1.64);
+  danger.name="Refused cells";
+  group.add(danger);
   for(const key of sim.approach.conflict) {
-    const cell=locator(danger,0xff3b1f);
+    const cell=locator(danger,0xff2817);
     cell.scale.setScalar(sim.control.size);
     sim.control.center(key,cell.position);
-    cell.children[0].material.opacity=.76;
+    for(const part of cell.children) {
+      part.renderOrder=4;
+      part.material.transparent=true;
+      part.material.depthWrite=false;
+    }
   }
-  const corridor=wireCells(danger);
-  corridor.fill(sim.control,sim.control.box(new Set(),sim.approach.proposed,[1,.82,.82]),0xff6545,.26);
   let airLevel;
   return {
-    refresh(snapshot,selected,mode) {
+    refresh(snapshot,selected,showGrid) {
+      group.visible=showGrid;
+      if(!showGrid) return;
       const g=sim.display;
-      group.visible=mode!==0;
-      if (!group.visible) return;
-      if(mode===2 && airLevel!==g.level) {
+      if(airLevel!==g.level) {
         const shell=g===sim.control?sim.aircraft:g.aircraft(plane);
-        air.fill(g,shell,0x43cfff,.11);
+        air(g,shell,0x008bc8,.55);
         airLevel=g.level;
       }
-      air.mesh.visible=mode===2;
       snapshot.units.forEach((u,i)=>{
-        const opacity=[.22,.145,.078,.042,.028][g.level-25];
-        fleet[i].wire.fill(g,u.cells,u.warning?0xff7846:u.base?0x36d5ff:0x4dffdc,
-          (i===selected?1.5:1)*opacity);
+        fleet[i].wire(g,u.cells,u.base?0x36d5ff:0x4dffdc,i===selected ? .92 : .76);
       });
       chosen.scale.setScalar(g.size);
       g.center(g.key(snapshot.units[selected].head),chosen.position);
     },
     draw({units,warning},time) {
       danger.visible=warning;
-      projected.children[0].material.opacity=.24+.15*Math.sin(time*8);
+      if(warning) {
+        for(const cell of danger.children) cell.children[0].material.opacity=.82+.14*Math.sin(time*8);
+      }
       fleet.forEach(({scan},i)=>scan(units[i],time));
     }
   };

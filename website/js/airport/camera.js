@@ -2,7 +2,7 @@ import * as T from "../vendor/three/three.module.min.js";
 
 const clamp = T.MathUtils.clamp;
 const bearing = Math.atan2(-55,80);
-const elevation = Math.atan2(38,Math.hypot(55,80));
+const elevation = .174;
 const overhead = Math.PI/2 - 1e-4;
 
 // Orbit a point on the stand, with a responsive home view and a plan view.
@@ -30,7 +30,8 @@ export function controlCamera(camera,canvas,onPick) {
     pitch = overhead;
     framing = "top";
   }
-  function focus(point,metres = 22,tracker = null) {
+  function focus(point,metres = 22,tracker = null,view = null) {
+    if(view) { yaw=view.yaw; pitch=view.pitch; }
     autoAngle=false;
     follow=tracker;
     target.copy(point);
@@ -46,7 +47,7 @@ export function controlCamera(camera,canvas,onPick) {
     // Include the depth of the nearer wingtip in the perspective fit.
     const narrow = T.MathUtils.smoothstep(1/camera.aspect,.9,1.65);
     if (autoAngle) {
-      pitch=elevation+narrow*.44;
+      pitch=elevation+narrow*.637;
       yaw=bearing-narrow*.22;
     }
     if (framing==="home") distance = Math.max(91,19+(124-6*narrow)/camera.aspect,132/camera.aspect);
@@ -113,7 +114,7 @@ export function controlCamera(camera,canvas,onPick) {
       const step = Math.PI/Math.min(canvas.clientWidth,canvas.clientHeight);
       autoAngle=false;
       yaw -= step*dx;
-      pitch = clamp(pitch+step*dy,.03,overhead);
+      pitch = clamp(pitch+step*dy,-.45,overhead);
     }
     fingers.set(e.pointerId,e);
   });
