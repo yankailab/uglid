@@ -51,6 +51,28 @@ test("The parked 787-9 has full-scale dimensions and a wing below each suspended
   }
 });
 
+test("The 787 side windows have a sloping aft edge and a bevel into the sill",()=>{
+  const glass=plane.getObjectByName("Cockpit glass");
+  const ray=new Raycaster();
+  for(const side of [-1,1]) {
+    const hull=plane.getObjectByName("Fuselage "+side);
+    function paneAt(x,y) {
+      ray.set(new Vector3(x,y,3*side),new Vector3(0,0,-side));
+      return ray.intersectObjects([glass,hull])[0]?.object===glass;
+    }
+    // Bracket the aft boundary at five heights in Boeing's side view.
+    // The rearmost point is above the sill and below the upper shoulder.
+    for(const [y,x] of [[5.18,-28.33],[5.26,-28.16],[5.38,-28.02],
+      [5.65,-28.09],[5.80,-28.30]]) {
+      assert.ok(paneAt(x-.04,y),"Missing glass at "+[side,x,y]);
+      assert.ok(!paneAt(x+.04,y),"Pane extends past "+[side,x,y]);
+    }
+    assert.ok(paneAt(-29.30,5.55));   // windscreen
+    assert.ok(!paneAt(-28.99,5.55));  // pillar
+    assert.ok(paneAt(-28.70,5.55));   // side light
+  }
+});
+
 test("Moving deck meshes, sensors and hoist lines stay inside their reservations",()=>{
   const p=new Vector3();
   for(const seconds of [0,10,22]) {
