@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "../js/vendor/three/three.module.min.js";
+import { createCells } from "../js/journey/cells.js";
+import { cellHierarchy, cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
+
+const V=T.Vector3;
+const transform=new T.Matrix4().makeRotationFromEuler(new T.Euler(.27,1.17,-.47))
+  .setPosition(...wgs84ToECEF(22.308,113.918,8));
+
+test("Journey wires remain Earth-fixed from the airport to a submillimetre tool",()=>{
+  const grid=createCells(transform);
+  const focus=new V(-8.94,2.65,11.8623);
+  const anchor=focus.clone().applyMatrix4(transform);
+  for (const level of [14,21,27,33,38]) {
+    const {center}=grid.draw({level,focus});
+    const id=fromECEF(...anchor.toArray(),level).id;
+    const expected=new V(...cellHierarchy(id).at(-1).center);
+    assert.ok(center.clone().applyMatrix4(transform).distanceTo(expected)<1e-8);
+    grid.group.updateMatrixWorld();
+    const world=transform.clone().multiply(grid.group.matrixWorld);
+    const lo=new V().applyMatrix4(world);
+    assert.ok(lo.distanceTo(expected.clone().addScalar(-cellSize(level)/2))<1e-8);
+    for (const unit of [new V(1,0,0),new V(0,1,0),new V(0,0,1)]) {
+      const actual=unit.clone().applyMatrix4(world).sub(lo);
+      assert.ok(actual.distanceTo(unit.multiplyScalar(cellSize(level)))<1e-8);
+    }
+  }
+});
+
+test("Long tapered faces cover interior cells and shared edges are emitted only once",()=>{
+  const grid=createCells(new T.Matrix4());
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute("position",new T.Float32BufferAttribute([
+    1.1,.25,.5,4.2,.25,.5,3.2,.75,.5
+  ],3));
+  const object=new T.Mesh(geometry);
+  const targets=[{object},{object,moving:true}];
+  const {count}=grid.draw({level:27,focus:new V(.5,.5,.5),targets});
+  assert.equal(count,5); // selected, then four across the triangle
+  const wire=grid.group.children.find(o=>o.isLineSegments && o.geometry.getAttribute("color"));
+  assert.equal(wire.geometry.drawRange.count,(4*12-3*4)*2);
+  grid.clear();
+  assert.equal(grid.group.visible,false);
+  assert.equal(wire.geometry.drawRange.count,0);
+});
+
+test("Moving and instanced meshes use their latest pose and disappear outside the focus",()=>{
+  const grid=createCells(new T.Matrix4());
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(.25,.25,.25),new T.MeshBasicMaterial(),2);
+  mesh.setMatrixAt(0,new T.Matrix4().makeTranslation(.5,.5,.5));
+  mesh.setMatrixAt(1,new T.Matrix4().makeTranslation(.5,1.5,.5));
+  const object=new T.Group();
+  object.add(mesh);
+  const args={level:27,focus:new V(.5,.5,.5),targets:[{object,moving:true}]};
+  assert.equal(grid.draw(args).count,2);
+  object.position.x=5;
+  assert.equal(grid.draw(args).count,3);
+  object.position.x=50;
+  assert.equal(grid.draw(args).count,1);
+  object.position.x=1;
+  mesh.visible=false;
+  assert.equal(grid.draw(args).count,1);
+});
