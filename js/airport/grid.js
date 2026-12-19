@@ -1,0 +1,127 @@
+// A local window into the Draft 1.3 ECEF grid. Local X is east, Y is up,
+// Z is south. The stand anchor is illustrative, not a surveyed position.
+import { Box3, Matrix4, Triangle, Vector3 } from "../vendor/three/three.module.min.js";
+import { cellSize, fromECEF, wgs84ToECEF } from "../uglid.js";
+
+const lat=22.308, lon=113.918, rad=Math.PI/180;
+const origin=new Vector3(...wgs84ToECEF(lat,lon,8));
+const east=new Vector3(-Math.sin(lon*rad),Math.cos(lon*rad),0);
+const up=new Vector3(Math.cos(lat*rad)*Math.cos(lon*rad),Math.cos(lat*rad)*Math.sin(lon*rad),Math.sin(lat*rad));
+export const rotation=new Matrix4().makeBasis(east,up,east.clone().cross(up));
+const inverse=rotation.clone().transpose();
+const X=new Vector3(1,0,0), Y=new Vector3(0,1,0), Z=new Vector3(0,0,1);
+
+// Small signed offsets from the ECEF cell at the stand fit in 10 bits per
+// axis. These local array indices only apply within a single grid instance.
+const index=(i,j,k)=>((i+512)<<20)|((j+512)<<10)|(k+512);
+
+export class StandGrid {
+  constructor(level) {
+    if (level<25 || level>29) throw new RangeError("Stand grid supports L25–L29");
+    this.level=level;
+    this.size=cellSize(level);
+    this.offset=origin.clone().divideScalar(this.size).floor();
+    this.shift=origin.clone().divideScalar(this.size).sub(this.offset);
+    this.addresses=new Map();
+  }
+
+  project(p) {
+    return p.clone().applyMatrix4(rotation).divideScalar(this.size).add(this.shift);
+  }
+
+  key(p) {
+    const v=this.project(p).floor();
+    return index(v.x,v.y,v.z);
+  }
+
+  center(key,target=new Vector3()) {
+    return target.set((key>>>20)-511.5,((key>>>10)&1023)-511.5,(key&1023)-511.5)
+      .sub(this.shift).multiplyScalar(this.size).applyMatrix4(inverse);
+  }
+
+  address(key) {
+    let code=this.addresses.get(key);
+    if (!code) {
+      const p=this.center(key).applyMatrix4(rotation).add(origin);
+      code=fromECEF(p.x,p.y,p.z,this.level);
+      this.addresses.set(key,code);
+    }
+    return code;
+  }
+
+  // Rasterize an oriented equipment envelope. The three grid axes and
+  // three body axes reject disjoint cells. Corner contacts are conservative.
+  box(set,point,half,axes=[X,Y,Z]) {
+    const c=this.project(point);
+    const [a,b,d]=axes.map(v=>v.clone().applyMatrix4(rotation));
+    const [u,v,w]=half.map(h=>h/this.size);
+    const radius=k=>Math.abs(a[k])*u+Math.abs(b[k])*v+Math.abs(d[k])*w;
+    const rx=radius("x"), ry=radius("y"), rz=radius("z");
+    const extent=p=>(Math.abs(p.x)+Math.abs(p.y)+Math.abs(p.z))*.5;
+    const au=u+extent(a), bv=v+extent(b), dw=w+extent(d);
+    for(let i=Math.floor(c.x-rx);i<=Math.floor(c.x+rx);i++) {
+      const x=i+.5-c.x;
+      for(let j=Math.floor(c.y-ry);j<=Math.floor(c.y+ry);j++) {
+        const y=j+.5-c.y;
+        for(let k=Math.floor(c.z-rz);k<=Math.floor(c.z+rz);k++) {
+          const z=k+.5-c.z;
+          if(Math.abs(a.x*x+a.y*y+a.z*z)<=au &&
+             Math.abs(b.x*x+b.y*y+b.z*z)<=bv &&
+             Math.abs(d.x*x+d.y*y+d.z*z)<=dw) set.add(index(i,j,k));
+        }
+      }
+    }
+    return set;
+  }
+
+  machine(unit,margin=0,set=new Set()) {
+    const {base,head}=unit;
+    if (!base) {
+      // Include the rotor disc and the underslung camera.
+      return this.box(set,head,[1.32+margin,.63+margin,1.32+margin]);
+    }
+    this.box(set,base.clone().addScaledVector(Y,.91),[2.24+margin,.91+margin,1.22+margin]);
+    const pivot=base.clone().addScaledVector(Y,1.65);
+    const forward=head.clone().sub(pivot).normalize();
+    const across=Y.clone().cross(forward).normalize();
+    const horizontal=across.clone().cross(Y);
+    this.box(set,pivot.clone().addScaledVector(horizontal,-.57),[.81+margin,.59+margin,.75+margin],[across,Y,horizontal]);
+    this.box(set,head,[1+margin,.82+margin,.82+margin],[across,Y,horizontal]);
+    const axes=[across,forward.clone().cross(across),forward];
+    // Short segments keep the candidate volume tight on steep booms.
+    const length=pivot.distanceTo(head), steps=Math.ceil(length/2);
+    for(let i=0;i<steps;i++) {
+      const mid=pivot.clone().lerp(head,(i+.5)/steps);
+      this.box(set,mid,[.57+margin,.62+margin,length/(2*steps)+margin],axes);
+    }
+    return set;
+  }
+
+  // Index the actual aircraft skin once. A triangle with any extent
+  // across several cells is tested against each candidate cube.
+  aircraft(group) {
+    const occupied=new Set(), tri=new Triangle(), cell=new Box3(), bounds=new Box3();
+    group.updateMatrixWorld(true);
+    group.traverseVisible(mesh=>{
+      if(!mesh.isMesh) return;
+      const {attributes:{position},index:indices}=mesh.geometry;
+      const vertices=Array.from({length:position.count},(_,i)=>
+        this.project(new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld)));
+      const vertex=i=>vertices[indices?indices.getX(i):i];
+      for(let t=0;t<(indices?.count??position.count);t+=3) {
+        tri.set(vertex(t),vertex(t+1),vertex(t+2));
+        bounds.makeEmpty().expandByPoint(tri.a).expandByPoint(tri.b).expandByPoint(tri.c);
+        const {min,max}=bounds;
+        min.floor(); max.floor();
+        for(let i=min.x;i<=max.x;i++) for(let j=min.y;j<=max.y;j++) for(let k=min.z;k<=max.z;k++) {
+          const key=index(i,j,k);
+          if(occupied.has(key)) continue;
+          cell.min.set(i,j,k);
+          cell.max.set(i+1,j+1,k+1);
+          if(cell.intersectsTriangle(tri)) occupied.add(key);
+        }
+      }
+    });
+    return occupied;
+  }
+}
