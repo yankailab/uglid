@@ -1,3 +1,11 @@
+# Orbit and model credits
+
+Earth imagery comes from NASA Earth Observatory, [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) by Reto Stöckli, NASA / GSFC, and [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) by Joshua Stevens, Suomi NPP VIIRS.
+
+[Three.js](../../js/vendor/three/LICENSE) renders an optimized [NASA / VTAD International Space Station model](https://science.nasa.gov/resource/international-space-station-3d-model/) in an illustrative attitude. The model represents an earlier configuration. It is enlarged at a distance for readability. Occupied cells are calculated at its actual scale. See the [meshoptimizer license](../../js/vendor/iss/meshoptimizer-LICENSE.txt).
+
+The station centre is estimated using [CelesTrak orbital elements](https://celestrak.org/NORAD/documentation/gp-data-formats.php) and [satellite.js](https://github.com/shashwatak/satellite-js) ([MIT license](../../js/vendor/satellite/LICENSE)). The dashed line shows the previous half orbit, the solid line the predicted next half. If the most recent available elements are more than 72 hours old, the journey shows an orbital replay near their epoch. The airport operations and robot repair are illustrative. The size of a UGLID cell describes address precision. Actual positional accuracy can vary.
+
 # Pearl River Delta backdrop
 
 The four satellite mosaics use [EOxCloudless](https://cloudless.eox.at/) by [EOX IT Services GmbH](https://maps.eox.at/), containing modified Copernicus Sentinel data 2016. They are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The underlying imagery predates the airport’s third runway. The separately modelled present-day airfield is illustrative.

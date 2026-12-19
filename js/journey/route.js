@@ -43,10 +43,9 @@ function interpolate(keys,t) {
     dt*f*(1-f)*((1-f)*slope(i,j+1)-f*slope(i+1,j+1)));
 }
 
-// The second departure on the way out travels forward too. Its roll begins
-// beyond the camera, and the two flights exchange places out of sight.
-export function departure(t,returning) {
-  const dt=returning ? 27-t : t-27;
+// Runway roll and rotation about the main gear, then the climb.
+export function departure(t) {
+  const dt=t-27;
   const climb=clamp(dt,0,4);
   const y=1.85*climb*climb+14.8*Math.max(0,dt-4);
   const z=-270+78*dt+.62*Math.min(dt,0)**2;
@@ -75,22 +74,11 @@ const anchors=[
   [41.6,-116,7,10],[44,-73,8,10],[46.4,-35,7,6],[48.4,-19,6,4],
   [50.5,-14,4.7,6.7],[53.4,-8.9,2.8,12.85],
 ];
-export function itinerary(t,returning,tip) {
+export function itinerary(t,tip) {
   const [depth,bearing,altitude]=interpolate(lens,t);
   const target=new V(...interpolate(anchors,t));
   const tracking=blend(t,18.8,23)*(1-blend(t,29.5,33.7));
-  if (tracking) target.lerp(departure(t,returning).position.add(new V(0,5.6,0)),tracking);
+  if (tracking) target.lerp(departure(t).position.add(new V(0,5.6,0)),tracking);
   if (tip) target.lerp(tip,blend(t,52.2,56.1));
   return {depth,target,yaw:bearing*radians,elevation:altitude*radians};
 }
-
-export const chapters=[
-  [0,1,"Earth orbit","International Space Station"],
-  [8.4,12.3,"South China coast","Pearl River Delta"],
-  [15.8,18.5,"Hong Kong · HKG","Chek Lap Kok"],
-  [21,27.8,"Runway 25L","A350 departure"],
-  [32.2,37.6,"Apron · Stand 01","A350 inspection"],
-  [43.2,48.5,"Hangar 02","Boeing 787-9"],
-  [51.4,55.7,"Engine nacelle","Robotic repair"],
-  [59.4,64.1,"End effector","Fastener installation"],
-];

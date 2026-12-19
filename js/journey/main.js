@@ -1,277 +1,156 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { initialOrbit, loadOrbit } from "../orbit.js";
-import { cellSize, ecefToWGS84, fromECEF } from "../uglid.js";
-import { resizeCanvas, setIcon, splitAt, watchStars } from "../view.js";
-import { details } from "../ui.js";
-import { spinLongitude } from "../hero.js";
+import { cellSize, fromECEF } from "../uglid.js";
+import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
-import { blend, chapters, clamp, duration, itinerary, lat, lon, localToECEF, origin, radians } from "./route.js";
-import { freeCamera } from "./controls.js";
+import { airportEntry, flyby, orbitDuration } from "./flyby.js";
+import { blend, duration, itinerary, lat, lon, localToECEF, origin, radians } from "./route.js";
 
 const $=id=>document.getElementById(id);
 const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
-const label=$("iss-label"), name=label.querySelector("strong"), address=label.querySelector("code");
-const heading=document.querySelector(".hero-heading"), shade=document.querySelector(".shade");
-const play=$("play"), full=$("hero-full"), slider=$("journey-time"), halo=$("hero-halo");
-const plus=$("hero-in"),minus=$("hero-out"),chapter=$("chapter");
+const address=$("focus-cell").querySelector("code"), halo=$("hero-halo");
+const heading=document.querySelector(".hero-heading");
 const mix=(a,b,t)=>a+(b-a)*t;
-const phoneLayout=matchMedia("(max-width:550px) and (orientation:portrait)");
+const cycle=orbitDuration+duration-airportEntry;
 const renderer=new T.WebGLRenderer({canvas:$("hero-planet"),alpha:true,antialias:true,powerPreference:"high-performance"});
 renderer.autoClear=false;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 const drawSpace=createSpace(renderer);
-let orbit=initialOrbit(), startLon, startLat, screen, ground, loading, failure=false;
-let sample, last, clock=0, playing=true, showGrid=true, easing=0, lastChapter;
-let dirty=true, still=false;
-const controls=freeCamera(scene,overlay,label,()=>pause());
+let orbit=initialOrbit(), pending, startLon, startLat, screen, ground, loading;
+let last, clock=0, lastShot, previousLevel;
 
+// Apply a new set of orbital elements at the start of a pass, where a
+// change of orbit cannot displace the station in a close-up.
 function refresh() {
   loadOrbit().then(next=>{
-    if (next.epoch!==orbit.epoch || next.source!==orbit.source) orbit=next;
+    if (next.epoch!==orbit.epoch || next.source!==orbit.source) {
+      pending=next;
+      if (clock<2) align();
+    }
   });
+}
+function align() {
+  if (pending) { orbit=pending; pending=null }
+  const [x,y,z]=orbit.at(orbit.time(Date.now())).xyz;
+  startLon=Math.atan2(y,x)-53*radians;
+  startLat=(z<0?-21:21)*radians;
+  startLon=lon+Math.atan2(Math.sin(startLon-lon),Math.cos(startLon-lon));
 }
 function prepare() {
   loading ??= import("./ground.js").then(module=>module.createGround()).then(world=>{
     ground=world;
-    dirty=true;
     $("loading").hidden=true;
   }).catch(error=>{
-    failure=true;
-    pause();
     console.error(error);
     $("loading").textContent="Airport data unavailable. Reload to retry.";
     $("loading").hidden=false;
   });
 }
-function align() {
-  const [x,y,z]=orbit.at(orbit.time(Date.now())).xyz;
-  startLon=Math.atan2(y,x)-53*radians;
-  startLat=(z<0?-21:21)*radians;
-  // Choose one arc for a full pass, including when crossing the date line.
-  startLon=lon+Math.atan2(Math.sin(startLon-lon),Math.cos(startLon-lon));
-}
+
+// Keep the original home framing for the greeting, then compose the
+// subject beside the title. The same focal point drives both projections.
 function resize() {
-  dirty=true;
   const map=scene.getBoundingClientRect(),safe=framing.getBoundingClientRect();
   const w=scene.clientWidth,h=scene.clientHeight;
-  const frame={w:safe.width,h:safe.height,
+  if (!w || !h) return;
+  const opening={w:safe.width,h:safe.height,
     x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
-  const copy=heading.getBoundingClientRect();
-  const stacked=copy.height>0 && safe.bottom<=copy.top;
-  if (copy.height && !stacked) {
-    frame.heading={right:heading.firstElementChild.getBoundingClientRect().right-map.left+10,
-      top:copy.top-map.top-10,bottom:copy.bottom-map.top+10};
+  const title=heading.firstElementChild.getBoundingClientRect();
+  const portrait=matchMedia("(orientation:portrait)").matches;
+  if (!portrait) {
+    opening.heading={right:title.right-map.left+10,top:title.top-map.top-10,
+      bottom:heading.getBoundingClientRect().bottom-map.top+10};
   }
-  const phone=phoneLayout.matches || stacked;
-  screen={w,h,frame,phone,ctx:resizeCanvas(overlay,w,h),
-    labelBottom:phone ? $("hero-tools").getBoundingClientRect().top-map.top-10 : null};
+  const fit=portrait ? .91 : .79+.11*blend(w/h,1.25,2.2);
+  const subject={x:portrait?w/2:w*.626,y:portrait?opening.y:h*.5,w:w*fit,h:h*fit};
+  screen={w,h,opening,subject,ctx:resizeCanvas(overlay,w,h)};
   renderer.setSize(w,h,false);
 }
-function title(button,text) {
-  button.title=text;
-  button.setAttribute("aria-label",text);
-}
-function status() {
-  setIcon(play,playing?"pause":"play");
-  title(play,playing?"Pause journey":"Resume journey");
-}
-function pause() {
-  dirty=true;
-  if (easing) {
-    controls.hold(blend(easing,0,1));
-    easing=0;
-  }
-  if (playing) { playing=false; status() }
-}
-function resume() {
-  if (failure) return;
-  if (controls.changed && !easing) easing=1;
-  playing=true;
-  status();
-}
-function toggle() { if (playing) pause(); else resume() }
-function seek(t,autoplay=false) {
-  dirty=true;
-  clock=clamp(t,0,duration);
-  controls.clear();
-  easing=0;
-  if (clock>6) prepare();
-  if (autoplay) resume(); else pause();
-}
-function reset() { align(); seek(0) }
 
-function spaceLabel({icon,span,view}) {
-  const {frame,w,h}=view;
-  const width=label.offsetWidth, height=label.offsetHeight;
-  const top=frame.y-frame.h/2,bottom=top+frame.h;
-  let x=icon.x>=frame.x?icon.x+span*.6+12:icon.x-span*.6-width-12;
-  let y=icon.y-height/2;
-  if (screen.phone) {
-    x=frame.x-width/2; y=screen.labelBottom-height;
-  } else if (x<7 || x+width>w-7) {
-    x=icon.x-width/2; y=icon.y+span*.58+10;
-    if (y+height>bottom) y=icon.y-span*.58-10-height;
-  }
-  if (frame.heading && x<frame.heading.right && y+height>frame.heading.top && y<frame.heading.bottom)
-    y=Math.max(frame.heading.bottom,icon.y+span*.65+10);
-  label.style.transform="translate("+Math.round(clamp(x,6,w-width-6))+"px,"+Math.round(clamp(y,top,h-height-5))+"px)";
-}
-
-function indicators(t,pose,space,focus,state,replay) {
-  const {depth}=pose;
-  const level=Math.round(depth),side=cellSize(level);
-  const stop=chapters.findLast(c=>t>=c[0]);
-  const iss=space?.visible && t<8.4 && depth<7.5;
-  const xyz=iss?state.xyz:focus.toArray();
-  const id=fromECEF(...xyz,level).id;
-  sample={xyz,level,flight:iss ? {xyz,ms:state.ms,level,epoch:orbit.epoch,cells:showGrid?space.cells:[],
-    source:replay?"Orbit replay":"CelesTrak estimate"} : undefined};
-  if ($("hero-level").textContent!=="L"+level) {
+function indicators(depth,focus,station,replay,view,terrain) {
+  const level=Math.round(depth);
+  if (previousLevel!==level) {
     $("hero-level").textContent="L"+level;
-    $("hero-size").textContent=side>=1 ? side.toLocaleString("en-US")+" m/side" :
-      (side*1000).toLocaleString("en-US",{maximumFractionDigits:8})+" mm/side";
+    $("hero-size").textContent=cellSize(level).toLocaleString("en-US",{maximumFractionDigits:8})+" m/side";
+    previousLevel=level;
   }
-  plus.disabled=depth>=37.999;
-  minus.disabled=depth<=5.001;
-  label.hidden=!iss && t<8.4 && depth<8;
-  label.classList.toggle("ground",!iss);
-  const text=iss ? replay?"ISS replay":"ISS" : "Focus cell";
-  if (text!==name.textContent) name.textContent=text;
+  const id=fromECEF(...focus.toArray(),level).id;
   if (address.textContent!==id) address.textContent=id;
-  if (iss) spaceLabel(space);
-  if (stop!==lastChapter) {
-    const [, ,place,action]=stop;
-    chapter.firstElementChild.textContent=place;
-    chapter.lastElementChild.textContent=action;
-    slider.setAttribute("aria-valuetext",action);
-    lastChapter=stop;
-  }
-  chapter.hidden=stop===chapters[0] || depth<7;
-  const map=space?.view;
-  halo.hidden=!map || map.planetRadius>Math.min(map.frame.w,map.frame.h)*2;
+  const subject=station ? replay?" · ISS replay":" · ISS" : "";
+  if ($("subject").textContent!==subject) $("subject").textContent=subject;
+  halo.hidden=!view || view.planetRadius>Math.min(view.frame.w,view.frame.h)*2;
   if (!halo.hidden) {
-    halo.style.left=map.center.x+"px";
-    halo.style.top=map.center.y+"px";
-    halo.style.width=halo.style.height=2*map.planetRadius+"px";
+    halo.style.left=view.center.x+"px";
+    halo.style.top=view.center.y+"px";
+    halo.style.width=halo.style.height=2*view.planetRadius+"px";
   }
-  $("terrain-credit").hidden=depth<8.6 || depth>22.6;
-  slider.value=t;
-  slider.style.setProperty("--progress",(100*t/duration)+"%");
+  const credits=terrain?"EOX · Sentinel 2016 · Mapzen":"NASA · CelesTrak";
+  $("credits").hidden=!view && !terrain;
+  if ($("credits").textContent!==credits) $("credits").textContent=credits;
 }
 
 function loop(now) {
   requestAnimationFrame(loop);
   const dt=last===undefined?0:Math.min((now-last)/1000,.15);
   last=now;
-  if (document.hidden || !screen?.w || !screen?.h) return;
-  const freeze=$("panel").open || $("nav").classList.contains("visible");
-  // Only the orbital view follows wall-clock time. A stationary ground
-  // view needs no GPU work or cell scans while the user is reading.
-  if ((!playing || freeze) && still && !dirty && !controls.zooming) return;
-  dirty=false;
-  if (playing && !freeze) {
-    if (easing>0) {
-      easing=Math.max(0,easing-dt/1.15);
-      if (!easing) controls.clear();
-    } else if (ground || clock<9) clock=(clock+dt)%(2*duration);
-  }
-  const returning=clock>duration;
-  const t=returning?2*duration-clock:clock;
-  if (t>1) prepare();
-  const tip=ground?.update(t,returning);
-  const pose=itinerary(t,returning,tip);
-  const adjust=controls.apply(pose,dt,easing ? blend(easing,0,1) : 1,startLat);
-  if (!ground && pose.depth>=8.6) {
-    prepare();
-    $("loading").hidden=false;
-    pose.depth=8.6;
-  }
-  const {depth}=pose;
-  still=depth>=12;
-  const alignHK=Math.max(blend(t,2.9,8.25),blend(depth,6.2,8.6));
-  const angles={
-    lon:mix(spinLongitude(startLon,t*1000),lon,alignHK)+adjust.lon,
-    lat:clamp(mix(startLat,lat,alignHK)+adjust.lat,-1.54,1.54),
-    panX:adjust.panX,panY:adjust.panY,
-  };
-  const fade=Math.max(blend(t,3,6.2),blend(depth,6.1,7.4));
-  heading.style.opacity=1-fade;
-  shade.style.opacity=blend(depth,7,11);
-  const {w,h,ctx}=screen;
+  if (document.hidden || !screen) return;
+  if (clock>1) prepare();
+  if (ground || clock<orbitDuration) clock+=dt;
+  else $("loading").hidden=false;
+  if (clock>=cycle) { clock-=cycle; align() }
+
+  const {w,h,ctx,opening,subject}=screen;
   ctx.clearRect(0,0,w,h);
   renderer.clear();
-  let space,state,replay,focus=origin;
-  if (depth<12) {
-    const frame={...screen.frame};
-    frame.w=mix(frame.w,w,fade); frame.h=mix(frame.h,h,fade);
-    frame.x=mix(frame.x,w/2,fade); frame.y=mix(frame.y,h/2,fade);
-    if (fade>0) delete frame.heading;
+  const approach=clock<orbitDuration;
+  const t=clock-orbitDuration+airportEntry;
+  const groundPose=approach?null:itinerary(t,ground?.update(t));
+  let focus=origin, view, station, replay, depth=groundPose?.depth;
+  if (approach || depth<12) {
     const wall=Date.now(),ms=orbit.time(wall);
     replay=orbit.staleAt(wall);
-    state={...orbit.at(ms),ms,orbit,depth,angles,showGrid,landing:blend(alignHK,.95,1)};
-    space=drawSpace({...screen,frame},state);
+    const state=orbit.at(ms);
+    const pose=approach ? flyby(clock,new T.Vector3(...state.xyz),new T.Vector3(...state.velocity),startLon,startLat)
+      : {depth,lat,lon,target:origin};
+    depth=pose.depth;
+    const u=blend(clock,2.4,6.5),frame={};
+    for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
+    if (!u) frame.heading=opening.heading;
+    ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose}));
   }
-  if (ground && depth>8.6) {
-    focus=ground.draw(renderer,screen,pose,showGrid,adjust).applyMatrix4(localToECEF);
+  if (ground && groundPose && depth>8.6) {
+    focus=ground.draw(renderer,screen,groundPose).applyMatrix4(localToECEF);
   }
-  indicators(t,pose,space,focus,state,replay);
+  indicators(depth,focus,station,replay,view,!approach && depth>8.6 && depth<22.6);
+
+  // Freeze just the completed installation and dissolve it over the next
+  // opening. No second WebGL context or reverse motion of the tool.
+  if (clock>=cycle-.16 && !lastShot) {
+    lastShot=document.createElement("canvas");
+    lastShot.width=renderer.domElement.width;
+    lastShot.height=renderer.domElement.height;
+    lastShot.getContext("2d").drawImage(renderer.domElement,0,0);
+  }
+  if (lastShot && clock<2) {
+    ctx.globalAlpha=1-blend(clock,0,1.35);
+    ctx.drawImage(lastShot,0,0,w,h);
+    ctx.globalAlpha=1;
+    if (clock>=1.35) lastShot=null;
+  }
 }
 
-play.onclick=toggle;
-plus.onclick=()=>controls.zoom(1);
-minus.onclick=()=>controls.zoom(-1);
-$("hero-reset").onclick=reset;
-$("layers").onclick=()=>{
-  dirty=true;
-  showGrid=!showGrid;
-  $("layers").setAttribute("aria-pressed",showGrid);
-  title($("layers"),showGrid?"Hide UGLID cells":"Show UGLID cells");
-};
-full.onclick=()=>{
-  const active=document.body.classList.toggle("hero-full");
-  full.setAttribute("aria-expanded",active);
-  title(full,active?"Exit full screen":"Full screen");
-  setIcon(full,active?"cross":"expand");
-  resize();
-};
-slider.onpointerdown=pause;
-slider.oninput=()=>seek(Number(slider.value));
-label.onclick=e=>{
-  if (!sample || (e.detail && controls.moved)) return;
-  pause();
-  const {xyz,level,flight}=sample;
-  details(splitAt(xyz,level),xyz,ecefToWGS84(...xyz),flight);
-};
-$("sources").addEventListener("click",()=>{
-  $("panel-title").textContent="Explore the journey";
-  for (const [,time,place,action] of chapters) {
-    const button=document.createElement("button"), detail=document.createElement("span");
-    detail.textContent=place;
-    button.append(action,detail);
-    button.onclick=()=>{ $("panel").close(); seek(time,true) };
-    $("stops").append(button);
-  }
-});
-document.addEventListener("keydown",e=>{
-  if (e.altKey || e.metaKey || e.ctrlKey || $("panel").open) return;
-  if (e.target===slider && e.key!==" ") return;
-  switch (e.key) {
-    case " ": if (e.target.closest("button,a")) return; if (!e.repeat) toggle(); break;
-    case "Home": reset(); break;
-    case "End": seek(duration); break;
-    case "+": case "=": plus.click(); break;
-    case "-": case "_": minus.click(); break;
-    case "ArrowLeft": controls.key(-20,0,e.shiftKey); break;
-    case "ArrowRight": controls.key(20,0,e.shiftKey); break;
-    case "ArrowUp": controls.key(0,-20,e.shiftKey); break;
-    case "ArrowDown": controls.key(0,20,e.shiftKey); break;
-    case "Enter": if (e.target!==overlay) return; label.click(); break;
-    default:return;
-  }
-  e.preventDefault();
-});
+// Navigation is independent of the animation. The scene installs no
+// pointer, wheel, touch, scroll or keyboard controls.
+const menu=document.querySelector(".menu");
+function navigation(open) {
+  $("nav").classList.toggle("visible",open);
+  menu.setAttribute("aria-expanded",open);
+}
+document.addEventListener("click",e=>navigation(menu.contains(e.target) && !$("nav").classList.contains("visible")));
+document.querySelector("header").addEventListener("keydown",e=>{if (e.key==="Escape") navigation(false)});
+
 align();
 refresh();
 setInterval(refresh,7200000);
