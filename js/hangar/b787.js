@@ -14,9 +14,9 @@ const point = (x,y,z) => new T.Vector3(x,y,z);
 // Longitudinal station, height of centre, half breadth and half depth.
 const body = [
   [-31.405,3.49,0,0],[-31.38,3.49,.15,.16],[-31.30,3.50,.31,.33],
-  [-31.12,3.54,.49,.56],[-30.81,3.60,.72,.80],[-30.27,3.73,1.03,1.15],
-  [-29.72,3.94,1.30,1.50],[-29.18,4.04,1.50,1.76],[-28.63,4.23,1.69,2.05],
-  [-28.09,4.34,1.87,2.22],[-27.54,4.40,2.04,2.35],[-27,4.49,2.19,2.46],
+  [-31.12,3.54,.49,.56],[-30.81,3.60,.72,.80],[-30.27,3.743,1.03,1.163],
+  [-29.72,3.912,1.30,1.472],[-29.18,4.066,1.50,1.786],[-28.63,4.226,1.69,2.046],
+  [-28.09,4.342,1.87,2.222],[-27.54,4.405,2.04,2.355],[-27,4.49,2.19,2.46],
   [-26.45,4.57,2.33,2.55],[-25.91,4.65,2.46,2.65],[-25.36,4.66,2.56,2.74],
   [-24.81,4.69,2.65,2.81],[-23.72,4.71,2.78,2.90],[-22,4.76,2.86,2.96],
   [-20,4.77,2.885,2.97],[10,5.11,2.885,2.97],[13,5.19,2.883,2.945],
@@ -24,6 +24,43 @@ const body = [
   [21,5.71,2.23,2.27],[23,5.81,1.87,1.99],[25,5.96,1.47,1.59],
   [27,6.06,1.13,1.14],[29,6.18,.72,.69],[30,6.24,.47,.48],[30.51,6.25,.30,.31]
 ];
+
+// Station (m) and angle from the crown (rad) on the port half of the nose.
+// Fitted to the side, plan and front views of Boeing's 787-9 three-view
+// drawing, aligned to this model's parked attitude. Mirror about Z=0.
+// https://www.boeing.com/commercial/airports/3-view (7879.dwg)
+// Exterior references: https://www.jetphotos.com/photo/10520174 and
+// https://www.jetphotos.com/photo/10124334
+const forwardPane = [
+  [-29.961,0.1329], [-29.921,0.0736], [-29.877,0.0637], [-29.814,0.0607],
+  [-29.573,0.0563], [-29.407,0.0541], [-29.346,0.0618], [-29.299,0.0911],
+  [-29.173,0.2403], [-29.017,0.3828], [-28.906,0.4649], [-28.845,0.5079],
+  [-28.810,0.5479], [-28.819,0.5723], [-28.861,0.5906], [-29.000,0.6259],
+  [-29.173,0.6713], [-29.260,0.6944], [-29.337,0.7099], [-29.408,0.7058],
+  [-29.544,0.6394], [-29.711,0.5097], [-29.832,0.3817], [-29.920,0.2524],
+];
+// The aft edge turns at the upper shoulder and again at the short
+// bevel running forward and down from the rearmost corner to the sill.
+const sidePane = [
+  [-29.192,0.8160], [-29.161,0.7782], [-29.098,0.7531], [-28.935,0.7070],
+  [-28.787,0.6672], [-28.694,0.6444], [-28.631,0.6422], [-28.503,0.6880],
+  [-28.347,0.7556], [-28.249,0.7949], [-28.175,0.8229], [-28.128,0.8500],
+  [-28.104,0.8869], [-28.062,0.9814], [-28.031,1.0493], [-28.022,1.0770],
+  [-28.025,1.0924], [-28.043,1.1049], [-28.079,1.1137], [-28.222,1.1296],
+  [-28.330,1.1378], [-28.411,1.1367], [-28.515,1.1168], [-28.744,1.0468],
+  [-28.982,0.9532], [-29.112,0.8913], [-29.169,0.8529],
+];
+// A single painted frame surrounds both lights on each side.
+const frameSeam = [
+  [-29.25,0], [-29.209,.099], [-29.129,.211], [-28.978,.352], [-28.800,.480],
+  [-28.629,.575], [-28.475,.647], [-28.216,.763], [-28.134,.794],
+  [-28.069,.833], [-28.036,.881], [-27.960,1.045], [-27.950,1.079],
+  [-27.957,1.108], [-27.994,1.134], [-28.049,1.148], [-28.314,1.176],
+  [-28.410,1.175], [-28.530,1.153], [-28.765,1.083], [-29.005,.991],
+  [-29.215,.895], [-29.409,.780], [-29.568,.684], [-29.747,.548], [-29.876,.416],
+  [-29.971,.277], [-30.020,.14], [-30.030,0]
+];
+
 // Transverse station, leading and trailing X, height, thickness, twist rise.
 // The long raked tips curve aft, with dihedral for an unloaded wing.
 const wing = [
@@ -301,50 +338,68 @@ export function create787() {
   }
   const profile=loft(body,3);
   const wings=wingMap(true), tail=wingMap(false), rudder=finMap();
+  // The 787's upper nose flattens across the flight deck. Blend the
+  // shoulder back into the round body at the radome and first cabin door.
+  function skin([x,y,a,b],angle,side,depth=0) {
+    const blend=T.MathUtils.smoothstep(x,-30.95,-29.12)*(1-T.MathUtils.smoothstep(x,-28,-26.5));
+    const r=depth-.077*blend*Math.sin(Math.min(Math.PI,1.80*angle))**2;
+    return [x,y+(b+r)*Math.cos(angle),side*(a+r)*Math.sin(angle)];
+  }
   for (const side of [-1,1]) {
-    const hull=patch(profile,48,([x,y,a,b],t)=>
-      [x,y+b*Math.cos(t*Math.PI),side*a*Math.sin(t*Math.PI),(x+31.405)/62.81,1-t],side<0);
+    const hull=patch(profile,48,(row,t)=>
+      [...skin(row,t*Math.PI,side),(row[0]+31.405)/62.81,1-t],side<0);
     add(hull,0xffffff,"Fuselage "+side,hullMap(side));
-  }
 
-  // Four curved cockpit lights. Intersect the front elevation with the
-  // loft, holding the sill at a constant height across the rounded nose.
-  function windshield(side) {
-    const mix=T.MathUtils.lerp;
-    function project(y,z) {
-      let low=-30.3, high=-26.8;
-      for (let k=0;k<15;k++) {
-        const x=(low+high)/2;
-        const i=profile.findIndex(r=>r[0]>=x);
-        const a=profile[i-1], b=profile[i], t=(x-a[0])/(b[0]-a[0]);
-        const height=mix(a[1],b[1],t), w=mix(a[2],b[2],t), h=mix(a[3],b[3],t);
-        if (((y-height)/h)**2+(z/w)**2>1) low=x;
-        else high=x;
+    // Use the same loft for the glazing, its gasket and the wipers.
+    function project(x,angle,depth) {
+      const i=profile.findIndex(row=>row[0]>=x);
+      const a=profile[i-1],b=profile[i],t=(x-a[0])/(b[0]-a[0]);
+      return point(...skin(a.map((n,j)=>T.MathUtils.lerp(n,b[j],t)),angle,side,depth));
+    }
+    const outline=new T.CatmullRomCurve3(frameSeam.map(([x,a])=>point(x,a,0)));
+    const seam=new T.CatmullRomCurve3(outline.getPoints(96).map(p=>project(p.x,p.y,.005)));
+    add(new T.TubeGeometry(seam,108,.003,4),0xb3bfc5,"paint");
+    for(const pane of [forwardPane,sidePane]) {
+      const path=new T.CatmullRomCurve3(pane.map(([x,a])=>point(x,a,0)),true);
+      const count=pane.length*3;
+      const edge=path.getPoints(count).slice(0,-1);
+      const centre=edge.reduce((sum,p)=>sum.add(p),point(0,0,0)).divideScalar(count);
+      // Concentric strips conform to the compound curvature all the way
+      // into the corners. Share vertices at the seam for smooth reflections.
+      const pos=[],idx=[];
+      const vertex=p=>project(p.x,p.y,.009).toArray(pos,pos.length);
+      vertex(centre);
+      for(let ring=1;ring<=9;ring++) {
+        const start=pos.length/3;
+        edge.forEach((p,i)=>{
+          vertex(centre.clone().lerp(p,ring/9));
+          const a=start+i,b=start+(i+1)%count;
+          if(ring===1) idx.push(0,b,a);
+          else idx.push(a-count,b,a,a-count,b-count,b);
+        });
       }
-      return [high-.022,y,side*z];
+      if(side<0) idx.reverse();
+      const glass=new T.BufferGeometry();
+      glass.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+      glass.setIndex(idx);
+      glass.computeVertexNormals();
+      add(glass,0xffffff,"Cockpit glass");
+      const seal=new T.CatmullRomCurve3(edge.map(p=>project(p.x,p.y,.011)),true);
+      // TubeGeometry samples by distance, so allow extra segments where
+      // the gasket turns tightly into the rear bevel.
+      add(new T.TubeGeometry(seal,2*count,.014,6,true),0x182631,"rubber");
     }
-    function windowPane(sill,top,bow=0) {
-      const rows=Array.from({length:17},(_,i)=>.5-.5*Math.cos(Math.PI*i/16));
-      const sample=(v,u)=>{
-        const [left,right,h1,h2]=sill.map((x,j)=>mix(x,top[j],v));
-        const inset=.068*(1-Math.sqrt(1-Math.max(0,Math.abs(v-.5)*10-4)**2));
-        return project(mix(h1,h2,u)+.018*Math.sin(Math.PI*u),mix(left+inset,right-inset+bow*4*v*(1-v),u));
-      };
-      add(patch(rows,12,sample,side<0),0xffffff,"Cockpit glass");
-      const path=[
-        ...rows.map(u=>sample(0,u)),
-        ...rows.slice(1).map(v=>sample(v,1)),
-        ...rows.slice(1).map(u=>sample(1,1-u)),
-        ...rows.slice(1,-1).map(v=>sample(1-v,0))
-      ].map(v=>point(...v));
-      const frame=new T.CatmullRomCurve3(path,true);
-      add(new T.TubeGeometry(frame,64,.026,6,true),0x182c39,"rubber");
+
+    // Both wipers park along the centre pillar with their pivots below
+    // the forward panes, as seen in https://www.jetphotos.com/photo/8181870.
+    const blade=[[-29.97,.044],[-29.78,.040],[-29.55,.035],[-29.32,.031]];
+    const arm=[[-30.13,.145],[-30.08,.075],[-30.03,.036],[-29.73,.027]];
+    for(const [path,r,d] of [[blade,.009,.024],[arm,.011,.036]]) {
+      const rail=new T.CatmullRomCurve3(path.map(([x,a])=>project(x,a,d)));
+      add(new T.TubeGeometry(rail,14,r,6),0x16222b,"metal");
     }
-    windowPane([.065,1.01,5.16,5.19],[.065,.89,5.81,5.91]);
-    windowPane([1.135,1.78,5.18,5.18],[1.015,1.405,5.90,5.82],.055);
+    add(new T.SphereGeometry(.024,10,6).translate(...project(-30.13,.145,.034).toArray()),steel,"metal");
   }
-  windshield(-1);
-  windshield(1);
   ellipsoid(-3.2,3.04,0,10.8,1.49,3.53,0xe4ebf2);
   ring([[30.48,.31],[30.595,.286],[30.595,.232],[30.43,.22],[30.43,0]],6.25,0,charcoal,"metal",20);
   for (const x of [-16,11]) ellipsoid(x,7.96+x*.011,0,.35,.16,.08,white);
