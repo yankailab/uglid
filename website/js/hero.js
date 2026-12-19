@@ -1,7 +1,7 @@
 import { createFlightScene } from "./flight-scene.js";
 import { initialOrbit, loadOrbit } from "./orbit.js";
 import { cellSize, ecefToWGS84, fromECEF } from "./uglid.js";
-import { resizeCanvas, splitAt, watchStars } from "./globe.js";
+import { resizeCanvas, setIcon, splitAt, watchStars } from "./view.js";
 
 const $ = id => document.getElementById(id);
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
@@ -161,7 +161,7 @@ export function createHero(showDetails) {
     full.setAttribute("aria-expanded",expanded);
     full.title = expanded?"Exit full screen":"Full screen";
     full.setAttribute("aria-label",full.title);
-    full.querySelector("use").setAttribute("href",expanded?"#cross":"#expand");
+    setIcon(full,expanded?"cross":"expand");
   };
 
   function pan(dx,dy) {

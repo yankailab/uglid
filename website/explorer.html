@@ -3,11 +3,118 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0; url=../#explorer">
-  <title>UGLID voxel explorer</title>
-  <link rel="stylesheet" href="../style.css">
+  <meta name="theme-color" content="#008BC8">
+  <meta name="description" content="Pick a point on Earth and explore all 40 octree splits. Inspect the eight child voxels, the selected cell’s 128-bit UGLID and its Morton path.">
+  <title>Explore UGLID · Voxel explorer</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/mark.svg">
+  <link rel="preload" as="font" href="assets/fonts/geist-sans.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/images/lights.jpg" crossorigin>
+  <link rel="preload" as="image" href="assets/images/earth.jpg" crossorigin>
+  <link rel="modulepreload" href="js/vendor/three/three.module.min.js">
+  <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/explorer.css">
+  <script type="module" src="js/explorer.js"></script>
 </head>
-<body style="background:#030914;color:#f8fbff">
-  <a href="../#explorer" style="color:#57cbff">Open the voxel explorer on Earth</a>
+<body>
+  <a href="#markers" class="skip">Skip to the interactive globe</a>
+  <div class="universe" id="explorer">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <header>
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="UGLID home"><img src="assets/images/mark.svg" width="42" height="42" alt="">UGLID <span>Universal Geolocation ID</span></a>
+        <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
+        <nav aria-label="Main" id="nav">
+          <a href="./#specifications">Specifications</a>
+          <a href="explorer.html" aria-current="page">Explore UGLID</a>
+          <a href="guide/UGLID_Illustrated_Guide_Draft_1.3.pdf" target="_blank" rel="noopener">Illustrated guide <svg><use href="assets/images/icons.svg#out"/></svg></a>
+          <a href="https://github.com/yankailab/uglid" class="git" target="_blank" rel="noopener"><svg><use href="assets/images/icons.svg#gh"/></svg> GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main id="intro" aria-labelledby="explorer-title">
+      <div class="explorer-intro">
+        <h1 id="explorer-title">Explore <span>UGLID</span></h1>
+      </div>
+      <div id="scene" role="region" aria-label="Interactive Earth and child cells">
+        <span id="expanded-level"></span>
+        <div id="map">
+          <div class="halo"></div>
+          <canvas id="earth" aria-hidden="true"></canvas>
+          <canvas id="planet" aria-hidden="true"></canvas>
+          <canvas id="markers" tabindex="0" role="application" aria-label="Click or tap to pick a point. Drag or use arrows to rotate the globe or pan when zoomed in. Hold Shift to rotate at any level. Scroll to zoom at the pointer or pinch to zoom between your fingers. Plus and minus change level. Enter opens the address."></canvas>
+        </div>
+        <div id="framing" aria-hidden="true"></div>
+        <button id="back-to-point" hidden title="Centre on the selected cell at this level"><svg aria-hidden="true"><use href="assets/images/icons.svg#target"/></svg>Back to point</button>
+        <div class="tools" aria-label="View controls" role="group">
+          <button id="spin"><svg><use href="assets/images/icons.svg#rotate"/></svg></button>
+          <button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="assets/images/icons.svg#plus"/></svg></button>
+          <button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
+          <button id="recenter" title="Centre Earth on the selected point at L5"><svg><use href="assets/images/icons.svg#target"/></svg><span>Earth view</span></button>
+          <button id="enlarge" title="Expand explorer" aria-label="Expand explorer" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
+        </div>
+        <p class="hint" id="gesture-hint">Drag to rotate · Click to select · Scroll to zoom</p>
+        <div id="imagery-credit" hidden></div>
+      </div>
+      <section class="trace-card" aria-label="Voxel controls">
+        <p class="trace-guide">Pick a point on Earth. Follow the blue cell through each split to see how its 128-bit address changes.</p>
+        <div class="trace-source">
+          <div class="eyebrow"><i class="pin"></i>Selected point</div>
+          <div id="path-name"></div>
+        </div>
+        <div class="trace-level">
+          <div class="path-metric"><strong id="path-level"></strong><span id="path-size"></span></div>
+          <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
+          <div class="path-labels">
+            <button id="path-root" title="Show the eight children of the root">Root split</button>
+            <button id="path-street" title="Zoom to street scale">L20 · 128 m</button>
+            <button id="path-metre">L27 · 1 m</button>
+            <button id="path-leaf">L40</button>
+          </div>
+          <button id="play-path" class="button primary"><svg><use href="assets/images/icons.svg#play"/></svg><span>Zoom</span></button>
+        </div>
+        <div class="trace-result">
+          <button class="copy" id="copy-id" title="Copy canonical UGLID" aria-label="Copy canonical UGLID"><code id="path-id"></code><svg><use href="assets/images/icons.svg#copy"/></svg></button>
+          <button class="read" id="details">Address &amp; Morton path <svg><use href="assets/images/icons.svg#forward"/></svg></button>
+        </div>
+      </section>
+      <noscript>Enable JavaScript to explore the globe and voxel grid.</noscript>
+    </main>
+  </div>
+
+  <footer><div class="wrap">
+    <a class="brand" href="./"><img src="assets/images/mark.svg" width="28" height="28" alt="">UGLID</a>
+    <button id="sources">Imagery &amp; credits</button>
+    <a href="./#iss">Follow the ISS <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></a>
+    <a href="https://github.com/yankailab/uglid">GitHub <svg><use href="assets/images/icons.svg#out"/></svg></a>
+  </div></footer>
+
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="panel-title"></h2><button aria-label="Close" id="close"><svg><use href="assets/images/icons.svg#cross"/></svg></button></div>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <template id="credits">
+    <h3>Earth</h3>
+    <p>Globe selections use the WGS 84 ellipsoid at height zero. All point and address calculations run in your browser.</p>
+    <p>The eight cells share a parent cube. The blue cell contains the selected point. Near edges appear brighter than distant edges. Faces, edges, axes and cell numbers fade where Earth blocks the view. The orange point stays highlighted.</p>
+    <p>The red X, green Y and blue Z axes span the L0 root cube at every zoom level. They cross at Earth’s centre. Arrows show the positive directions. When the origin is out of view, the small globe shows the axis directions.</p>
+    <p>At close range, a small globe shows your position and the area in view. When you zoom in, the browser requests imagery tiles for the visible area from the providers below. Image dates and coverage vary. Photos are projected onto the ellipsoid at zero height. Roofs in the photos can appear displaced from their ground footprints. Rendered with <a href="js/vendor/three/LICENSE">Three.js</a>.</p>
+    <h3>Satellite and aerial imagery</h3>
+    <p><a href="https://cloudless.eox.at/">EOxCloudless</a> by <a href="https://maps.eox.at/">EOX IT Services GmbH</a> contains modified Copernicus Sentinel data 2016. The global mosaic has a resolution of about 10 m per pixel. Reprojected and colour adjusted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p>Regional surveys can show individual buildings. Try <strong>L20 · 128 m</strong>. When a cell is smaller than the image detail, faint latitude and longitude lines help track the surface.</p>
+    <ul>
+      <li>United States · <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS, USDA, The National Map, Orthoimagery and NAIP</a></li>
+      <li>New York · <a href="https://gis.ny.gov/orthoimagery">NYS ITS Geospatial Services</a></li>
+      <li>France · <a href="https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ORTHO">© IGN France, BD ORTHO</a>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+      <li>Netherlands · <a href="https://www.beeldmateriaal.nl/">Beeldmateriaal.nl</a> via PDOK, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li>Austria · Grundkarte: <a href="https://basemap.at/">basemap.at</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li>Japan · <a href="https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto">国土地理院 (GSI Japan)</a></li>
+      <li>Taiwan · <a href="https://maps.nlsc.gov.tw/S09SOA/">© 內政部國土測繪中心 (NLSC), Taiwan e-Map orthophoto</a></li>
+    </ul>
+    <h3>Globe and typography</h3>
+    <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/fonts/Geist-OFL.txt">Geist Sans license</a>.</p>
+  </template>
 </body>
 </html>

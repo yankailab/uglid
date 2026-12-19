@@ -1,4 +1,4 @@
-import { Vector3, Vector4 } from "./assets/three/three.module.min.js";
+import { Vector3, Vector4 } from "./vendor/three/three.module.min.js";
 import { wgs84ToECEF } from "./uglid.js";
 
 export const equator = 6378137;

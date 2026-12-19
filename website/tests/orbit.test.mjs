@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fromECEF } from "./uglid.js";
+import { fromECEF } from "../js/uglid.js";
 
 const hour = 3_600_000;
 const sample = Date.parse("2026-12-18T08:00:00Z");
@@ -14,7 +14,7 @@ const record = {
 // Treat each module instance as a page load sharing the same browser storage.
 let page = 0;
 async function loadPage() {
-  return (await import(`./orbit.js?page=${++page}`)).loadOrbit;
+  return (await import(`../js/orbit.js?page=${++page}`)).loadOrbit;
 }
 
 function browser(t, respond) {
@@ -154,7 +154,7 @@ test("A suspended tab switches to replay when its elements age past 72 hours", a
 
 test("Page load has an orbit before the network completes and uses the freshest local epoch", async t=>{
   const {fetch} = browser(t,()=>Response.json([record]));
-  const {initialOrbit,loadOrbit} = await import(`./orbit.js?page=${++page}`);
+  const {initialOrbit,loadOrbit} = await import(`../js/orbit.js?page=${++page}`);
   const first = initialOrbit();
   assert.equal(first.source,"snapshot");
   assert.equal(fetch.mock.callCount(),0);

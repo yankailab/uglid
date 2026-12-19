@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { equator, panFrom, vectorAt, zoomAnchor, zoomFocus } from "./earth.js";
-import { pickSurface } from "./pick.js";
-import { wgs84ToECEF } from "./uglid.js";
+import { vectorAt } from "../js/view.js";
+import { equator, panFrom, zoomAnchor, zoomFocus } from "../js/earth.js";
+import { pickSurface } from "../js/pick.js";
+import { wgs84ToECEF } from "../js/uglid.js";
 
 const rad = Math.PI/180;
 function camera(lat,lon) {

@@ -1,0 +1,136 @@
+/* The header, title and tools leave the full width for the orbit. */
+#iss { position:absolute; top:0; left:0 }
+#globe {
+  background:radial-gradient(ellipse at 50% 46%,#09326377,transparent 56%),var(--space);
+}
+h1 { font-size:clamp(39px,3.6vw,49px); font-weight:650; letter-spacing:-.055em; line-height:1.06; margin:0 0 12px; text-wrap:balance }
+h1 span { color:var(--sky); letter-spacing:-.04em }
+.hero-heading p { font:500 clamp(17px,1.4vw,20px)/1.4 var(--font); text-wrap:balance }
+/* The canvas fills the hero. Equal rows keep the copy at its midpoint. */
+#hero {
+  --tools:max(24px,3.3svh,env(safe-area-inset-bottom));
+  display:grid; grid-template-rows:1fr auto 1fr; flex:1; min-height:400px; position:relative;
+}
+.hero-heading { grid-row:2; text-align:left; margin:0 auto; z-index:1; pointer-events:none }
+.hero-heading > * {
+  max-width:clamp(322px,29vw,398px);
+  /* Keep light letters legible over ice without covering the terrain. */
+  paint-order:stroke fill;
+  -webkit-text-stroke:1.5px #021022a6;
+}
+#hero-scene { --left:0px; --right:0px; position:absolute; inset:0; overflow:hidden; user-select:none }
+#hero-planet,#hero-overlay { position:absolute; inset:0; width:100%; height:100% }
+#hero-overlay { cursor:grab; touch-action:none; outline-offset:-3px }
+#hero-overlay:active { cursor:grabbing }
+#hero-framing { position:absolute; inset:12px 2.5% calc(var(--tools) + 58px); pointer-events:none }
+
+#hero-level,#hero-size { text-align:center; font-variant-numeric:tabular-nums; line-height:22px }
+#hero-level { width:50px; padding-left:6px; border-left:1px solid var(--line); color:var(--sky); font-weight:650 }
+#hero-size { width:139px; padding-right:10px; border-right:1px solid var(--line); font-size:14px; color:var(--ice) }
+#hero-out { margin-right:3px }
+#hero-reset { margin-left:3px }
+#iss-label {
+  touch-action:none; position:absolute; top:0; left:0; white-space:nowrap; padding:5px 10px;
+  border-radius:8px; border:1px solid #6cceff8c; box-shadow:0 2px 14px #0009;
+  background:#041325ef; font-size:13px; line-height:20px; color:white;
+}
+#iss-label strong::before {
+  content:""; display:inline-block; margin:0 6px 1px 0; width:7px; height:7px;
+  border-radius:50%; background:#ff944c; box-shadow:0 0 7px #ff883da8;
+}
+#iss-label code { margin-left:8px; color:#abe8ff; font:12px var(--mono) }
+#iss-label:hover { border-color:var(--sky); background:#102942 }
+body.hero-full { overflow:hidden }
+body.hero-full :is(.specs,.lesson,footer) { visibility:hidden }
+.hero-full #globe { position:fixed; inset:0; z-index:10 }
+.hero-full :is(header,.hero-heading) { display:none }
+
+/* Specifications and illustrated guide */
+.specs { padding: 90px 0 }
+.specs h2,.lesson h2 { margin-top: 14px }
+.docs { margin-top: 40px; display: grid; grid-template-columns: repeat(3,1fr); gap: 22px }
+.docs a { border: 1px solid var(--line); background: linear-gradient(135deg,#0c2036,#081425); padding: clamp(20px,2.2vw,36px); border-radius: 16px; display: flex; flex-direction: column }
+.doc-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 36px }
+.doc-top svg { color:var(--sky); width: 46px; height: 46px; stroke-width: 2 }
+.doc-top span { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--dim) }
+.docs h3 { font-size: clamp(21px,1.75vw,30px); font-weight: 600 }
+.docs p,.lesson p { margin: 15px 0 22px; line-height: 1.65 }
+.docs .read { margin-top: auto }
+.lesson { display: grid; grid-template-columns: 34% 60%; gap: 6%; align-items: center; padding: 80px 0; border-top: 1px solid var(--line) }
+.lesson img { display:block; border-radius: 13px; width: 100% }
+
+@media (hover:hover) {
+  .docs a:hover { background-color: #142f4c; border-color: var(--sky) }
+  .docs a:hover .read { color: white }
+}
+@media(max-width:1040px) {
+  .docs { gap:12px }
+  .docs p { font-size:15px }
+  .lesson { grid-template-columns:1fr; gap:28px }
+}
+@media(max-height:820px), (max-width:940px) {
+  h1 { font-size:clamp(37px,3.36vw,46px); margin:0 0 8px }
+  .hero-heading p { font-size:17px }
+}
+@media(max-width:800px) {
+  .docs { grid-template-columns:1fr }
+  .specs,.lesson { padding: 54px 0 }
+  .docs { margin-top:24px }
+  .doc-top { margin-bottom:20px }
+  .docs p { margin: 9px 0 }
+}
+@media(max-width:1040px) and (orientation:portrait), (max-width:550px), (max-width:730px) and (min-height:641px) {
+  h1 { font-size:clamp(19px,6.2vw,38px); margin:0 0 5px }
+  .hero-heading p { font-size:14px; text-wrap:balance; line-height:1.4 }
+}
+@media(max-width:550px) and (max-height:760px) {
+  .hero-heading p { font-size:13px; margin-top:4px }
+}
+@media(min-width:551px) and (max-height:640px) and (orientation:landscape) {
+  .hero-heading p { margin-top:4px; font-size:13px; line-height:1.25 }
+  h1 { font-size:clamp(16px,2.85vw,20px); margin:0 }
+}
+@media (orientation:landscape) {
+  .hero-heading > * { max-width:min(26vw,370px) }
+  .hero-heading h1 { font-size:min(3.5vw,49px) }
+  .hero-heading p { font-size:min(1.55vw,20px) }
+  body:not(.hero-full) #hero-framing { margin-block:auto; top:calc(var(--tools) + 58px); max-height:41vw }
+}
+@media(max-width:800px) and (orientation:portrait) {
+  .hero-heading h1 { font-size:clamp(27px,7.7vw,39px); line-height:1.09; margin-bottom:10px }
+  .hero-heading p { font-size:clamp(14px,3.8vw,17px) }
+}
+@media(max-width:800px) {
+  #hero-level { width:44px; padding-left:5px; font-size:15px }
+  #hero-size { width:127px; padding-right:6px; font-size:13px }
+  #iss-label { font-size:12px; padding:4px 7px }
+  #iss-label code { font-size:11px; margin-left:6px }
+}
+@media(max-width:370px) {
+  #hero-level { width:38px; padding-left:3px }
+  #hero-size { width:117px; padding-right:4px; font-size:12px }
+  #iss-label code { font-size:10px }
+}
+@media(max-height:640px) and (orientation:landscape) {
+  .hero-heading > * { max-width:clamp(156px,27vw,285px) }
+  .hero-heading h1 { font-size:clamp(18px,3.5vw,29px); margin-bottom:4px }
+  .hero-heading p { font-size:clamp(12px,1.7vw,14px) }
+  #hero { --tools:8px; min-height:250px }
+  #hero-framing { top:3px; bottom:54px }
+  body:not(.hero-full) #hero-framing { top:54px }
+}
+@media(orientation:portrait) {
+  body:not(.hero-full) #hero-framing { grid-row:1 / 2; inset:12px 2.5% }
+}
+@media(max-width:550px) and (orientation:portrait) {
+  .hero-full #hero-framing { bottom:calc(var(--tools) + 94px) }
+}
+/* Keep a scrollable strip at the edges of the touch view. */
+@media(pointer:coarse) {
+  body:not(.hero-full) #hero-scene::before,body:not(.hero-full) #hero-scene::after {
+    content:""; position:absolute; top:0; bottom:0; width:6%; z-index:1; touch-action:pan-y;
+  }
+  #hero-scene::before { left:0 }
+  #hero-scene::after { right:0 }
+  #hero-tools,#iss-label { z-index:2 }
+}

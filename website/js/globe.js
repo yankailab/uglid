@@ -1,5 +1,6 @@
-import { createWorld, vectorAt } from "./earth.js";
-import { cellHierarchy, childCells, fromECEF, wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
+import { createWorld } from "./earth.js";
+import { wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
+import { length, resizeCanvas, setIcon, splitAt, watchStars } from "./view.js";
 import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
 
 const rad = Math.PI / 180;
@@ -7,50 +8,6 @@ const tau = Math.PI * 2;
 const panLevel = 7;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const byId = id => document.getElementById(id);
-
-export function resizeCanvas(canvas, w, h) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  // Keep the small label overlay independent of WebGL compositing. Some
-  // accelerated Canvas implementations retain a stale pin on rapid zooms.
-  const ctx = canvas.getContext("2d",{willReadFrequently:canvas.id==="markers"});
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return ctx;
-}
-
-export function watchStars(canvas) {
-  new ResizeObserver(() => drawStars(canvas)).observe(canvas);
-}
-
-function drawStars(canvas) {
-  const { width: w, height: h } = canvas.getBoundingClientRect();
-  const ctx = resizeCanvas(canvas, w, h);
-  let seed = 4173;
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let s = 0; s < w * h / 680; s++) {
-    const x = random() * w, y = random() * h;
-    const size = 0.3 + random() ** 7;
-    ctx.fillStyle = "rgba(194,224,255," + (0.18 + random() * 0.65) + ")";
-    ctx.beginPath();
-    ctx.arc(x, y, size, 0, tau);
-    ctx.fill();
-    if (size > 1.22) {
-      const flare = ctx.createRadialGradient(x, y, 0, x, y, 6);
-      flare.addColorStop(0, "#b4eaff99");
-      flare.addColorStop(.3, "#58aeff32");
-      flare.addColorStop(1, "#2b9bff00");
-      ctx.fillStyle = flare;
-      ctx.fillRect(x - 6, y - 6, 12, 12);
-    }
-  }
-}
-
-export function length(metres) {
-  if (metres >= 1000) return (metres/1000).toLocaleString("en-US") + " km";
-  if (metres >= 1) return metres + " m";
-  return (metres*1000).toLocaleString("en-US",{maximumFractionDigits:10}) + " mm";
-}
 
 // Downtown Seattle is a surface point inside UGLID1-L5-16667.
 export const defaultPoint = {lat:47.6062,lon:-122.3321,h:0};
@@ -60,22 +17,9 @@ function coordinates({lat,lon},digits=5) {
     Math.abs(lon).toFixed(digits) + "° " + (lon<0 ? "W" : "E");
 }
 
-export function splitAt(xyz,level) {
-  const code = fromECEF(...xyz,level);
-  const path = cellHierarchy(code.id);
-  const parent = path[level-1];
-  parent.center3 = vectorAt(parent.center);
-  const children = childCells(parent);
-  const octant = Number(code.path.at(-1));
-  const {lat,lon} = ecefToWGS84(...xyz);
-  return {code,level,parent,children,octant,point:vectorAt(xyz),
-    surface:vectorAt(wgs84ToECEF(lat,lon))};
-}
-
 export function createGlobe(showDetails,copy) {
   const scene = byId("map"), canvas = byId("markers"), framing = byId("framing");
-  // Delay the second WebGL context and the large Earth textures until
-  // the independent point explorer is first drawn or used.
+  // Only allocate the WebGL context once the map is visible or used.
   let globe;
   function world() {
     return globe ??= createWorld(byId("planet"),byId("earth"),() => { dirty = true });
@@ -109,7 +53,7 @@ export function createGlobe(showDetails,copy) {
     dirty = true;
     spin.title = auto ? "Pause rotation" : "Start rotation";
     spin.setAttribute("aria-label",spin.title);
-    spin.querySelector("use").setAttribute("href",auto ? "#pause" : "#rotate");
+    setIcon(spin,auto ? "pause" : "rotate");
   }
 
   function pin({x,y}) {
@@ -227,7 +171,7 @@ export function createGlobe(showDetails,copy) {
     byId("path-id").title = code.id;
     slider.setAttribute("aria-valuetext","Level "+level+", "+size+" per side");
     byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Zoom";
-    byId("play-path").querySelector("use").setAttribute("href",playing ? "#pause" : "#play");
+    setIcon(byId("play-path"),playing ? "pause" : "play");
     dirty = true;
   }
 
@@ -322,25 +266,19 @@ export function createGlobe(showDetails,copy) {
     }
   }
 
-  // Normal section links only scroll. The illustrated guide explicitly loads
-  // the worked example and keeps its original ECEF coordinates exact.
+  // Direct links open the appropriate split without scrolling past the menu.
   function fromHash() {
     if (location.hash==="#street-scale") {
       levelAt(20,false,{recenter:true});
-      byId("explorer").scrollIntoView();
-      return;
+    } else if (location.hash==="#guide-example") {
+      // Keep the worked example's original ECEF coordinates exact.
+      xyz = guideXYZ;
+      position = ecefToWGS84(...xyz);
+      aim();
+      levelAt(25,false);
     }
-    if (location.hash!=="#guide-example") return;
-    xyz = guideXYZ;
-    position = ecefToWGS84(...xyz);
-    aim();
-    levelAt(25,false);
-    byId("explorer").scrollIntoView();
   }
   window.addEventListener("hashchange",fromHash);
-  document.querySelector('a[href="#guide-example"]').onclick = () => {
-    if (location.hash==="#guide-example") fromHash();
-  };
 
   byId("copy-id").onclick = () => copy(byId("copy-id"),split.code.id);
   byId("details").onclick = () => { play(false); showDetails(split,xyz,position) };

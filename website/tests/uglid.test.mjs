@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   fromECEF, fromWGS84, wgs84ToECEF, ecefToWGS84, cellHierarchy, childCells, cellSize,
-} from "./uglid.js";
+} from "../js/uglid.js";
 
 test("Draft 1.3 wire IDs and the illustrated guide example", () => {
   assert.equal(fromECEF(0,0,0,0).hex, "40000000000000000000000000000000");

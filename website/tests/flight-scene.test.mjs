@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Vector3 } from "./assets/three/three.module.min.js";
-import { spinLongitude } from "./hero.js";
-import { cellSize } from "./uglid.js";
-import { eclipsed, frameOrbit, frameStation, project, refinePath, stationAttitude, stationDisplay } from "./flight-scene.js";
-import { equator, pole } from "./occlusion.js";
+import { Vector3 } from "../js/vendor/three/three.module.min.js";
+import { spinLongitude } from "../js/hero.js";
+import { cellSize } from "../js/uglid.js";
+import { eclipsed, frameOrbit, frameStation, project, refinePath, stationAttitude, stationDisplay } from "../js/flight-scene.js";
+import { equator, pole } from "../js/occlusion.js";
 
 const xyz = [-3746129.575,2445939.912,-5122856.991];
 const velocity = [-2358.970,-7083.513,-1664.452];

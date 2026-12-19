@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { equator, vectorAt, zoomAnchor, zoomFocus } from "./earth.js";
-import { clipAxis, drawEdges, drawOverviewAxes, projectGrid, rootAxes } from "./grid.js";
-import { cellHierarchy, cellSize, fromWGS84, wgs84ToECEF } from "./uglid.js";
+import { vectorAt } from "../js/view.js";
+import { equator, zoomAnchor, zoomFocus } from "../js/earth.js";
+import { clipAxis, drawEdges, drawOverviewAxes, projectGrid, rootAxes } from "../js/grid.js";
+import { cellHierarchy, cellSize, fromWGS84, wgs84ToECEF } from "../js/uglid.js";
 
 const project = ({x,y,z}) => ({x,y,z});
 const zero = vectorAt([0,0,0]);

@@ -14,7 +14,7 @@ async function loadAtlas() {
   async function pixels(name) {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.src = "assets/" + name + ".jpg";
+    img.src = "assets/images/" + name + ".jpg";
     await img.decode();
     ctx.drawImage(img, 0, 0, atlasW, atlasH);
     return ctx.getImageData(0, 0, atlasW, atlasH).data;

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bounds, location, mercator, plan, sources } from "./imagery.js";
-import { fromWGS84, wgs84ToECEF } from "./uglid.js";
-import { defaultPoint } from "./globe.js";
+import { bounds, location, mercator, plan, sources } from "../js/imagery.js";
+import { fromWGS84, wgs84ToECEF } from "../js/uglid.js";
+import { defaultPoint } from "../js/globe.js";
 
 const frame = {x:935,y:388,w:866,h:685};
 const view = {w:1440,h:820,frame,center:frame,lat:0,lon:0,planetRadius:500000};

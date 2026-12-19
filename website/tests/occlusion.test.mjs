@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Vector3 } from "./assets/three/three.module.min.js";
-import { earthDepth, equator, pole } from "./occlusion.js";
-import { drawEdges } from "./grid.js";
-import { pickSurface } from "./pick.js";
-import { cellHierarchy, fromWGS84, wgs84ToECEF } from "./uglid.js";
+import { Vector3 } from "../js/vendor/three/three.module.min.js";
+import { earthDepth, equator, pole } from "../js/occlusion.js";
+import { drawEdges } from "../js/grid.js";
+import { pickSurface } from "../js/pick.js";
+import { cellHierarchy, fromWGS84, wgs84ToECEF } from "../js/uglid.js";
 
 const vec = (x,y,z) => new Vector3(x,y,z);
 const globe = {center3:vec(0,0,0),size:4*equator};

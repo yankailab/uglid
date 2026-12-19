@@ -1,11 +1,8 @@
-import { createHero } from "./hero.js";
-import { createGlobe, length } from "./globe.js";
+import { length, setIcon } from "./view.js";
 import { fromECEF } from "./uglid.js";
 
 const $ = id => document.getElementById(id);
 const panel = $("panel"), content = $("content");
-createHero(details);
-createGlobe(details,copy);
 
 function el(tag, text, className) {
   const item = document.createElement(tag);
@@ -17,8 +14,8 @@ function el(tag, text, className) {
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
   const use = document.createElementNS(svg.namespaceURI,"use");
-  use.setAttribute("href", "#" + name);
   svg.append(use);
+  setIcon(svg,name);
   svg.setAttribute("aria-hidden","true");
   return svg;
 }
@@ -31,12 +28,11 @@ function show(title) {
   $("close").focus({ preventScroll: true });
 }
 
-async function copy(button,value) {
-  const use = button.querySelector("use");
+export async function copy(button,value) {
   try {
     await navigator.clipboard.writeText(value);
-    use.setAttribute("href","#tick");
-    setTimeout(() => use.setAttribute("href","#copy"),1500);
+    setIcon(button,"tick");
+    setTimeout(() => setIcon(button,"copy"),1500);
   } catch {
     const range = document.createRange();
     range.selectNodeContents(button.querySelector("code"));
@@ -56,7 +52,7 @@ function field(title,value) {
   content.append(el("small",title),button);
 }
 
-function details({code,level,octant,parent},xyz,position,flight) {
+export function details({code,level,octant,parent},xyz,position,flight) {
   show("Address & Morton path");
   if (flight) {
     const utc = t => new Date(t).toISOString().replace("T"," ").replace("Z"," UTC");
@@ -103,14 +99,6 @@ $("sources").onclick = () => {
   content.append($("credits").content.cloneNode(true));
 };
 
-const enlarge = $("enlarge");
-enlarge.onclick = () => {
-  const expanded = document.body.classList.toggle("expanded");
-  enlarge.setAttribute("aria-expanded",expanded);
-  enlarge.title = expanded ? "Exit expanded view" : "Expand explorer";
-  enlarge.setAttribute("aria-label",enlarge.title);
-  enlarge.querySelector("use").setAttribute("href",expanded ? "#cross" : "#expand");
-};
 const menu = document.querySelector(".menu");
 function nav(open) {
   $("nav").classList.toggle("visible",open);
@@ -121,8 +109,7 @@ document.addEventListener("click",event => {
 });
 document.addEventListener("keydown",event => {
   if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
-    if (document.body.classList.contains("expanded")) enlarge.click();
-    if (document.body.classList.contains("hero-full")) $("hero-full").click();
+    document.querySelector('.tools button[aria-expanded="true"]')?.click();
     nav(false);
   }
 });

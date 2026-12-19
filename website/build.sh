@@ -11,11 +11,20 @@ site="$root/website"
 out=$1
 
 # Refresh only the published files, preserving unrelated destination content.
-mkdir -p -- "$out"/{assets,guide,specifications,explorer}
-cp -- "$site"/{index.html,*.js,*.css} "$out/"
-cp -R -- "$site/assets/." "$out/assets/"
+mkdir -p -- "$out"/{guide,specifications,explorer}
+cp -- "$site"/{index,explorer}.html "$out/"
+cp -R -- "$site"/{assets,css,js} "$out/"
 cp -- "$root"/guide/{uglid-overview.svg,*.pdf} "$out/guide/"
 cp -- "$root"/specifications/*.pdf "$out/specifications/"
-# Keep the URL used by the Draft 1.3 guide and earlier bookmarks.
-cp -- "$site/explorer.html" "$out/explorer/index.html"
+# Keep the directory URL used by the Draft 1.3 guide and earlier bookmarks.
+cat > "$out/explorer/index.html" <<'HTML'
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Explore UGLID</title>
+<script>location.replace("../explorer.html" + location.search + location.hash)</script>
+<noscript><meta http-equiv="refresh" content="0; url=../explorer.html"></noscript>
+<a href="../explorer.html">Open the UGLID voxel explorer</a>
+</html>
+HTML
 : > "$out/.nojekyll"

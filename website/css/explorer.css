@@ -1,0 +1,221 @@
+/* The map fills the explorer. Its framing rectangle keeps the cells clear of the controls. */
+#intro {
+  --edge:max(4.5%, 50% - 720px);
+  --panel:clamp(322px,29vw,398px);
+  --gap:clamp(12px,2.5vw,40px);
+  position:relative;
+  display:grid;
+  grid-template-columns:var(--panel) minmax(0,1fr);
+  grid-template-areas:"title ." "controls .";
+  align-content:center;
+  flex:1 0 auto;
+  padding:28px var(--edge);
+}
+.explorer-intro,.trace-card { z-index:1 }
+.explorer-intro { grid-area:title; align-self:end; padding-bottom:22px; text-shadow:0 1px 8px #020913 }
+#explorer-title { font-size:clamp(27px,3.3vw,47px); font-weight:650; line-height:1.1; letter-spacing:-.05em }
+#explorer-title span { color:var(--sky); letter-spacing:-.04em }
+
+#scene {
+  --left:calc(var(--edge) + var(--panel) + var(--gap));
+  --right:var(--edge);
+  --top:clamp(10px,2svh,24px);
+  --tools:54px;
+  --reserve:calc(var(--tools) + 54px);
+  position:absolute; inset:0; user-select:none;
+}
+#map { position:absolute; inset:0; overflow:hidden; isolation:isolate }
+#framing { position:absolute; inset:var(--top) var(--right) var(--reserve) var(--left); pointer-events:none }
+#map::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    linear-gradient(to right,#030b18d6,#030b18ba calc(var(--left) - var(--gap)),transparent calc(var(--left) + 46px)),
+    linear-gradient(to top,#020915dc,#020915a6 46px,transparent var(--reserve));
+}
+#imagery-credit {
+  position:absolute; right:0; bottom:0;
+  font:12px/1.4 var(--font); color:#e0eaf5; background:#020a18d9;
+  padding:2px 8px; user-select:text;
+}
+@media(max-width:650px) {
+  #imagery-credit { max-width:100%; white-space:nowrap; overflow:auto; font-size:11px }
+}
+#imagery-credit a { color:white; text-decoration:underline; text-underline-offset:2px }
+#earth,#planet,#markers { position:absolute; inset:0; width:100%; height:100% }
+#earth,#planet { pointer-events:none }
+#markers { cursor:grab; touch-action:none; outline-offset:-3px }
+#markers:active { cursor:grabbing }
+#back-to-point:not([hidden]) {
+  position:absolute; left:calc(var(--left) + 10px); top:calc(var(--top) + 10px);
+  display:flex; align-items:center; gap:7px;
+  padding:0 12px; height:40px; border-radius:10px;
+  background:#081528ee; border:1px solid #68bde580; box-shadow:0 3px 15px #01040b3b;
+  font:600 14px var(--font);
+}
+#back-to-point svg { color:var(--sky) }
+.hint { position:absolute; bottom:24px; left:var(--left); right:var(--right); text-align:center; font-size:14px; color:#d1e1f0; text-shadow:0 1px 4px #000; pointer-events:none }
+#spin { color: var(--sky) }
+#spin, #recenter { margin-right: 7px; position: relative }
+#spin::after,#recenter::after { content: ""; position: absolute; width: 1px; background: var(--line); right: -4px; height: 20px }
+#recenter { width:auto; gap:8px; padding:0 12px; font:500 14px var(--font) }
+
+/* Selected point and voxel controls */
+.pin { display:inline-block; width:11px; height:11px; border-radius:50%; background:#ff883d; border:1.5px solid #fff; box-shadow:0 0 12px #ff97436b }
+.trace-card {
+  grid-area:controls;
+  align-self:start;
+  background:linear-gradient(150deg,#0c2037f9,#061120ed);
+  border:1px solid #7acfff38;
+  border-radius:18px;
+  padding:clamp(17px,1.7vw,26px);
+}
+.trace-guide { font-size:15px; line-height:1.5; margin-bottom:18px; text-wrap:pretty }
+.path-metric,.path-labels { display:flex; align-items:center; justify-content:space-between }
+.path-labels button:hover { color:var(--sky) }
+.trace-card .eyebrow { color:var(--sky); gap:10px; letter-spacing:.09em; font-size:12px }
+.trace-card .eyebrow::before { content:none }
+#details { margin-top:5px; font-size:15px; gap:6px }
+#details svg { width:16px }
+.trace-level { margin:18px 0; border-top:1px solid var(--line); padding-top:16px }
+.path-metric { font:500 16px var(--font); color:var(--ice) }
+.path-metric strong { color:#f6fcff; font:600 30px var(--font); letter-spacing:-.04em }
+#depth { --progress:0%; appearance:none; display:block; margin:4px 0 0; height:28px; width:100%; cursor:ew-resize; background:transparent }
+#depth::-webkit-slider-runnable-track {
+  height:5px; border-radius:4px;
+  background:linear-gradient(to right, var(--brand) var(--progress), #344f70 var(--progress));
+}
+#depth::-moz-range-track { height:5px; border-radius:4px; background:#344f70 }
+#depth::-moz-range-progress { height:5px; background:var(--brand) }
+#depth::-webkit-slider-thumb { appearance:none; margin-top:-6.5px; width:18px; height:18px; border-radius:50%; background:#e7f9ff; border:4px solid var(--brand); box-shadow:0 0 14px #008bc8ad }
+#depth::-moz-range-thumb { width:11px; height:11px; border-radius:50%; background:#e7f9ff; border:4px solid var(--brand) }
+.path-labels button { color:var(--ice); min-width:36px; min-height:32px; font:500 13px var(--font) }
+#path-street { color:var(--sky) }
+#path-street:hover { color:white }
+#play-path { width:100%; margin-top:12px; gap:7px; font-size:15px }
+#play-path svg { width:17px; height:17px }
+#path-name { margin-top:8px; font:15px var(--mono); color:white }
+.trace-result { border-top:1px solid var(--line); padding-top:18px }
+#path-id { font:13px/1.5 var(--mono); word-break:break-all; user-select:text }
+#copy-id { margin-top:0; min-height:52px; padding:5px 12px }
+
+/* Expanded view */
+body.expanded { overflow:hidden }
+body.expanded :is(header,.explorer-intro,.trace-card,footer) { visibility:hidden }
+#expanded-level { display:none }
+.expanded #expanded-level { display:block; position:relative; z-index:1; margin:14px; pointer-events:none; font:600 16px var(--font); text-align:center; text-shadow:0 1px 5px #010917 }
+.expanded #scene {
+  --left:0px; --right:0px; --top:48px; --tools:max(23px,env(safe-area-inset-bottom)); --reserve:calc(var(--tools) + 54px);
+  position:fixed; inset:0; grid-area:auto; height:auto; margin:0; z-index:10;
+  background:radial-gradient(ellipse at 50% 38%,#08274e,var(--space) 70%);
+}
+.expanded #map::after { background:linear-gradient(to bottom,#020915a6,transparent 54px) }
+.expanded .hint { display:none }
+
+@media(max-width:1040px) {
+  #intro { --edge:3%; --gap:10px }
+  #recenter { padding:0 9px }
+}
+@media(max-height:820px), (max-width:940px) {
+  #intro { padding-block:18px }
+  .explorer-intro { padding-bottom:15px }
+  .trace-guide { font-size:14px; margin-bottom:14px }
+  .trace-card { padding:17px 20px 11px }
+  #path-name { margin-top:9px; font-size:14px }
+  .trace-level { margin:14px 0; padding-top:10px }
+  .path-metric strong { font-size:25px }
+  #play-path { margin-top:8px; height:40px }
+  .trace-result { padding-top:13px }
+  #copy-id { min-height:48px; padding-block:3px }
+  #details { margin-top:2px; min-height:36px }
+}
+@media(max-width:800px) {
+  #intro { --panel:min(41vw,322px) }
+}
+@media(max-width:800px), (max-width:1040px) and (orientation:portrait), (max-height:700px) {
+  .trace-card { border-radius:14px; padding:12px 16px 8px }
+  .trace-card .eyebrow { font-size:10px; gap:7px }
+  .pin { width:9px; height:9px }
+  #path-name { font-size:13px; margin-top:6px }
+  .trace-guide { font-size:13px; line-height:1.4; margin-bottom:10px }
+  .trace-level { margin:10px 0; padding-top:7px }
+  .path-metric { font-size:14px }
+  .path-metric strong { font-size:20px }
+  #depth { height:24px; margin-top:1px }
+  .path-labels button { min-height:25px; font-size:12px }
+  #play-path { margin-top:5px; height:36px; font-size:14px }
+  .trace-result { padding-top:10px }
+  #copy-id { min-height:44px; padding:3px 9px }
+  #path-id { font-size:12px }
+  #details { font-size:14px; min-height:32px; margin-top:2px }
+}
+@media(max-width:1040px) and (orientation:portrait), (max-width:550px), (max-width:730px) and (min-height:641px) {
+  #intro {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(180px,1fr) auto;
+    grid-template-areas:"title" "scene" "controls";
+    padding:12px 0;
+  }
+  .explorer-intro,.trace-card { width:min(92%,610px); justify-self:center }
+  .explorer-intro { padding:0; text-align:center }
+  #scene {
+    --left:0px; --right:0px; --top:0px; --tools:22px;
+    grid-area:scene; position:relative;
+    margin:6px 0 4px;
+  }
+  #map::after { background:linear-gradient(to top,#0209158c,transparent var(--reserve)) }
+  .hint { display:none }
+  .trace-card { padding:10px 14px 6px }
+  .trace-source { display:flex; flex-wrap:wrap; align-items:center; gap:5px 10px }
+  #path-name { margin-top:0; font-size:12px }
+}
+@media(max-width:550px) and (max-height:760px) {
+  #intro { padding-block:7px }
+  .trace-level { margin:6px 0; padding-top:4px }
+  .trace-result { padding-top:6px }
+}
+@media(min-width:551px) and (max-height:640px) and (orientation:landscape) {
+  #intro { --panel:min(43vw,292px); padding-block:6px }
+  .explorer-intro { padding-bottom:6px }
+  .hint { display:none }
+  .trace-guide { font-size:12px; margin-bottom:6px; letter-spacing:-.015em }
+  #path-name { margin-top:4px; font-size:12px }
+  .trace-card { padding:8px 11px 5px }
+  .trace-level { margin:6px 0; padding-top:5px }
+  #copy-id { min-height:36px; padding:0 6px }
+  #path-id { font-size:11px; line-height:1.35 }
+  .trace-result { padding-top:6px }
+  #scene { --top:4px; --tools:22px; --reserve:calc(var(--tools) + 44px) }
+}
+@media(max-width:940px) {
+  #recenter { font-size:13px; gap:5px; padding:0 7px }
+}
+@media(max-width:385px), (max-width:730px) and (orientation:landscape) {
+  #recenter svg { display:none }
+  #recenter { padding:0 4px; font-size:12px }
+}
+@media(max-height:410px) and (min-width:551px), (max-width:550px) and (max-height:700px) {
+  #intro { padding-block:3px }
+  .trace-card { padding:6px 9px 2px }
+  .trace-guide { font-size:12px; margin-bottom:6px }
+  .trace-level { padding-top:2px; margin:5px 0 }
+  #play-path { margin-top:2px; height:32px }
+  #depth { height:20px }
+  #details { min-height:28px }
+}
+@media(max-height:410px) and (min-width:551px) and (max-width:800px) {
+  #intro { --panel:290px }
+}
+@media(max-width:550px) and (max-height:700px) {
+  #scene { --reserve:70px; margin-block:4px 2px }
+  #copy-id { min-height:36px; padding:0 6px }
+  #path-id { font-size:11px; line-height:1.35 }
+}
+@media(max-height:640px) and (orientation:landscape) {
+  #explorer-title { font-size:20px }
+}
+/* On short landscape screens the panel needs the full height below the menu. */
+@media(min-width:551px) and (max-height:350px) {
+  #intro { grid-template-areas:"controls title" }
+  .explorer-intro { align-self:start; text-align:center; padding:0 0 0 var(--gap); pointer-events:none }
+  #scene { --top:46px }
+}

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Vector3 } from "./assets/three/three.module.min.js";
-import { equator, pole } from "./occlusion.js";
-import { drawSurfaceGrid, visitSurfaceCells } from "./surface-grid.js";
-import { cellHierarchy, cellSize, fromWGS84, wgs84ToECEF } from "./uglid.js";
+import { Vector3 } from "../js/vendor/three/three.module.min.js";
+import { equator, pole } from "../js/occlusion.js";
+import { drawSurfaceGrid, visitSurfaceCells } from "../js/surface-grid.js";
+import { cellHierarchy, cellSize, fromWGS84, wgs84ToECEF } from "../js/uglid.js";
 
 function view(level,lat=0,lon=0) {
   const p = lat*Math.PI/180, q = lon*Math.PI/180;

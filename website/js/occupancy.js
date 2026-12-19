@@ -1,4 +1,4 @@
-import { Matrix3, Matrix4, Vector3 } from "./assets/three/three.module.min.js";
+import { Matrix3, Matrix4, Vector3 } from "./vendor/three/three.module.min.js";
 import { cellSize } from "./uglid.js";
 
 // Flatten the static, metric model once. GLB mesh positions can be indexed,

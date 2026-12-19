@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Box3, BoxGeometry, BufferGeometry, Euler, Float32BufferAttribute, Group,
-  Matrix4, Mesh, Quaternion, Triangle, Vector3 } from "./assets/three/three.module.min.js";
-import { createOccupancy } from "./occupancy.js";
-import { cellHierarchy, cellSize, fromECEF } from "./uglid.js";
+  Matrix4, Mesh, Quaternion, Triangle, Vector3 } from "../js/vendor/three/three.module.min.js";
+import { createOccupancy } from "../js/occupancy.js";
+import { cellHierarchy, cellSize, fromECEF } from "../js/uglid.js";
 
 const identity = new Quaternion();
 const keys = cells => cells.map(c=>c.join(",")).sort();
