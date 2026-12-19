@@ -119,7 +119,6 @@ function setup() {
   $("replay").onclick=()=>{
     time=8.5;
     frame=sim.sample(time);
-    changeLevel(27);
     toggle(true);
     orbit.reset();
     active=0;
@@ -195,7 +194,7 @@ function setup() {
     add("p",p.x.toFixed(2)+" m east · "+(-p.z).toFixed(2)+" m north · "+p.y.toFixed(2)+" m up");
     if(u.warning) {
       add("h3","Refused extension");
-      add("p","The arm stops 1.6 m short of the requested position. These L28 addresses identify the overlap with the aircraft skin.");
+      add("p","The arm stops 1.6 m short of the requested position. The safety check uses the L28 addresses below. The red highlight follows the displayed grid.");
       for(const key of sim.approach.conflict) add("code",sim.control.address(key).id).style.display="block";
     }
     add("button","Follow "+u.name,"button primary").onclick=()=>{panel.close(); focus(active)};
@@ -239,8 +238,9 @@ function setup() {
     });
     const {t,warning,withdrawing,lift}=snapshot;
     if(warning) {
-      const n=sim.approach.conflict.length;
-      notice("C01 · Safety stop",n===1?"One fuselage cell blocks the next move.":n+" fuselage cells block the next move.",true);
+      const note=showGrid?"Fuselage conflict · L"+level+" · "+distance(sim.display.size)+"/side"
+        :"The next move overlaps the fuselage.";
+      notice("C01 · Safety stop",note,true);
     } else if(withdrawing) notice("C01 · Retracting","The other units continue scanning.");
     else if(t>=8.5&&t<13) notice("C01 · Approach","Checking the next boom position…",true);
     else if(lift>.1) notice("D02 · Crossing reserved","Flying "+lift.toFixed(1)+" m higher to clear D01.");

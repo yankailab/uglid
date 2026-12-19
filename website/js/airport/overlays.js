@@ -54,14 +54,13 @@ function wireCells(parent) {
   };
 }
 
-function locator(parent,color) {
+function locator(color) {
   const group=new T.Group();
   group.rotation.setFromRotationMatrix(axes);
   const cube=new T.BoxGeometry();
   const skin=new T.Mesh(cube,new T.MeshBasicMaterial({color,transparent:true,opacity:.17,depthWrite:false}));
   const edge=new T.LineSegments(new T.EdgesGeometry(cube),new T.LineBasicMaterial({color}));
   group.add(skin,edge);
-  parent.add(group);
   return group;
 }
 
@@ -118,20 +117,37 @@ export function createOverlays(parent,sim,plane) {
   group.name="Occupancy grid";
   parent.add(group);
   const fleet=sim.sample(0).units.map((_,i)=>({wire:wireCells(group),scan:sensor(parent,sim,i)}));
-  const air=wireCells(group), chosen=locator(group,0xcaffff);
-  // The warning is the precise L28 intersection used by the interlock,
-  // even when the surrounding grid is displayed at another resolution.
+  const air=wireCells(group), chosen=locator(0xcaffff);
   const danger=new T.Group();
   danger.name="Refused cells";
-  group.add(danger);
-  for(const key of sim.approach.conflict) {
-    const cell=locator(danger,0xff2817);
-    cell.scale.setScalar(sim.control.size);
-    sim.control.center(key,cell.position);
-    for(const part of cell.children) {
-      part.renderOrder=4;
-      part.material.transparent=true;
-      part.material.depthWrite=false;
+  group.add(chosen,danger);
+  const alertCell=locator(0xff2817);
+  for(const part of alertCell.children) {
+    part.renderOrder=4;
+    part.material.transparent=true;
+    part.material.depthWrite=false;
+  }
+
+  // Project the fixed interlock result onto the visible grid.
+  // Coarser views merge shared ancestors. Finer views mark only aircraft
+  // surface cells inside the refused volume, never its empty children.
+  function placeAlerts(grid,shell) {
+    const {control,approach}=sim;
+    const keys=new Set();
+    if(grid.level<=control.level) {
+      for(const key of approach.conflict) keys.add(grid.key(control.center(key)));
+    } else {
+      const refused=new Set(approach.conflict), point=new T.Vector3();
+      for(const key of shell) {
+        if(refused.has(control.key(grid.center(key,point)))) keys.add(key);
+      }
+    }
+    danger.clear();
+    for(const key of keys) {
+      const cell=alertCell.clone();
+      cell.scale.setScalar(grid.size);
+      grid.center(key,cell.position);
+      danger.add(cell);
     }
   }
   let airLevel;
@@ -143,6 +159,7 @@ export function createOverlays(parent,sim,plane) {
       if(airLevel!==g.level) {
         const shell=g===sim.control?sim.aircraft:g.aircraft(plane);
         air(g,shell,0x008bc8,.55);
+        placeAlerts(g,shell);
         airLevel=g.level;
       }
       snapshot.units.forEach((u,i)=>{
@@ -153,9 +170,7 @@ export function createOverlays(parent,sim,plane) {
     },
     draw({units,warning},time) {
       danger.visible=warning;
-      if(warning) {
-        for(const cell of danger.children) cell.children[0].material.opacity=.82+.14*Math.sin(time*8);
-      }
+      if(warning) alertCell.children[0].material.opacity=.82+.14*Math.sin(time*8);
       fleet.forEach(({scan},i)=>scan(units[i],time));
     }
   };

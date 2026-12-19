@@ -30,6 +30,26 @@ test("CAD stations place the nose, nacelles and underwing surfaces at inspection
   }
 });
 
+test("The A350 mask wraps around six separate glazed openings and their pillars",()=>{
+  const mask=aircraft.getObjectByName("Cockpit mask");
+  const glass=aircraft.getObjectByName("Cockpit glass");
+  const box=new Box3().setFromObject(mask);
+  assert.ok(box.min.distanceTo(new Vector3(-31.798,5.892,-1.799))<.015);
+  assert.ok(box.max.distanceTo(new Vector3(-29.610,6.845,1.799))<.015);
+  for(const sign of [-1,1]) {
+    // A horizontal cut across the three panes at the height of the crew's eyes.
+    const ray=new Raycaster(new Vector3(0,6.36,sign*6),new Vector3(0,0,-sign));
+    for(const [x,expected] of [[-31.15,glass],[-30.88,mask],[-30.54,glass],
+      [-30.265,mask],[-30,glass],[-29.66,mask]]) {
+      ray.ray.origin.x=x;
+      const [hit]=ray.intersectObjects([mask,glass]);
+      assert.equal(hit?.object.name,expected.name,"Cockpit station "+x+" on side "+sign);
+    }
+    ray.set(new Vector3(-36,6.36,sign*.025),new Vector3(1,0,0));
+    assert.equal(ray.intersectObjects([mask,glass])[0].object.name,mask.name);
+  }
+});
+
 test("Airport grid cells agree with Draft 1.3 at all viewing levels",()=>{
   const position=new Vector3(-15.92,8.03,7.99);
   const origin=new Vector3(...wgs84ToECEF(22.308,113.918,8));
@@ -100,15 +120,16 @@ test("The lift travels beneath the port wing and scans its underside at differen
   assert.ok(travel.x>.5 && travel.y>.25);
 });
 
-test("Only refused L28 cells turn red, and hiding the grid also hides the alert cells",()=>{
+test("Refused cells align with the visible aircraft grid through L25–L29 zoom changes",()=>{
   const scene=new Group();
   const overlays=createOverlays(scene,sim,aircraft);
   const grid=scene.getObjectByName("Occupancy grid");
   const refused=grid.getObjectByName("Refused cells");
-  function show(t,visible) {
-    const frame=sim.update(sim.sample(t),27);
+  function show(t,level,visible=true) {
+    const frame=sim.update(sim.sample(t),level);
     overlays.refresh(frame,0,visible);
     overlays.draw(frame,t);
+    scene.updateMatrixWorld(true);
     const red=[],lines=[];
     scene.traverseVisible(o=>{
       const c=o.material?.color??o.material?.uniforms?.tint?.value;
@@ -117,25 +138,58 @@ test("Only refused L28 cells turn red, and hiding the grid also hides the alert 
     });
     return {red,lines};
   }
-  const before=show(12,true);
+  const before=show(12,27);
   assert.equal(before.red.length,0);
   // One wire grid per unit plus the aircraft and selected-cell outline.
   assert.equal(before.lines.length,sim.sample(12).units.length+2);
-  const held=show(14,true);
-  assert.deepEqual(held.lines,before.lines);
-  const keys=[];
-  for(const cell of refused.children) {
-    assert.ok(cell.children.some(o=>held.red.includes(o)));
-    assert.deepEqual(cell.scale,new Vector3().setScalar(sim.control.size));
-    const key=sim.control.key(cell.position);
-    assert.deepEqual(cell.position,sim.control.center(key));
-    keys.push(key);
+  const request=sim.sample(14).units[0];
+  request.head.copy(sim.approach.proposed);
+  const blocked=[...sim.control.machine(request)].filter(k=>sim.aircraft.has(k));
+  const paths=blocked.map(k=>sim.control.address(k).path);
+  assert.ok(paths.length);
+  for(const level of [27,25,26,27,28,29,25,28]) {
+    const held=show(14,level);
+    assert.deepEqual(held.lines,before.lines);
+    assert.ok(held.red.length>0);
+    assert.ok(held.red.every(o=>o.parent.parent===refused));
+    const g=sim.display, shell=g.aircraft(aircraft);
+    const expected=new Set(paths.map(path=>path.slice(0,level)));
+    if(level===29) {
+      // Of the eight finer children, only those on the aircraft skin qualify.
+      expected.clear();
+      const toStand=rotation.clone().transpose();
+      for(const k of blocked) for(let i=0;i<8;i++) {
+        const offset=new Vector3(i&1,(i>>1)&1,(i>>2)&1).subScalar(.5);
+        const point=sim.control.center(k).addScaledVector(offset.applyMatrix4(toStand),g.size);
+        const child=g.key(point);
+        if(shell.has(child)) expected.add(g.address(child).path);
+      }
+    }
+    assert.ok(expected.size);
+    assert.equal(refused.children.length,expected.size);
+    for(const cell of refused.children) {
+      const key=g.key(cell.position);
+      assert.ok(shell.has(key) && expected.delete(g.address(key).path));
+      assert.deepEqual(cell.position,g.center(key));
+      assert.deepEqual(cell.scale,new Vector3().setScalar(g.size));
+      // Check both the red faces and the wire outline after all transforms.
+      const origin=g.project(cell.position).floor();
+      for(const part of cell.children) {
+        assert.ok(held.red.includes(part));
+        const points=part.geometry.attributes.position, corners=new Set();
+        for(let i=0;i<points.count;i++) {
+          const point=new Vector3().fromBufferAttribute(points,i).applyMatrix4(part.matrixWorld);
+          const v=g.project(point).sub(origin);
+          assert.ok(v.toArray().every(n=>Math.min(Math.abs(n),Math.abs(n-1))<1e-8));
+          corners.add(v.round().toArray().join());
+        }
+        assert.equal(corners.size,8);
+      }
+    }
   }
-  assert.deepEqual(keys.sort(),[...sim.approach.conflict].sort());
-  assert.ok(held.red.every(o=>o.parent.parent===refused));
-  assert.deepEqual(show(14,false),{red:[],lines:[]});
-  assert.equal(show(14,true).red.length,held.red.length);
-  assert.equal(show(17,true).red.length,0);
+  assert.deepEqual(show(14,28,false),{red:[],lines:[]});
+  assert.ok(show(14,28).red.length);
+  assert.equal(show(17,28).red.length,0);
 });
 
 test("The full cycle is clear at 10 Hz, including emergency hold and drone crossing",()=>{
