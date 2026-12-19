@@ -1,9 +1,9 @@
-import * as T from "./assets/three/three.module.min.js";
+import * as T from "./vendor/three/three.module.min.js";
 import { equator, pole } from "./occlusion.js";
 import { cellSize } from "./uglid.js";
 import { createOccupancy } from "./occupancy.js";
 import { loadStation } from "./station.js";
-import { makeEarth, setSurface } from "./earth.js";
+import { makeEarth, setSurface } from "./surface.js";
 import { drawAxes, rootAxes, drawOverviewAxes } from "./grid.js";
 import { drawSurfaceGrid } from "./surface-grid.js";
 

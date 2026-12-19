@@ -1,11 +1,11 @@
-import { Box3, FileLoader, Group } from "./assets/three/three.module.min.js";
+import { Box3, FileLoader, Group } from "./vendor/three/three.module.min.js";
 
 // Local metres: X forward, Y along the truss towards port, Z away from Earth.
 // The same centred model supplies the geometry for occupied-cell tests.
 export async function loadStation() {
-  const url = new URL("./assets/iss/station.glb", import.meta.url);
+  const url = new URL("../assets/iss/station.glb", import.meta.url);
   const [{ GLTFLoader, MeshoptDecoder }, bytes] = await Promise.all([
-    import("./assets/iss/loaders.min.js"),
+    import("./vendor/iss/loaders.min.js"),
     new FileLoader().setResponseType("arraybuffer").loadAsync(url.href)
   ]);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

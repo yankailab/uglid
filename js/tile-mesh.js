@@ -1,4 +1,4 @@
-import * as THREE from "./assets/three/three.module.min.js";
+import * as THREE from "./vendor/three/three.module.min.js";
 import { wgs84ToECEF } from "./uglid.js";
 import { location } from "./imagery.js";
 

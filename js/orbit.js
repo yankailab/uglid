@@ -1,6 +1,6 @@
 // CelesTrak GP data for the ISS (ZARYA), propagated locally with SGP4.
 // https://celestrak.org/NORAD/documentation/gp-data-formats.php
-import { json2satrec, sgp4, gstime, eciToEcf } from "./assets/satellite/satellite.min.js";
+import { json2satrec, sgp4, gstime, eciToEcf } from "./vendor/satellite/satellite.min.js";
 
 const url = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON";
 const cacheKey = "uglid.iss.gp.v1";
