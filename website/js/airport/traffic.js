@@ -1,11 +1,10 @@
 import { Vector3 } from "../vendor/three/three.module.min.js";
-import { StandGrid } from "./grid.js";
+import { StandGrid, approachLimit } from "./grid.js";
 
 export const period=40;
 const vec=(...args)=>new Vector3(...args);
 const turn=t=>t*2*Math.PI/period;
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-const intersection=(a,b)=>Array.from(a).filter(k=>b.has(k));
 const devices=[
   ["C01","Crane 01","Fuselage"],
   ["C02","Crane 02","Port wing"],
@@ -61,18 +60,17 @@ function allocateCrossing(sim) {
   throw new Error("No clear crossing");
 }
 
-const approach=z=>vec(-18,5.65,z);
+// Present the leading corner of the basket to the upper fuselage.
+const approach=z=>vec(-17.4,7,z);
 const craneBase=head=>vec(head.x-1.5,0,14);
 // Request a straight approach toward the fuselage. Keep the first refused
 // basket position and the actual skin cells that caused the refusal.
 function checkApproach(grid,aircraft) {
-  for(let step=0;step<65;step++) {
-    const proposed=approach(8-step*.1);
-    const basket=grid.machine({base:craneBase(proposed),head:proposed});
-    const conflict=intersection(basket,aircraft);
-    if(conflict.length) return {proposed,conflict,stop:proposed.z+1.6};
-  }
-  throw new Error("Aircraft absent from the approach corridor");
+  const limit=approachLimit(8,1.5,aircraft,z=>{
+    const head=approach(z);
+    return grid.machine({base:craneBase(head),head});
+  });
+  return {...limit,proposed:approach(limit.proposed)};
 }
 
 export class Inspection {
@@ -93,8 +91,7 @@ export class Inspection {
     const moving=1-ease((t-4)/4)+ease((t-22)/5);
     const reach=ease((t-8)/5)-ease((t-16)/5);
     const head=approach(8+(this.approach.stop-8)*reach);
-    head.x+=3.7*moving*Math.sin(a+.8);
-    head.y+=1.4*moving*Math.sin(2*a);
+    head.lerp(vec(-18+3.7*Math.sin(a+.8),5.65+1.4*Math.sin(2*a),8),moving);
     const warning=t>=13&&t<16;
     const withdrawing=t>=16&&t<21;
     const z1=23+3*Math.sin(a*2+.5);

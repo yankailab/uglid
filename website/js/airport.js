@@ -122,7 +122,8 @@ function setup() {
     toggle(true);
     orbit.reset();
     active=0;
-    orbit.focus(new T.Vector3(-18.3,4.5,7.3),22*Math.max(1,.85/camera.aspect));
+    orbit.focus(new T.Vector3(-17.65,6.15,4.9),13.5*Math.max(1,.75/camera.aspect),
+      null,{yaw:-1.14,pitch:.15});
   };
   $("full").onclick=()=>{
     const on=document.body.classList.toggle("expanded");
@@ -194,7 +195,8 @@ function setup() {
     add("p",p.x.toFixed(2)+" m east · "+(-p.z).toFixed(2)+" m north · "+p.y.toFixed(2)+" m up");
     if(u.warning) {
       add("h3","Refused extension");
-      add("p","The arm stops 1.6 m short of the requested position. The safety check uses the L28 addresses below. The red highlight follows the displayed grid.");
+      const step=Math.round(100*(sim.approach.stop-sim.approach.proposed.z));
+      add("p","Extending the arm another "+step+" cm would put the basket in the fuselage cells listed below. The safety check uses L28. The red highlight follows the displayed grid.");
       for(const key of sim.approach.conflict) add("code",sim.control.address(key).id).style.display="block";
     }
     add("button","Follow "+u.name,"button primary").onclick=()=>{panel.close(); focus(active)};

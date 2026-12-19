@@ -11,6 +11,7 @@ import { create787 } from "../js/hangar/b787.js";
 import { createDocks } from "../js/hangar/docks.js";
 import { Docking, period } from "../js/hangar/docking.js";
 import { createHall } from "../js/hangar/hall.js";
+import { assertContact } from "./contact.mjs";
 
 const plane=create787(), docks=createDocks(), hall=createHall();
 const sim=new Docking(plane,docks,hall.structural);
@@ -108,7 +109,7 @@ test("Fixed supports clear the jet and a new obstacle prevents a deck from movin
 test("The final step is refused by occupied cells, not by the clock",()=>{
   const blocked=portWing(sim.sample(10));
   assert.ok(blocked.warning);
-  assert.ok(Math.abs(blocked.height-blocked.request-.85)<1e-6);
+  assert.ok(Math.abs(blocked.height-blocked.request-.01)<1e-6);
   try {
     for(const key of sim.approach.conflict) sim.aircraft.delete(key);
     const clear=portWing(sim.sample(10));
@@ -163,6 +164,7 @@ test("The wing interlock blocks the same request at L25–L29 and shows only the
     const g=sim.display, skin=level===28?sim.aircraft:g.aircraft(plane);
     assert.equal(g.level,level);
     assert.ok(danger.visible&&danger.children.length>0);
+    assertContact(g,portWing(hold),danger);
     const parents=new Set([...keys].map(key=>g.key(sim.control.center(key))));
     for(const cell of danger.children) {
       const key=g.key(cell.position);

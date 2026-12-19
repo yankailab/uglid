@@ -99,12 +99,21 @@ function setup() {
     home=false;
     active=i;
     const unit=frame.units[i];
+    const fit=Math.max(1,.90/camera.aspect);
+    if(unit.id==="W01") {
+      // Looking forward over the trailing edge keeps the scanner and
+      // the small gap above the wing visible throughout the descent.
+      const centre=new T.Vector3(),offset=new T.Vector3(-.4,.2,-1.2);
+      const follow=()=>centre.copy(frame.units[i].head).add(offset);
+      orbit.focus(follow(),14*fit,follow,{yaw:1.12,pitch:.19});
+      dirty=true;
+      return;
+    }
     const target=()=>frame.units[i].head;
     const wing=unit.id.startsWith("W");
     const tail=unit.id.startsWith("T");
     const side=Math.sign(unit.head.z);
     const yaw=wing?-.96:tail?-.72:-.38;
-    const fit=Math.max(1,.90/camera.aspect);
     orbit.focus(target(),(wing?21:tail?25:24)*fit,target,
       {yaw:side>0?yaw:Math.PI-yaw,pitch:wing?.13:.27});
     dirty=true;
@@ -203,7 +212,8 @@ function setup() {
     add("p",p.x.toFixed(2)+" m east · "+(-p.z).toFixed(2)+" m north · "+p.y.toFixed(2)+" m up");
     if(u.warning) {
       add("h3","Descent blocked");
-      add("p","The next 85 cm of travel would enter the wing’s reserved cells. The sensor stays at the safe height. These L28 addresses triggered the stop.");
+      const step=Math.round(100*(u.height-u.request));
+      add("p","Lowering the deck another "+step+" cm would put the scanner in the wing’s reserved cells. These L28 addresses triggered the stop.");
       for(const key of sim.approach.conflict) add("code",sim.control.address(key).id).style.display="block";
     }
     add("button","Follow "+u.name,"button primary").onclick=()=>{panel.close(); focus(active)};

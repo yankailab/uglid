@@ -8,6 +8,7 @@ import { createLift } from "../js/airport/lift.js";
 import { createOverlays } from "../js/airport/overlays.js";
 import { rotation, StandGrid } from "../js/airport/grid.js";
 import { Inspection, period } from "../js/airport/traffic.js";
+import { assertContact } from "./contact.mjs";
 
 const aircraft=createA350();
 const sim=new Inspection(aircraft);
@@ -136,7 +137,7 @@ test("Refused cells align with the visible aircraft grid through L25–L29 zoom 
       if(c && c.r>Math.max(c.g,c.b)) red.push(o);
       else if(o.isLineSegments) lines.push(c.getHex());
     });
-    return {red,lines};
+    return {red,lines,crane:frame.units[0]};
   }
   const before=show(12,27);
   assert.equal(before.red.length,0);
@@ -153,6 +154,7 @@ test("Refused cells align with the visible aircraft grid through L25–L29 zoom 
     assert.ok(held.red.length>0);
     assert.ok(held.red.every(o=>o.parent.parent===refused));
     const g=sim.display, shell=g.aircraft(aircraft);
+    assertContact(g,held.crane,refused);
     const expected=new Set(paths.map(path=>path.slice(0,level)));
     if(level===29) {
       // Of the eight finer children, only those on the aircraft skin qualify.
@@ -187,7 +189,8 @@ test("Refused cells align with the visible aircraft grid through L25–L29 zoom 
       }
     }
   }
-  assert.deepEqual(show(14,28,false),{red:[],lines:[]});
+  const hidden=show(14,28,false);
+  assert.equal(hidden.red.length+hidden.lines.length,0);
   assert.ok(show(14,28).red.length);
   assert.equal(show(17,28).red.length,0);
 });
@@ -202,7 +205,7 @@ test("The full cycle is clear at 10 Hz, including emergency hold and drone cross
   const hold=sim.sample(14), next=sim.sample(15);
   assert.ok(hold.warning);
   assert.deepEqual(hold.units[0].head,next.units[0].head);
-  assert.ok(hold.units[0].head.z>sim.approach.proposed.z);
+  assert.ok(Math.abs(hold.units[0].head.z-sim.approach.proposed.z-.01)<1e-6);
   assert.ok(sim.sample(19).units[0].head.z>hold.units[0].head.z);
   assert.ok(sim.approach.conflict.length>0);
   assert.ok(sim.approach.conflict.every(key=>sim.aircraft.has(key)));
