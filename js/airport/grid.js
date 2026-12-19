@@ -15,6 +15,22 @@ const X=new Vector3(1,0,0), Y=new Vector3(0,1,0), Z=new Vector3(0,0,1);
 // axis. These local array indices only apply within a single grid instance.
 const index=(i,j,k)=>((i+512)<<20)|((j+512)<<10)|(k+512);
 
+// Both approaches travel down one coordinate. Keep the last clear pose
+// immediately before the first refused centimetre, independent of zoom.
+export function approachLimit(start,end,aircraft,occupied) {
+  let stop;
+  for(let cm=Math.round(start*100);cm>=Math.round(end*100);cm--) {
+    const proposed=cm/100, conflict=[];
+    for(const key of occupied(proposed)) if(aircraft.has(key)) conflict.push(key);
+    if(conflict.length) {
+      if(stop===undefined) throw new Error("Approach starts inside the aircraft grid");
+      return {stop,proposed,conflict};
+    }
+    stop=proposed;
+  }
+  throw new Error("Aircraft absent from the approach corridor");
+}
+
 export class StandGrid {
   constructor(level) {
     if (level<25 || level>29) throw new RangeError("Stand grid supports L25–L29");
@@ -124,7 +140,9 @@ export class StandGrid {
     const across=Y.clone().cross(forward).normalize();
     const horizontal=across.clone().cross(Y);
     this.box(set,pivot.clone().addScaledVector(horizontal,-.57),[.81+margin,.59+margin,.75+margin],[across,Y,horizontal]);
-    this.box(set,head,[1+margin,.82+margin,.82+margin],[across,Y,horizontal]);
+    // The basket spans 1.82 m across the rails and 1.22 m along the jib.
+    // Include the scanner, floor fittings and corner lights in its bounds.
+    this.box(set,head,[.93+margin,.65+margin,.63+margin],[across,Y,horizontal]);
     const axes=[across,forward.clone().cross(across),forward];
     // Short segments keep the candidate volume tight on steep booms.
     const length=pivot.distanceTo(head), steps=Math.ceil(length/2);

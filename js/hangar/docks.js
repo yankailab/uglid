@@ -68,7 +68,8 @@ function fittings({box,tube},x0=0,z0=0,turn=false) {
 }
 
 // The under-edge sensor has a finned housing, power lead and downward lens.
-function platform({block,beam,rod,railing},length,depth,side,wing,sensorZ) {
+function platform(parts,length,depth,side,wing,sensor) {
+  const {block,beam,rod,railing}=parts;
   const w=length/2-.063, d=depth/2-.057;
   const bays=Math.ceil(length/1.45);
   for(const s of sides) {
@@ -116,8 +117,13 @@ function platform({block,beam,rod,railing},length,depth,side,wing,sensorZ) {
   block(panel,.831,z+.118*side,.261,.129,.011,cyan);
   block(panel-.091,.647,z+.133*side,.092,.092,.066,orange);
   block(panel+.094,.647,z+.133*side,.067,.067,.066,guard);
-  // Scanner and conduit
-  rod([panel,-.266,z],[0,-.266,sensorZ],.022,dark,6);
+  // The wing platforms are turned 90 degrees relative to their carriages.
+  const end=wing?[sensor.z,-.266,-sensor.x]:[0,-.266,sensor.z];
+  rod([panel,-.266,z],end,.022,dark,6);
+  if(!wing) scanner(parts,sensor.z);
+}
+
+function scanner({block,rod},sensorZ=0) {
   block(0,-.288,sensorZ,.40,.095,.26,steel);
   block(0,-.397,sensorZ,.32,.171,.205,white);
   for(const s of sides) for(let i=0;i<3;i++) block((.112+.017*i)*s,-.404,sensorZ,.009,.146,.235,zinc);
@@ -293,10 +299,15 @@ export function createDocks() {
       group.position.set(x,wing?13:tail?15:4.68,z);
       const length=wing?depth:width, breadth=wing?width:depth;
       const sensor=new T.Vector3(0,-.55,wing?0:-sign*(depth/2-.18));
-      mount(group,id+" carriage",p=>platform(fittings(p,0,0,wing),length,breadth,sign,wing,sensor.z));
+      // Scan the higher, outboard part of the port wing from the aft rail.
+      if(id==="W01") sensor.set(1.2,-.55,2.8);
+      const carriage=mount(group,id+" carriage",p=>platform(fittings(p,0,0,wing),length,breadth,sign,wing,sensor));
       floorMesh(group,width,depth,tread);
       const unit={id,group,sensor,size:new T.Vector3(width,1.75,depth),pose(y){group.position.y=y}};
       if(wing) {
+        const housing=mount(group,"Wing scanner",p=>scanner(fittings(p,0,0,true)));
+        housing.position.set(sensor.x,0,sensor.z);
+        unit.bodies=[carriage,housing];
         unit.anchorY=20.35;
         unit.hooks=[];
         for(const i of sides) for(const j of sides) unit.hooks.push(new T.Vector3(i*1.2,1.18,j*3.65));
