@@ -1,0 +1,63 @@
+body { overflow:hidden }
+#globe { height:100dvh; min-height:0 }
+#hero { min-height:0 }
+#hero-tools,#iss-label { --tools:max(32px,4svh,env(safe-area-inset-bottom)) }
+#hero-scene::before,#hero-scene::after { display:none }
+#hero-overlay { cursor:grab }
+#hero-tools { z-index:4; background:#071426f5; box-shadow:0 5px 26px #0006 }
+#play,#layers[aria-pressed=true] { color:var(--sky) }
+#journey-time {
+  position:absolute; appearance:none; margin:0; left:10px; bottom:-18px;
+  cursor:ew-resize; height:17px; width:calc(100% - 20px); touch-action:none; background:transparent;
+  --rail:linear-gradient(to right,var(--sky) var(--progress,0%),#b4dcff61 var(--progress,0%));
+}
+#journey-time::-webkit-slider-runnable-track { height:3px; background:var(--rail); border-radius:3px; box-shadow:0 0 4px #000a }
+#journey-time::-moz-range-track { height:3px; background:var(--rail); border-radius:3px; box-shadow:0 0 4px #000a }
+#journey-time::-webkit-slider-thumb { appearance:none; width:10px; height:10px; margin-top:-3.5px; border-radius:50%; background:#a8e5ff; box-shadow:0 0 5px #031121 }
+#journey-time::-moz-range-thumb { width:9px; height:9px; border-radius:50%; border:0; background:#a8e5ff; box-shadow:0 0 5px #031121 }
+#chapter {
+  position:absolute; top:clamp(20px,4svh,44px); left:max(4.5%,50% - 720px); color:white;
+  text-shadow:0 1px 6px #0129; pointer-events:none;
+}
+#chapter h2 { font-size:clamp(23px,2.45vw,37px); letter-spacing:-.044em; margin-top:6px; font-weight:620 }
+#chapter .eyebrow { font-size:12px; color:#9ee7ff; gap:10px }
+#chapter .eyebrow::before { background:#55d3ff; width:24px }
+#hero-scene .shade { position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg,#000b1d9e,transparent 26%,transparent 73%,#010d21bb),radial-gradient(ellipse at top left,#020b1f66,transparent 45%) }
+#iss-label.ground { top:auto; left:max(4.5%,50% - 720px); bottom:var(--tools); text-align:left;
+  transform:none!important; border:none; background:none; box-shadow:none; padding:0; text-shadow:0 2px 6px #020914 }
+#iss-label.ground code { margin:4px 0 0; display:block; font-size:12px; color:#daedff }
+#iss-label.ground strong { font-weight:570; font-size:15px }
+#iss-label.ground strong::before { border-radius:2px; background:#ffcb62; box-shadow:none; width:9px; height:9px }
+#terrain-credit { position:absolute; bottom:6px; right:12px; font-size:11px; text-shadow:0 1px 4px #010819; color:#d2e6fb; pointer-events:none }
+#loading:not([hidden]) { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); padding:12px 16px; border-radius:10px; background:#061427ef; color:#d0eaff }
+#stops button { display:flex; align-items:center; justify-content:space-between; padding:12px 0; width:100%; text-align:left; border-bottom:1px solid var(--line); font-weight:560; gap:15px; color:white }
+#stops span { text-align:right; font:12px var(--mono); color:var(--sky) }
+#stops button:hover { color:var(--sky) }
+@media(max-width:1240px){
+  #iss-label.ground { bottom:calc(var(--tools) + 61px) }
+}
+@media(max-width:700px){
+  #chapter { top:16px; left:4% }
+  #chapter h2 { font-size:22px; margin-top:3px }
+  #chapter .eyebrow { font-size:10px; gap:6px }
+  #hero-tools { max-width:98%; width:max-content }
+  #hero-tools button { width:clamp(27px,9.2vw,42px) }
+  #hero-tools svg { width:17px; height:17px }
+  #hero-level { width:39px; font-size:13px; padding-left:4px }
+  #hero-size { width:clamp(77px,23vw,118px); padding:0 3px; font-size:10px; line-height:15px; white-space:normal }
+  #iss-label.ground { bottom:calc(var(--tools) + 56px); left:4% }
+  #iss-label.ground code { font-size:clamp(9px,2.6vw,12px) }
+  #iss-label.ground strong { font-size:13px }
+  #terrain-credit { font-size:9px; right:6px; bottom:1px }
+}
+@media(max-height:520px) {
+  #hero-tools,#iss-label { --tools:21px }
+  #chapter { left:2%; top:9px }
+  #chapter h2 { font-size:18px; margin-top:1px }
+  #chapter .eyebrow { font-size:10px }
+  #iss-label.ground { left:2%; bottom:calc(var(--tools) + 46px) }
+  #iss-label.ground code { font-size:10px; margin-top:0 }
+  #iss-label.ground strong { font-size:12px }
+  #terrain-credit { top:6px; bottom:auto; font-size:9px }
+}
