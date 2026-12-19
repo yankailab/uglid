@@ -12,7 +12,7 @@ out=$1
 
 # Refresh only the published files, preserving unrelated destination content.
 mkdir -p -- "$out"/{guide,specifications,explorer}
-cp -- "$site"/{index,explorer,airport}.html "$out/"
+cp -- "$site"/{index,explorer,airport,hangar}.html "$out/"
 cp -R -- "$site"/{assets,css,js} "$out/"
 cp -- "$root"/guide/{uglid-overview.svg,*.pdf} "$out/guide/"
 cp -- "$root"/specifications/*.pdf "$out/specifications/"
