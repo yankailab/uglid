@@ -19,7 +19,7 @@ test("The airport frame meets the globe at HKIA with the same north, up and scal
 
   const screen={w:1200,h:800,frame:{x:600,y:400,w:1200,h:800}};
   const globe=frameOrbit(screen,new V(),14,{lat,lon,panX:0,panY:0});
-  const {yaw,elevation}=itinerary(14,false);
+  const {yaw,elevation}=itinerary(14);
   const right=new V(Math.cos(yaw),0,-Math.sin(yaw)).transformDirection(localToECEF);
   const eye=ray(yaw,elevation).transformDirection(localToECEF);
   assert.ok(eye.distanceTo(globe.direction)<1e-10);
@@ -32,21 +32,21 @@ test("The airport frame meets the globe at HKIA with the same north, up and scal
   for(let d=6;d<=38;d+=.25) assert.ok(Math.abs(depthAt(rangeAt(d))-d)<1e-12);
 });
 
-test("Both camera passes traverse every level, clear the hangar door and meet without jumps",()=>{
+test("The camera traverses every level, clears the hangar door and reaches the bolt without jumps",()=>{
   const repair=createRepair();
-  let last;
-  for (const returning of [false,true]) {
+  for (const fps of [60,30]) {
+    let last;
     const levels=new Set();
     let throughDoor=false;
-    for (let i=0;i<=60*duration;i++) {
-      const t=returning ? duration-i/60 : i/60;
+    for (let i=0;i<=fps*duration;i++) {
+      const t=i/fps;
       repair.update(Math.max(0,Math.min(10,t-54)));
-      const {target,depth,yaw,elevation}=itinerary(t,returning,repair.tip);
+      const {target,depth,yaw,elevation}=itinerary(t,repair.tip);
       const range=rangeAt(depth);
       const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
       levels.add(Math.round(depth));
       assert.ok(Number.isFinite(eye.length()) && eye.y>0);
-      if (last) {
+      if (i) {
         // Measure frame-to-frame motion in units of the current lens range,
         // so the checks also catch discontinuities at millimetre scales.
         assert.ok(Math.abs(depth-last.depth)<.08);
@@ -70,29 +70,26 @@ test("Both camera passes traverse every level, clear the hangar door and meet wi
   }
 });
 
-test("The A350 rolls forward, rotates on its main gear and climbs on each visible pass",()=>{
-  for (const returning of [false,true]) {
-    let last;
-    // Reverse camera time on the outward pass, retaining forward flight time.
-    for(let step=-120;step<=120;step++) {
-      const t=27+(returning?-step:step)/20;
-      const {position,pitch}=departure(t,returning);
-      const clearance=position.y-1.16*Math.sin(pitch);
-      assert.equal(position.x,-430);
-      if (last) {
-        assert.ok(position.z>last.position.z);
-        assert.ok(clearance>=last.clearance-1e-9);
-        assert.ok(pitch>=last.pitch);
-      }
-      if (step<=0) assert.ok(Math.abs(clearance)<1e-9);
-      if (step===0) assert.ok(pitch>0 && pitch<12*radians);
-      if (step===120) assert.ok(clearance>50);
-      if (t>=25 && t<=29) {
-        const aim=itinerary(t,returning).target;
-        assert.ok(aim.distanceTo(position.clone().add(new V(0,5.6,0)))<1e-8);
-      }
-      last={position,pitch,clearance};
+test("The A350 rolls forward, rotates on its main gear and climbs",()=>{
+  let last;
+  for(let step=-120;step<=120;step++) {
+    const t=27+step/20;
+    const {position,pitch}=departure(t);
+    const clearance=position.y-1.16*Math.sin(pitch);
+    assert.equal(position.x,-430);
+    if (last) {
+      assert.ok(position.z>last.position.z);
+      assert.ok(clearance>=last.clearance-1e-9);
+      assert.ok(pitch>=last.pitch);
     }
+    if (step<=0) assert.ok(Math.abs(clearance)<1e-9);
+    if (step===0) assert.ok(pitch>0 && pitch<12*radians);
+    if (step===120) assert.ok(clearance>50);
+    if (t>=25 && t<=29) {
+      const aim=itinerary(t).target;
+      assert.ok(aim.distanceTo(position.clone().add(new V(0,5.6,0)))<1e-8);
+    }
+    last={position,pitch,clearance};
   }
 });
 

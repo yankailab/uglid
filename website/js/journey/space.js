@@ -1,11 +1,13 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { makeEarth, setSurface } from "../surface.js";
-import { stationAttitude, frameOrbit, stationDisplay, frameStation, refinePath, project, eclipsed } from "../flight-scene.js";
+import { stationAttitude, stationDisplay, frameStation, refinePath, project, eclipsed } from "../flight-scene.js";
 import { createOccupancy } from "../occupancy.js";
 import { loadStation } from "../station.js";
 import { drawAxes, rootAxes } from "../grid.js";
 import { drawSurfaceGrid } from "../surface-grid.js";
+import { equator, pole } from "../occlusion.js";
 import { cellSize } from "../uglid.js";
+import { horizon, orbitDuration, orbitView } from "./flyby.js";
 import { origin, blend } from "./route.js";
 
 const V=T.Vector3;
@@ -13,7 +15,7 @@ const {smoothstep}=T.MathUtils;
 
 // Keep the home hero's orbit styling local to this prototype. The main
 // tracking view always follows the station; this camera leaves the orbit.
-function drawPath(ctx,view,points,mini=false) {
+function drawPath(ctx,view,points) {
   const {w,h,direction} = view;
   const middle = (points.length-1)/2;
   ctx.save();
@@ -34,13 +36,13 @@ function drawPath(ctx,view,points,mini=false) {
       } else lastPath = null;
       previous = p;
     }
-    ctx.setLineDash(past?(mini?[2,3]:[6,6]):[]);
-    ctx.lineWidth = mini?1.2:past?1.65:2.1;
+    ctx.setLineDash(past?[6,6]:[]);
+    ctx.lineWidth = past?1.65:2.1;
     ctx.strokeStyle = past?"#78d6ff":"#b2f4ff";
     ctx.shadowColor = "#008bc8";
-    ctx.shadowBlur = mini?0:5;
+    ctx.shadowBlur = 5;
     const alpha=ctx.globalAlpha;
-    ctx.globalAlpha = alpha*(mini ? .88 : .36);
+    ctx.globalAlpha = alpha*.36;
     ctx.stroke(paths[1]);
     ctx.globalAlpha = alpha;
     ctx.stroke(paths[0]);
@@ -51,14 +53,14 @@ function drawPath(ctx,view,points,mini=false) {
 // The highlighted cubes are ECEF-aligned even as the spacecraft turns.
 // Stroke each edge just once; more transparent strokes at high speed keep
 // individual panels visible as the station crosses hundreds of cells/s.
-function drawCells(ctx,view,cells,highlight=0) {
+function drawCells(ctx,view,cells,highlight=false) {
   const {right,up,scale,level} = view;
   const side = cellSize(level);
   const corners = Array.from({length:8},(_,i)=>{
     const v = new V(i&4?1:-1,i&2?1:-1,i&1?1:-1).multiplyScalar(side/2);
     return {x:scale*v.dot(right),y:-scale*v.dot(up)};
   });
-  const strength = highlight || 1-.69*smoothstep(level,17,23);
+  const strength = ctx.globalAlpha * (highlight ? 1 : 1-.69*smoothstep(level,17,23));
   ctx.save();
   ctx.strokeStyle = highlight?"#ffd15d":"#68e5ff";
   ctx.lineWidth = highlight?1.15:1.75;
@@ -113,28 +115,34 @@ export function createSpace(renderer) {
     station.add(asset);
   }).catch(error=>console.warn("ISS geometry unavailable",error));
 
-  return (screen,{depth,angles,orbit,ms,xyz,velocity,showGrid,landing})=>{
+  return (screen,{ms,orbit,xyz,velocity,clock,pose})=>{
     const {ctx,w,h,frame}=screen;
-    const position=new V(...xyz), attitude=stationAttitude(xyz,velocity);
-    const view=frameOrbit(screen,new V(),depth,angles);
+    const {depth}=pose;
+    const position=new V(...xyz);
+    const view=orbitView(screen,pose);
     const {center,right,up,scale,direction,level}=view;
-    // At geodetic latitude the projected ellipsoid centre and the
-    // selected ground point differ by as much as 21 km north–south.
-    center.x-=origin.dot(right)*scale*landing;
-    center.y+=origin.dot(up)*scale*landing;
-    view.detail*=.16;
+    const landing=blend(clock,30,35);
+    view.detail*=1-.84*landing;
+    const attitude=stationAttitude(xyz,velocity);
     const display=stationDisplay(view,position,attitude,half??new V(30,54.5,35),depth);
     const span=109*display.factor*scale;
-    const projected=project(view,display.point), held=frameStation(view,display,span,0);
-    const release=blend(depth,6.01,6.45);
-    center.x+=(projected.x-held.x)*release;
-    center.y+=(projected.y-held.y)*release;
-    const icon=project(view,display.point),pin=project(view,position);
-    const visible=depth<8 && icon.x>-span && icon.x<w+span && icon.y>-span && icon.y<h+span;
+    if (clock<5) {
+      const p=project(view,display.point), held=frameStation(view,display,span,0);
+      const release=blend(clock,2.4,5);
+      center.x+=(p.x-held.x)*release;
+      center.y+=(p.y-held.y)*release;
+    }
+    const background=horizon(view,clock,depth);
+    const icon=project(view,display.point), pin=project(view,position);
+    const visible=clock<30 && icon.x>-.65*span && icon.x<w+.65*span && icon.y>-.65*span && icon.y<h+.65*span;
     const side=cellSize(level);
-    const cells=visible && occupied ? occupied(xyz,attitude,level) :
-      [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
-    setSurface(earth.surface,view);
+    const cellOf=v=>v.toArray().map(value=>(Math.floor(value/side)+.5)*side);
+    const stationFocus=visible && icon.x>=0 && icon.x<=w && icon.y>=0 && icon.y<=h;
+    const focus=stationFocus?position:clock>=orbitDuration?origin:surfaceFocus(background);
+    setSurface(earth.surface,background);
+
+    // Render the truss in local metres even when the Earth spans millions
+    // of metres. Only the projected screen offset links the two scenes.
     camera.position.copy(direction).multiplyScalar(256*display.factor);
     camera.up.copy(up);
     camera.lookAt(0,0,0);
@@ -145,6 +153,7 @@ export function createSpace(renderer) {
     camera.far=512*display.factor;
     camera.updateProjectionMatrix();
     shade.visible=visible;
+    shade.material.opacity=1-blend(depth,16,21);
     shade.scale.setScalar(234*display.factor);
     renderer.render(planet,camera);
     if (visible && model) {
@@ -153,19 +162,21 @@ export function createSpace(renderer) {
       light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
       renderer.render(station,camera);
     }
+
     ctx.save();
-    if (showGrid) {
-      ctx.globalAlpha=1-blend(depth,11.4,12);
-      drawSurfaceGrid(ctx,{...view,frame:{x:w/2,y:h/2,w,h}});
-      const highlight=ctx.globalAlpha*blend(depth,7.5,8);
-      if (highlight && !eclipsed(direction,origin)) {
-        const focus=origin.toArray().map(v=>(Math.floor(v/side)+.5)*side);
-        drawCells(ctx,view,[focus],highlight);
-      }
+    const surface=1-landing*blend(depth,11.4,12);
+    ctx.globalAlpha=surface*(1-.55*blend(depth,12,19)*(1-landing));
+    drawSurfaceGrid(ctx,{...background,frame:{x:w/2,y:h/2,w,h}});
+    if (!stationFocus) {
+      ctx.globalAlpha=surface*blend(clock,27.5,29);
+      drawCells(ctx,{...background,level},[cellOf(focus)],true);
     }
-    if (depth<8.5) {
+    if (depth<8.5 && (clock<6 || clock>31.5)) {
       ctx.globalAlpha=1-blend(depth,6.6,8.5);
       drawAxes(ctx,rootAxes(center,right,up,scale),pin,null,frame);
+    }
+    if (clock<30) {
+      ctx.globalAlpha=(1-.65*blend(depth,10,20))*(1-blend(clock,21,28));
       if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
         track=orbit.trajectory(ms);
         trackTime=ms;
@@ -175,14 +186,17 @@ export function createSpace(renderer) {
     }
     if (visible) {
       ctx.save();
-      const mask=ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.63*span);
+      ctx.globalAlpha=1;
+      const mask=ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.65*span);
       mask.addColorStop(.48,"#000");
       mask.addColorStop(1,"transparent");
       ctx.globalCompositeOperation="destination-out";
       ctx.fillStyle=mask;
       ctx.fillRect(icon.x-span,icon.y-span,span*2,span*2);
       ctx.restore();
-      if (showGrid) drawCells(ctx,view,cells);
+      const cells=occupied?occupied(xyz,attitude,level):[cellOf(position)];
+      ctx.globalAlpha=1;
+      drawCells(ctx,view,cells);
       if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
         ctx.beginPath();
         ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
@@ -193,6 +207,22 @@ export function createSpace(renderer) {
       }
     }
     ctx.restore();
-    return {view,icon,span,cells,visible};
+    return {view:background,focus,station:stationFocus};
   };
+}
+
+// Follow the front intersection of the optical axis with WGS 84 as the
+// camera leaves the ISS. The ellipsoid becomes a sphere in scaled space.
+export function surfaceFocus({right,up,direction,frame,center,scale}) {
+  const target=new V().addScaledVector(right,(frame.x-center.x)/scale)
+    .addScaledVector(up,(center.y-frame.y)/scale);
+  const stretch=equator/pole;
+  const ray=new V(direction.x,direction.y,direction.z*stretch).normalize();
+  const p=new V(target.x,target.y,target.z*stretch);
+  p.addScaledVector(ray,-p.dot(ray));
+  const r2=equator*equator-p.lengthSq();
+  if (r2<0) p.setLength(equator);
+  else p.addScaledVector(ray,Math.sqrt(r2));
+  p.z/=stretch;
+  return p;
 }

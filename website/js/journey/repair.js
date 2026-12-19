@@ -70,64 +70,64 @@ function part(parent,name,build,material=finish) {
   return mesh;
 }
 
-function panel({add,collar,profile,radial,box}) {
-  // Follow the two radii either side of the fan case's widest ring.
+// The tool origin is the open fastener hole in the lower right corner.
+// The cover follows the two radii of the 787 fan case, with a flat seat
+// under the washer and an open bore all the way through to the cowling.
+const coverDepth=.009;
+function panel({add}) {
   const skin=(x,y)=>{
     const r=x<-.08 ? 1.91+.06*(x+.08)/.79 : 1.91-.007*(x+.08)/.63;
-    return Math.sqrt(r*r-y*y)-1.9091;
+    return (Math.sqrt(r*r-y*y)-1.9091)*T.MathUtils.smoothstep(Math.hypot(x,y),.017,.034);
   };
-  for(const [w,h,depth,c] of [[.69,.445,.004,tire],[.681,.436,.006,satin],
-    [.665,.42,.008,blue],[.58,.33,.009,ink],[.575,.326,.010,steel]]) {
-    const g=new T.PlaneGeometry(w,h,12,16), pts=g.attributes.position;
-    for(let i=0;i<pts.count;i++) {
-      const y=pts.getY(i);
-      const x=pts.getX(i)*(1-2*Math.max(0,Math.abs(y)-h/2+.027)/w);
-      pts.setXYZ(i,x,y,skin(x,y)+depth);
-    }
-    g.computeVertexNormals();
-    add(g,c);
+  const normal=(x,y)=>new V(skin(x-.001,y)-skin(x+.001,y),
+    skin(x,y-.001)-skin(x,y+.001),.002).normalize();
+  const w=.42,h=.25,margin=.034,corner=.022;
+  const rim=new T.Path(), n=240;
+  for(const [i,x,y] of [[0,0,h],[1,-w,h],[2,-w,0],[3,0,0]]) {
+    rim.absarc(x+(x?-1:1)*(margin-corner),y+(y?1:-1)*(margin-corner),
+      corner,i*pi/2,(i+1)*pi/2);
   }
-  for(const sign of [-1,1]) {
-    for(let i=-3;i<=3;i++) {
-      const x=i*.09,y=sign*.185,z=skin(x,y)+.008;
-      collar(z-.002,z+.002,.008,iron,0,12,x,y);
-      collar(z+.002,z+.003,.0062,silver,.0026,6,x,y);
+  rim.closePath();
+  const edge=rim.getSpacedPoints(n).reverse();
+  // Sweep from the outside edge to the circular opening. Subdivisions
+  // along each ray keep the plate flush with the curved engine skin.
+  function strip(steps,color,sample,smooth=false) {
+    const g=new T.PlaneGeometry(1,1,n,steps);
+    for(let i=0;i<=n;i++) {
+      const {x,y}=edge[i],r=Math.hypot(x,y);
+      for(let j=0;j<=steps;j++) {
+        const [radius,z]=sample(r,j/steps);
+        const a=x*radius/r,b=y*radius/r;
+        const index=j*(n+1)+i;
+        g.attributes.position.setXYZ(index,a,b,skin(a,b)+z);
+        if(smooth) normal(a,b).toArray(g.attributes.normal.array,index*3);
+      }
     }
-    for(let i=-1;i<=1;i++) {
-      const x=sign*.31,y=i*.1,z=skin(x,y)+.008;
-      collar(z-.002,z+.003,.0075,silver,.0028,6,x,y);
+    if(!smooth) g.computeVertexNormals();
+    add(g,color);
+  }
+  strip(1,iron,(r,t)=>[r,coverDepth-t*(coverDepth+.003)]);
+  strip(16,satin,(r,t)=>[.0095+(r-.0095)*(1-t)**2,coverDepth],true);
+  strip(1,silver,(_,t)=>[.0095-.0012*t,coverDepth-.0012*t]);
+  strip(1,ink,(_,t)=>[.0083,coverDepth-.0012-.011*t]);
+
+  // Match the carried hex bolt, tilting each installed head to the local
+  // surface normal. Only the corner on the robot's axis is left empty.
+  function installed(x,y) {
+    if(x===0 && y===0) return;
+    const axis=normal(x,y);
+    const rotation=new T.Quaternion().setFromUnitVectors(new V(0,0,1),axis);
+    function cap(lo,hi,r0,r1,color,sides) {
+      const p=new V(x,y,skin(x,y)+coverDepth).addScaledVector(axis,(lo+hi)/2);
+      const g=new T.CylinderGeometry(r1,r0,hi-lo,sides);
+      add(g.rotateX(pi/2).applyQuaternion(rotation).translate(p.x,p.y,p.z),color);
     }
-    for(let i=0;i<6;i++) box(sign*(.124+.022*i),.002,.012,.008,.167,.006,iron);
+    cap(-.001,.006,.0168,.0168,brass,24);
+    cap(.006,.015,.0136,.0136,iron,6);
+    cap(.015,.016,.0136,.0126,steel,6);
   }
-  collar(.007,.014,.108,ink,.03,48);
-  collar(.014,.016,.099,blue,.035,48);
-  collar(.016,.018,.090,satin,.022,48);
-  collar(.018,.0188,.074,iron,.03,48);
-  collar(.0188,.019,.071,satin,.03,48);
-  for(let i=0;i<12;i++) {
-    const a=i*turn/12, x=Math.cos(a)*.082,y=Math.sin(a)*.082;
-    collar(.018,.019,.0056,tire,0,16,x,y);
-    collar(.019,.0215,.0048,white,.002,6,x,y);
-  }
-  // Dark annular gasket, bevelled titanium insert and open threaded socket.
-  profile([[.0083,.012],[.0083,.034],[.009,.034]],ink,48);
-  profile([[.0083,.032],[.009,.034],[.019,.034],[.020,.033],[.021,.027],
-    [.03,.026],[.035,.023],[.04,.022],[.047,.022],[.049,.019]],silver,64);
-  collar(.0185,.021,.053,ink,.049,64);
-  collar(.021,.0217,.052,brass,.050,64);
-  collar(.022,.0223,.044,steel,.0432,64);
-  collar(.022,.0223,.041,steel,.0402,64);
-  collar(.034,.0343,.0175,iron,.01693,64);
-  for(let i=0;i<48;i++) {
-    const a=i*turn/48;
-    radial(a,.058,.01924,i%4===0?.006:.003,.00082,.00065,i%4===0?white:steel);
-    if(i%4===0) {
-      const x=.037*Math.cos(a),y=.037*Math.sin(a);
-      collar(.021,.023,.0033,steel,0,20,x,y);
-      collar(.023,.024,.0029,silver,.0015,6,x,y);
-    }
-  }
-  radial(2.1,.056,.0196,.011,.002,.001,orange);
+  for(const y of [0,h]) for(let i=0;i<=3;i++) installed(-w*i/3,y);
+  for(const x of [-w,0]) installed(x,h/2);
 }
 
 function platform({box,pin}) {
@@ -307,7 +307,8 @@ export function createRepair() {
     const phase=((seconds%22)+22)%22;
     const t=Math.min(phase,22-phase);
     const approach=1-ease(t,0,3), spin=ease(t,7,10);
-    const z=.0605+.60*approach+.165*(1-ease(t,2.6,6.85))+.035*(1-ease(t,5.6,7))-.0225*spin;
+    // At full insertion the underside of the washer sits on the sheet.
+    const z=coverDepth+.004+.0225*(1-spin)+.60*approach+.165*(1-ease(t,2.6,6.85))+.035*(1-ease(t,5.6,7));
     wrist.position.set(.48*approach,-.21*approach,z);
     bolt.rotation.z=-turn*10*spin;
     tip.copy(origin).add(wrist.position);

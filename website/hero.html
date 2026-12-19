@@ -18,9 +18,8 @@
   <script type="module" src="js/journey/main.js"></script>
 </head>
 <body>
-  <a href="#hero-tools" class="skip">Skip to journey controls</a>
+  <a href="#hero" class="skip">Skip to the journey</a>
   <div class="universe" id="globe">
-    <span id="iss" aria-hidden="true"></span>
     <canvas id="hero-stars" aria-hidden="true"></canvas>
     <header>
       <div class="wrap header-row">
@@ -39,54 +38,20 @@
         <h1><span>UGLID:</span> Universal Geolocation ID</h1>
         <p>A real-time 3D occupancy grid for vehicles in the quantum age.</p>
       </div>
-      <div id="hero-scene" role="region" aria-label="From Earth orbit to a robot tool">
+      <div id="hero-scene" role="img" aria-label="A flyby of the ISS leads to an A350 departure and inspection at Hong Kong airport. Inside a hangar, a robot installs a corner bolt on a Boeing 787 engine panel.">
         <div id="hero-halo"></div>
         <canvas id="hero-planet" aria-hidden="true"></canvas>
-        <div class="shade" style="opacity:0"></div>
-        <canvas id="hero-overlay" tabindex="0" role="application" aria-label="Space pauses or resumes the journey. Drag to rotate. Shift-drag, right-drag or move two fingers to pan. Scroll, pinch or press plus and minus to zoom. Home resets the view. Enter opens the current address."></canvas>
-        <button id="iss-label" hidden title="Inspect this UGLID and its Morton path"><strong>ISS</strong> <code></code></button>
-        <div id="chapter" hidden><div class="eyebrow"></div><h2></h2></div>
-        <div id="terrain-credit" hidden>EOX · Sentinel 2016 · Mapzen</div>
+        <canvas id="hero-overlay" aria-hidden="true"></canvas>
+        <div class="shade"></div>
         <div id="loading" role="status" hidden>Preparing the airport…</div>
-        <div class="tools" id="hero-tools" aria-label="Journey controls" role="group">
-          <button id="play" title="Pause journey (Space)" aria-label="Pause journey"><svg><use href="assets/images/icons.svg#pause"/></svg></button>
-          <button id="hero-in" title="Zoom in" aria-label="Zoom in"><svg><use href="assets/images/icons.svg#plus"/></svg></button>
-          <button id="hero-out" title="Zoom out" aria-label="Zoom out"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
-          <span id="hero-level"></span><span id="hero-size"></span>
-          <button id="layers" title="Hide UGLID cells" aria-label="Hide UGLID cells" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
-          <button id="sources" title="Jump to a scene · Controls and credits" aria-label="Scenes, controls and credits"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg></button>
-          <button id="hero-reset" title="Reset camera (Home)" aria-label="Reset camera"><svg aria-hidden="true"><use href="assets/images/icons.svg#reset-view"/></svg></button>
-          <button id="hero-full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
-          <input id="journey-time" type="range" min="0" max="66" step=".01" value="0" aria-label="Journey position" title="Scrub through the journey">
-        </div>
-        <noscript>Enable JavaScript to follow the journey.</noscript>
       </div>
       <div id="hero-framing" aria-hidden="true"></div>
+      <div class="telemetry wrap" aria-live="off">
+        <div class="scale"><span id="hero-level">L6</span><span id="hero-size">2,097,152 m/side</span></div>
+        <div id="focus-cell"><strong>Focus cell</strong><span id="subject"></span><code></code></div>
+      </div>
+      <a id="credits" href="assets/journey/README.md" aria-label="Imagery and model credits">NASA · CelesTrak</a>
     </main>
   </div>
-
-  <dialog id="panel" aria-labelledby="panel-title">
-    <div class="sheet">
-      <div class="sheet-head"><h2 id="panel-title"></h2><button aria-label="Close" id="close"><svg><use href="assets/images/icons.svg#cross"/></svg></button></div>
-      <div id="content"></div>
-    </div>
-  </dialog>
-  <template id="credits">
-    <div id="stops"></div>
-    <h3>Explore at your own pace</h3>
-    <p>Drag to orbit. Shift-drag, right-drag or use two fingers to pan. Scroll, pinch or use + and − to zoom. These gestures pause the journey. Play or Space eases the camera back onto the route.</p>
-    <p>Drag the timeline to any point. The journey moves in both directions. The layers button hides or shows the grid. Open the address to inspect its Morton path and copy its 128-bit ID.</p>
-    <h3>Hong Kong International Airport</h3>
-    <p>These are illustrative flight and maintenance sequences. The aircraft, vehicles, buildings and equipment are models. The highlighted cell follows the focus of the shot. Blue cells trace nearby surfaces, and mint cells follow machinery. Earth-fixed axes keep the grid aligned across scales. The cell size describes the precision of the address. Model positions are approximate.</p>
-    <p>Regional imagery from <a href="https://cloudless.eox.at/">EOxCloudless by EOX</a>, modified Copernicus Sentinel data 2016, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Elevations from <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen</a>. See <a href="assets/journey/README.md">regional data credits</a>.</p>
-    <h3>International Space Station</h3>
-    <p>The <a href="js/vendor/three/LICENSE">Three.js</a> globe estimates the station’s position using <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak orbital elements</a> and <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (<a href="js/vendor/satellite/LICENSE">MIT license</a>). The dashed arc shows the past half orbit. The solid arc predicts the next half. The Earth rotates between samples.</p>
-    <p>Estimates can drift, especially after manoeuvres. A saved orbit older than 72 hours is shown as a replay. The UGLID represents the station centre. Blue cells intersect the surface of an optimized <a href="https://science.nasa.gov/resource/international-space-station-3d-model/">NASA / VTAD model</a> in an illustrative flight attitude. The model depicts an earlier configuration. Cell size does not indicate position accuracy.</p>
-    <p>At a distance, the station is enlarged within its occupied cell. The model uses <a href="js/vendor/iss/meshoptimizer-LICENSE.txt">meshoptimizer</a>. This visualization is intended for exploration only.</p>
-    <h3>Earth</h3>
-    <p>The <a href="js/vendor/three/LICENSE">Three.js</a> globe shows the WGS 84 ellipsoid. The red X, green Y and blue Z axes meet at Earth’s centre. The surface grid adapts to the zoom level.</p>
-    <h3>Globe and typography</h3>
-    <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/fonts/Geist-OFL.txt">Geist Sans license</a>.</p>
-  </template>
 </body>
 </html>

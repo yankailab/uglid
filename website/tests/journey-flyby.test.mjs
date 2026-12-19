@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Vector3 as V } from "../js/vendor/three/three.module.min.js";
+import { project, stationAttitude } from "../js/flight-scene.js";
+import { surfaceFocus } from "../js/journey/space.js";
+import { equator, pole } from "../js/occlusion.js";
+import { initialOrbit } from "../js/orbit.js";
+import { airportEntry, flyby, horizon, orbitDuration, orbitView } from "../js/journey/flyby.js";
+import { itinerary, lat, lon, origin, radians } from "../js/journey/route.js";
+
+const orbit=initialOrbit();
+const screen={w:1,h:1,frame:{w:1,h:1,x:0,y:0}};
+
+function pass(phase) {
+  const start=orbit.epoch+phase*orbit.period*1000;
+  const {xyz:[x,y,z]}=orbit.at(start);
+  const delta=Math.atan2(y,x)-53*radians-lon;
+  const startLon=lon+Math.atan2(Math.sin(delta),Math.cos(delta));
+  const startLat=(z<0?-21:21)*radians;
+  function sample(t) {
+    const {xyz,velocity}=orbit.at(start+1000*t);
+    const position=new V(...xyz);
+    const pose=flyby(t,position,new V(...velocity),startLon,startLat);
+    const view=orbitView(screen,pose);
+    const station=project(view,position);
+    return {pose,view,station,xyz,velocity};
+  }
+  return {sample,startLon,startLat};
+}
+
+test("The flyby starts in the homepage camera and matches the Hong Kong descent and zoom rate",()=>{
+  const {sample,startLon,startLat}=pass(.1);
+  const first=sample(0).pose;
+  assert.equal(first.depth,6);
+  assert.equal(first.lat,startLat);
+  assert.equal(first.lon,startLon);
+  assert.equal(first.target.length(),0);
+  assert.equal(sample(2).pose.lon,startLon-3*radians);
+  const end=sample(orbitDuration).pose;
+  assert.ok(Math.abs(end.lon-lon)<1e-12 && Math.abs(end.lat-lat)<1e-12);
+  assert.ok(end.target.distanceTo(origin)<1e-8);
+  const dt=.0001;
+  for (const offset of [-dt,0]) {
+    assert.ok(Math.abs(sample(orbitDuration+offset).pose.depth-itinerary(airportEntry+offset).depth)<1e-10);
+  }
+});
+
+test("The L23 view crosses from ahead of the ISS to behind the truss and clears screen right",()=>{
+  const {sample}=pass(.65);
+  for (const t of [17.5,19,21]) {
+    const {pose,view,xyz,velocity,station}=sample(t);
+    assert.equal(pose.depth,23);
+    const eye=view.direction.applyQuaternion(stationAttitude(xyz,velocity).invert());
+    assert.ok(eye.z>.7 && Math.abs(eye.y)<.3);
+    if (t===17.5) assert.ok(eye.x>.45);
+    if (t===21) assert.ok(eye.x<-.45);
+    assert.ok(Math.hypot(station.x,station.y)<.25);
+  }
+  assert.ok(sample(29.99).station.x>1.25);
+});
+
+test("A moving station stays in frame on approach and the horizon is continuous across the pass",()=>{
+  // Sample ascending and descending arcs, extreme latitudes and a date-line crossing.
+  for (let i=0;i<12;i++) {
+    const {sample}=pass(i/12);
+    const levels=new Set();
+    let last;
+    const fps=30;
+    for (let frame=0;frame<=fps*orbitDuration;frame++) {
+      const t=frame/fps;
+      const {pose,view,station}=sample(t);
+      levels.add(view.level);
+      const backdrop=horizon(view,t,pose.depth);
+      const earth=project(backdrop,new V());
+      assert.ok(Math.hypot(earth.x,earth.y)<backdrop.planetRadius+.4);
+      if (t>=28) {
+        const point=surfaceFocus(backdrop);
+        const p=project(backdrop,point);
+        assert.ok(Math.hypot(p.x,p.y)<1e-8);
+        assert.ok(Math.abs(Math.hypot(point.x/equator,point.y/equator,point.z/pole)-1)<1e-10);
+      }
+      if (t<=17.5) assert.ok(Math.hypot(station.x,station.y)<(t<5.5 ? .45 : 1e-8));
+      if (last) {
+        assert.ok(Math.abs(pose.depth-last.pose.depth)<2/fps);
+        assert.ok(Math.abs(pose.lon-last.pose.lon)<1/fps);
+        assert.ok(Math.abs(pose.lat-last.pose.lat)<1/fps);
+        assert.ok(Math.hypot(earth.x-last.earth.x,earth.y-last.earth.y)<1.6/fps);
+        if (t<=30) assert.ok(Math.hypot(station.x-last.station.x,station.y-last.station.y)<.6/fps);
+      }
+      last={pose,station,earth};
+    }
+    assert.equal(levels.size,18);
+  }
+});

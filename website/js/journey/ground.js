@@ -7,7 +7,7 @@ import { createMaintenance } from "./maintenance.js";
 import { createRepair } from "./repair.js";
 import { createAirfield } from "./airfield.js";
 import { createCells } from "./cells.js";
-import { blend, clamp, departure, duration, localToECEF, rangeAt, ray, tangent } from "./route.js";
+import { blend, clamp, departure, localToECEF, rangeAt, ray, tangent } from "./route.js";
 
 const V=T.Vector3;
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
@@ -49,13 +49,12 @@ export async function createGround() {
   tarmac.rotation.x=-Math.PI/2;
   tarmac.position.set(-1425,-.08,-970);
 
-  function update(t,returning) {
-    const flight=departure(t,returning);
+  function update(t) {
+    const flight=departure(t);
     jet.position.copy(flight.position);
     jet.rotation.set(0,Math.PI/2,-flight.pitch,"YXZ");
-    const elapsed=returning ? 2*duration-t : t;
-    mro.update(elapsed);
-    field.update(elapsed);
+    mro.update(t);
+    field.update(t);
     repair.update(clamp(t-54,0,10));
     return repair.tip;
   }
@@ -81,7 +80,7 @@ export async function createGround() {
     scene.fog.far=(960+near*1060)*haze+distance;
   }
 
-  function drawGrid(pose,showGrid,opacity) {
+  function drawGrid(pose,opacity) {
     const {depth,target}=pose;
     const focus=target.clone();
     const level=Math.round(depth);
@@ -90,7 +89,7 @@ export async function createGround() {
       // knurled collar, leaving the optical axis centred on the fastener.
       focus.addScaledVector(new V(-.0084,.01455,-.0005),blend(depth,28,32));
     }
-    if (!showGrid || opacity===0) { grid.clear(); return focus }
+    if (opacity===0) { grid.clear(); return focus }
     const targets=[];
     const add=(object,moving=false,color=0x3bbdff,strength=1)=>{
       targets.push({object,moving,color,opacity:strength});
@@ -124,7 +123,7 @@ export async function createGround() {
     return focus;
   }
 
-  function draw(renderer,{w,h},pose,showGrid,{lon,lat,panX,panY}) {
+  function draw(renderer,{w,h,subject},pose) {
     const {depth,yaw,elevation,target}=pose;
     // The lens opens from an almost parallel projection to a 40° field
     // of view. Its footprint stays fixed while parallax appears.
@@ -133,7 +132,12 @@ export async function createGround() {
     const range=rangeAt(depth)/scale;
     const aspect=w/h;
     const fit=1/Math.min(1,aspect);
-    const extra=fit+(Math.min(fit,1.7)-fit)*perspective;
+    // Leave room for the panel on the left as the driver approaches
+    // the lower-right hole. Return to the bolt axis before insertion.
+    const panel=blend(depth,28.2,30.25)*(1-blend(depth,30.45,31.85));
+    const narrow=1-blend(aspect,.6,1.55);
+    const shift=panel*(.065+.145*narrow);
+    const extra=(fit+(Math.min(fit,1.7)-fit)*perspective)*h/subject.h*(1+panel*narrow*.24);
     camera.aspect=aspect;
     camera.fov=2*Math.atan(tangent*extra*scale)*180/Math.PI;
     camera.near=Math.max(.00004,range*(range>1000?.035:.003));
@@ -142,20 +146,16 @@ export async function createGround() {
     camera.position.y=Math.max(.04,camera.position.y);
     camera.up.set(-Math.sin(yaw)*Math.sin(elevation),Math.cos(elevation),-Math.cos(yaw)*Math.sin(elevation));
     camera.lookAt(target);
-    if (panX || panY) camera.setViewOffset(w,h,-panX,-panY,w,h);
-    else camera.clearViewOffset();
+    camera.setViewOffset(w,h,w/2-subject.x-w*shift,h/2-subject.y,w,h);
     sky.visible=depth>=12;
-    // During free orbit, leave the regional layer behind as Hong Kong
-    // leaves the centre of the globe. Both layers share the pan offset.
-    const aligned=1-blend(Math.hypot(lon,lat),0,.18)*(1-blend(depth,11,12));
-    terrainMesh.material.opacity=blend(depth,8.6,11.1)*aligned;
+    terrainMesh.material.opacity=blend(depth,8.6,11.1);
     terrain.group.visible=range>12 || camera.position.x< -50;
     field.group.visible=depth>=14.25 && (range>15 || camera.position.x< -40);
     mro.group.visible=depth>=16;
     jet.visible=depth>=16 && jet.position.z<1450;
     repair.group.visible=range<320 && target.length()<260;
     lighting(range,camera.position,target);
-    const focus=drawGrid(pose,showGrid,blend(depth,11.4,12));
+    const focus=drawGrid(pose,blend(depth,11.4,12));
     renderer.clearDepth();
     renderer.render(scene,camera);
     return focus;
