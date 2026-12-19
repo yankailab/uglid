@@ -28,7 +28,7 @@ test("The ISS and the point explorer have separate pages with matching menus",()
 });
 
 test("All pages resolve their local links and assets under the GitHub Pages project path",()=>{
-  for (const page of ["index.html","explorer.html","airport.html"]) {
+  for (const page of ["index.html","globe.html","explorer.html","airport.html"]) {
     const html = read(page);
     assert.match(html,/href="css\/site\.css"/);
     for (const [,link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
