@@ -1,4 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
+import { addWindshield, glazing } from "./windshield.js";
 
 // A350-900 visual model in metres. Nose toward -X, +Y up, port wing toward +Z.
 // The station tables describe the parked shape, including the unloaded winglets.
@@ -143,15 +144,6 @@ function hullMap(side) {
       c.fillStyle="#24384d30";
       c.fillRect(station,0,.021,10);
     }
-    // The black wraparound mask extends over the top seam of both nose halves.
-    shape(c,"#101f31",[-31.80,0],[-31.52,1.72],[-30.93,2.96],[-30.05,3.62],
-      [-29.44,3.68],[-29.49,2.43],[-30.12,2.19],[-30.66,1.05],[-30.97,0]);
-    const glass=c.createLinearGradient(-31.2,2.3,-30.1,1.58);
-    glass.addColorStop(0,"#142638");
-    glass.addColorStop(1,"#6691af");
-    shape(c,glass,[-31.54,.085],[-31.07,.085],[-30.43,1.98],[-30.96,2.50]);
-    shape(c,glass,[-30.89,2.58],[-30.37,2.09],[-30.08,2.5],[-30.4,3.13]);
-    shape(c,glass,[-30.31,3.19],[-29.98,2.56],[-29.58,2.66],[-29.61,3.41],[-29.98,3.46]);
     const doors = [-25,-12.6,8.35,20.1];
     for (let i=0;i<84;i++) {
       const x=-23.91+i*.522;
@@ -332,6 +324,7 @@ export function createA350() {
       [x,y+b*Math.cos(t*Math.PI),side*a*Math.sin(t*Math.PI),(x+33.4)/66.8,1-t],side<0);
     add(hull,0xffffff,"Fuselage "+side,hullMap(side));
   }
+  addWindshield(profile,add);
   // Belly fairing, APU tail nozzle, and upper/lower aerials.
   ellipsoid(-3.129,3.545,0,11.76,1.64,3.514,0xe0e6ed);
   ring([[31.82,.35],[31.99,.319],[31.99,.245],[31.78,.245],[31.78,0]],6.905,0,charcoal,"metal",18);
@@ -451,9 +444,14 @@ export function createA350() {
     if (map) geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
     geometry.setIndex(idx);
     const metal=finish==="metal", lamp=finish==="lamp";
-    const material=lamp?new T.MeshBasicMaterial({vertexColors:true}):
-      new T.MeshStandardMaterial({map,vertexColors:true,side:T.DoubleSide,
-        metalness:metal ? .48 : .08,roughness:metal ? .35 : finish==="rubber" ? .84 : .41});
+    let material;
+    if(finish==="Cockpit glass") material=glazing();
+    else if(lamp) material=new T.MeshBasicMaterial({vertexColors:true});
+    else {
+      const roughness=metal ? .35 : finish==="rubber" ? .84 : finish==="Cockpit mask" ? .62 : .41;
+      material=new T.MeshStandardMaterial({map,vertexColors:true,side:T.DoubleSide,
+        metalness:metal ? .48 : .08,roughness});
+    }
     material.shadowSide=T.BackSide;
     const mesh=new T.Mesh(geometry,material);
     mesh.name=finish;
