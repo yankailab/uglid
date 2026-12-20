@@ -54,13 +54,15 @@ export function orbitView(screen,{depth,target,lon,lat}) {
 // Turn the horizon towards Hong Kong while passing the station, then
 // magnify the terrain as the foreground pulls back. Both meet at L15.
 export function horizon(view,t,depth) {
-  if (t<=3.8 || t>=orbitDuration) return view;
+  // At L7 the two zoom curves have the same scale and slope. Waiting
+  // for the horizon tilt would switch curves after they have diverged.
+  const d=depth-7;
+  if (d<=0 || t>=orbitDuration) return view;
   const span=Math.min(view.frame.w,view.frame.h);
   const altitude=blend(t,3.8,9);
   const turn=blend(t,18.5,descentStart);
-  const d=depth-7;
   const farDepth=t>=descentStart ? itinerary(airportEntry+t-orbitDuration).depth
-    : d<=0 ? depth : 7+.76*Math.tanh(d/.76);
+    : 7+.76*Math.tanh(d/.76);
   const ratio=2**(farDepth-depth);
   const radius=view.planetRadius*ratio;
   const x=view.frame.x+span*mix(-.29,.24,blend(t,10,25));

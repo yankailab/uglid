@@ -113,9 +113,16 @@ test("A moving station stays in frame on approach and the horizon is continuous 
         assert.ok(Math.abs(pose.lon-last.pose.lon)<1/fps);
         assert.ok(Math.abs(pose.lat-last.pose.lat)<1/fps);
         assert.ok(Math.hypot(earth.x-last.earth.x,earth.y-last.earth.y)<1.6/fps);
+        // As the ISS pulls ahead, the globe may zoom more slowly but
+        // must never shrink or jump ahead of the foreground lens.
+        if (pose.depth<=9) {
+          const zoom=Math.log2(backdrop.scale/last.scale);
+          assert.ok(zoom>=0 && zoom<=pose.depth-last.pose.depth+1e-12,
+            "Discontinuous Earth zoom at L"+pose.depth);
+        }
         if (t<orbitDuration) assert.ok(Math.hypot(station.x-last.station.x,station.y-last.station.y)<.6/fps);
       }
-      last={pose,station,earth};
+      last={pose,station,earth,scale:backdrop.scale};
     }
     assert.equal(levels.size,18);
   }
