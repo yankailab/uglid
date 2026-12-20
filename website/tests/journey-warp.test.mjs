@@ -2,26 +2,57 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 as V } from "../js/vendor/three/three.module.min.js";
 import { cellSize } from "../js/uglid.js";
-import { airportEntry, flyby, orbitDuration } from "../js/journey/flyby.js";
+import { airportEntry, descentStart, flyby, orbitDuration } from "../js/journey/flyby.js";
 import { createRepair } from "../js/journey/repair.js";
-import { duration, itinerary, lat, lon, origin, radians, rangeAt, ray } from "../js/journey/route.js";
-import { groundTime, homeward, pullback, returnDuration, returnStart } from "../js/journey/warp.js";
+import { duration, itinerary, lat, lon, origin, radians, rangeAt, ray, repairStart } from "../js/journey/route.js";
+import { cycle, descent, homeward, journeyAt, pullback, returnDuration, returnStart } from "../js/journey/warp.js";
 
 const repair=createRepair();
 repair.update(10);
 const {tip}=repair;
 
-test("The inspection holds half-metre cells while the airport clock keeps advancing",()=>{
-  assert.equal(groundTime(orbitDuration),airportEntry);
-  assert.equal(groundTime(returnStart),duration);
-  let hold=0;
-  for(let frame=1;frame<=60*(returnStart-orbitDuration);frame++) {
-    const clock=orbitDuration+frame/60, t=groundTime(clock);
-    assert.ok(t>groundTime(clock-1/60));
-    if (t<44 && itinerary(t).depth===28) hold++;
+test("All five chapters play in under 45 seconds with time for the flyby, scan and fastening",()=>{
+  assert.ok(cycle<45);
+  assert.equal(journeyAt(0).clock,0);
+  assert.equal(journeyAt(descent).clock,descentStart);
+  assert.equal(journeyAt(returnStart).t,duration);
+  assert.equal(journeyAt(cycle).out,returnDuration);
+  const fps=60, order=[], lengths=[0,0,0,0,0];
+  let station=0, scanner=0, drive=0, corner=0;
+  for(let frame=0;frame<fps*cycle;frame++) {
+    const {clock,t,out,chapter}=journeyAt(frame/fps);
+    if (order.at(-1)!==chapter) order.push(chapter);
+    lengths[chapter]++;
+    if (clock>=17.5 && clock<=21) station++;
+    if (clock<orbitDuration || out>=0) continue;
+    const {depth}=itinerary(t);
+    if (t>=38.7 && t<=41.5) scanner++;
+    if (t>=38.7 && t<=70.4) assert.equal(cellSize(Math.round(depth)),.5);
+    if (t>=repairStart+7 && t<=repairStart+10) drive++;
+    if (depth===40) corner++;
   }
-  assert.equal(cellSize(28),.5);
-  assert.ok(hold>=3*60);
+  assert.deepEqual(order,[0,1,2,3,4,0]);
+  assert.ok(lengths.every(n=>n>=4*fps));
+  assert.ok(station>=2*fps && scanner>=1.5*fps && drive>=1.5*fps && corner>=.6*fps);
+});
+
+test("The accelerated camera and aircraft use the same smooth clock through the loop",()=>{
+  const fps=60;
+  let previous=journeyAt(0);
+  let speed=(journeyAt(cycle).t-journeyAt(cycle-1/fps).t)*fps;
+  for(let frame=1;frame<=fps*cycle;frame++) {
+    const current=journeyAt(frame/fps);
+    const rate=(current.t-previous.t)*fps;
+    assert.ok(rate>0 && rate<4.1);
+    assert.ok(Math.abs(rate-speed)<.08,"Speed jump at "+frame/fps);
+    assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
+    if (current.clock>=orbitDuration && current.out<0) {
+      const delta=itinerary(current.t).depth-itinerary(previous.t).depth;
+      assert.ok(delta>=0 && delta<4/fps,"Keep zooming forward from the runway to the socket");
+    }
+    speed=rate;
+    previous=current;
+  }
 });
 
 test("The camera climbs straight from the bolt through the roof and every level to L6",()=>{

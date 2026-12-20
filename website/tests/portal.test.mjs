@@ -44,7 +44,7 @@ test("Shared brand, browser icons and PNG fallbacks are available on every page"
     }
     if (file==="explorer/index.html") continue;
     const logos=html.match(/<picture class="wordmark">[\s\S]*?<\/picture>/g)??[];
-    assert.equal(logos.length,file==="index.html"?3:1,file);
+    assert.equal(logos.length,file==="index.html"?2:1,file);
     for (const logo of logos) {
       assert.match(logo,/srcset="assets\/logo\/UGLID-logo-white\.svg"/);
       assert.match(logo,/src="assets\/logo\/web\/UGLID-logo-white\.png"/);
@@ -139,6 +139,7 @@ test("All pages resolve their local links and assets under the GitHub Pages proj
 test("The portal reuses the journey and links all three explorers with local scene previews",()=>{
   const home=read("index.html");
   assert.match(home,/id="hero-scene"/);
+  assert.match(home,/<h1><span>UGLID:<\/span> Universal Geolocation ID<\/h1>/);
   assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,5);
   assert.match(home,/Submillimetre.*L40.*0\.122 mm/s);
   assert.match(home,/js\/portal\.js/);
