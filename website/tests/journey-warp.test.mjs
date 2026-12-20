@@ -11,8 +11,19 @@ const repair=createRepair();
 repair.update(10);
 const {tip}=repair;
 
-test("The 30-second loop preserves the ISS pass, A350 rotation and fastener close-up",()=>{
-  assert.ok(Math.abs(cycle-30)<.5);
+test("The globe stays at L6 for half a second before the camera moves toward the ISS",()=>{
+  const position=new V(6778000,0,0), velocity=new V(0,7600,0);
+  const pose=s=>flyby(journeyAt(s).clock,position,velocity,lon,lat);
+  for (const s of [0,.25,.5]) {
+    assert.equal(pose(s).depth,6);
+    assert.equal(pose(s).target.length(),0);
+  }
+  const moving=pose(.5+1/60);
+  assert.ok(moving.depth>6 && moving.target.length()>0);
+});
+
+test("The 44-second loop preserves the ISS pass, A350 rotation and fastener close-up",()=>{
+  assert.equal(cycle,44);
   assert.equal(journeyAt(0).clock,0);
   assert.equal(journeyAt(descent).clock,descentStart);
   assert.equal(journeyAt(returnStart).t,duration);
@@ -38,10 +49,10 @@ test("The 30-second loop preserves the ISS pass, A350 rotation and fastener clos
     if (depth===40) corner++;
   }
   assert.deepEqual(order,[0,1,2,3,4,0]);
-  assert.ok(lengths.every(n=>n>=3*fps));
+  assert.ok(lengths.every(n=>n>=4*fps));
   assert.ok(station>=2.2*fps);
   assert.ok(takeoff>=2.95*fps && airborne>=fps);
-  assert.ok(scanner>=.8*fps);
+  assert.ok(scanner>=1.5*fps);
   assert.ok(drive>=1.7*fps && retract>=.65*fps && corner>=.6*fps);
 });
 
@@ -52,12 +63,12 @@ test("The accelerated camera and aircraft use the same smooth clock through the 
   for(let frame=1;frame<=fps*cycle;frame++) {
     const current=journeyAt(frame/fps);
     const rate=(current.t-previous.t)*fps;
-    assert.ok(rate>0 && rate<7.5);
-    assert.ok(Math.abs(rate-speed)<10/fps,"Speed jump at "+frame/fps);
+    assert.ok(rate>0 && rate<4.1);
+    assert.ok(Math.abs(rate-speed)<.08,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
       const delta=itinerary(current.t).depth-itinerary(previous.t).depth;
-      assert.ok(delta>=0 && delta<7.5/fps,"Keep zooming forward from the runway to the socket");
+      assert.ok(delta>=0 && delta<4/fps,"Keep zooming forward from the runway to the socket");
     }
     speed=rate;
     previous=current;

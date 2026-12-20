@@ -4,7 +4,7 @@ import { cellSize, fromECEF } from "../uglid.js";
 import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
 import { cycle, descent, returnStart, journeyAt, pullback, homeward } from "./warp.js";
-import { flyby, orbitDuration } from "./flyby.js";
+import { flyby, orbitDuration, zoomStart } from "./flyby.js";
 import { blend, itinerary, lon, localToECEF, origin, radians } from "./route.js";
 
 const $=id=>document.getElementById(id);
@@ -39,12 +39,13 @@ new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(scen
 function refresh() {
   loadOrbit().then(next=>{
     if (next.epoch!==orbit.epoch || next.source!==orbit.source || next.provider!==orbit.provider) {
-      if (journeyAt(elapsed).clock<5.5) {
+      const {clock}=journeyAt(elapsed);
+      if (clock<5.5) {
         // Keep the original meridian once the approach has begun unless
         // we are switching from an old replay to a different pass.
         const replay=orbit.staleAt(Date.now());
         orbit=next;
-        if (elapsed<.25 || replay) align();
+        if (clock<zoomStart || replay) align();
       } else pending=next;
     }
   });
@@ -149,7 +150,7 @@ function loop(now) {
     const pose=approach ? flyby(clock,new T.Vector3(...state.xyz),new T.Vector3(...state.velocity),startLon,startLat)
       : homeward(out,depth,startLon,startLat);
     depth=pose.depth;
-    const u=blend(clock,0,4.75)*(1-(pose.framing??0)),frame={};
+    const u=blend(clock,zoomStart,6.5)*(1-(pose.framing??0)),frame={};
     for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
     if (!u) frame.heading=opening.heading;
     ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose},terrain));
