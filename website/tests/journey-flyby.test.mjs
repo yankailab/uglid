@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 as V } from "../js/vendor/three/three.module.min.js";
 import { project, stationAttitude } from "../js/flight-scene.js";
-import { surfaceFocus } from "../js/journey/space.js";
+import { approachDisplay, stationFrame, surfaceFocus } from "../js/journey/space.js";
+import { journeyAt } from "../js/journey/warp.js";
+import { cellSize } from "../js/uglid.js";
 import { equator, pole } from "../js/occlusion.js";
 import { initialOrbit } from "../js/orbit.js";
-import { airportEntry, descentStart, flyby, horizon, orbitDuration, orbitView } from "../js/journey/flyby.js";
-import { itinerary, lat, lon, origin, radians } from "../js/journey/route.js";
+import { airportEntry, descentStart, flyby, horizon, orbitDuration, orbitView, trackingStart, zoomStart } from "../js/journey/flyby.js";
+import { blend, itinerary, lat, lon, origin, radians } from "../js/journey/route.js";
 
 const orbit=initialOrbit();
 const screen={w:1,h:1,frame:{w:1,h:1,x:0,y:0}};
@@ -17,16 +19,68 @@ function pass(phase) {
   const delta=Math.atan2(y,x)-53*radians-lon;
   const startLon=lon+Math.atan2(Math.sin(delta),Math.cos(delta));
   const startLat=(z<0?-21:21)*radians;
-  function sample(t) {
-    const {xyz,velocity}=orbit.at(start+1000*t);
+  function sample(t,wall=t,area=screen) {
+    const {xyz,velocity}=orbit.at(start+1000*wall);
     const position=new V(...xyz);
     const pose=flyby(t,position,new V(...velocity),startLon,startLat);
-    const view=orbitView(screen,pose);
+    const view=orbitView(area,pose);
     const station=project(view,position);
     return {pose,view,station,xyz,velocity};
   }
   return {sample,startLon,startLat};
 }
+
+test("The globe, ISS and orbit move smoothly through L8 and L9 on the playback clock",()=>{
+  const half=new V(30,54.5,35);
+  for (const phase of [0,.15,.3,56/120,.55,.75,.95]) {
+    const {sample}=pass(phase);
+    let previous,step;
+    for (let i=170;i<=250;i++) {
+      const seconds=i/60, {clock}=journeyAt(seconds);
+      const u=blend(clock,zoomStart,trackingStart);
+      const frame={x:720+181*u,y:408,w:1368-158*u,h:580+110*u};
+      const {pose,view,xyz,velocity}=sample(clock,seconds,{w:1440,h:816,frame});
+      const position=new V(...xyz);
+      const display=approachDisplay(view,position,stationAttitude(xyz,velocity),half,pose.depth);
+      const {pin,icon,cells}=stationFrame(view,position,display);
+      const earth=horizon(view,clock,pose.depth).center;
+      const span=109*view.scale*display.factor;
+      assert.deepEqual(position.toArray(),xyz);
+      assert.deepEqual(pin,project(view,position));
+      assert.ok(Math.hypot(icon.x-pin.x,icon.y-pin.y)<1e-7);
+      const p=project(cells,display.point);
+      assert.ok(Math.hypot(icon.x-p.x,icon.y-p.y)<1e-7);
+      if (previous) {
+        const delta=new V(icon.x-previous.icon.x,icon.y-previous.icon.y,span-previous.span);
+        const pan=new V(earth.x-previous.earth.x,earth.y-previous.earth.y);
+        if (step) {
+          assert.ok(delta.distanceTo(step.delta)<.1,"ISS jolt at "+seconds);
+          assert.ok(pan.distanceTo(step.pan)<.2,"Earth jolt at "+seconds);
+        }
+        step={delta,pan};
+      }
+      previous={icon,earth,span};
+    }
+  }
+});
+
+test("The enlarged flyby model stays inside the addressed octant at every split",()=>{
+  const half=new V(30,54.5,35);
+  for (const phase of [0,.25,.5,.75]) {
+    const {sample}=pass(phase);
+    for (let i=60;i<390;i++) {
+      const s=i/60;
+      const {pose,view,xyz,velocity}=sample(journeyAt(s).clock,s,{w:1280,h:720,frame:{w:1200,h:600,x:640,y:360}});
+      const display=approachDisplay(view,new V(...xyz),stationAttitude(xyz,velocity),half,pose.depth);
+      const side=cellSize(view.level), index=new V(...xyz).divideScalar(side).floor();
+      for (let j=0;j<8;j++) {
+        const corner=new V(j&4?1:-1,j&2?1:-1,j&1?1:-1).multiply(half)
+          .multiplyScalar(display.factor).applyQuaternion(display.pose).add(display.point);
+        assert.ok(corner.divideScalar(side).floor().equals(index),"Outside cell at "+s);
+      }
+    }
+  }
+});
 
 test("The flyby starts in the homepage camera and matches the Hong Kong descent and zoom rate",()=>{
   const {sample,startLon,startLat}=pass(.1);

@@ -2,7 +2,7 @@ import { Vector3 as V } from "../vendor/three/three.module.min.js";
 import { frameOrbit, stationAttitude } from "../flight-scene.js";
 import { blend, clamp, itinerary, lat, lon, origin, radians, rangeAt, tangent } from "./route.js";
 
-export const zoomStart=1, orbitDuration=27, airportEntry=14;
+export const zoomStart=1, trackingStart=5.5, orbitDuration=27, airportEntry=14;
 export const descentStart=orbitDuration-(airportEntry-9.5);
 const north=new V(-Math.cos(lon)*Math.sin(lat),-Math.sin(lon)*Math.sin(lat),Math.cos(lat));
 const mix=(a,b,u)=>a+(b-a)*u;
@@ -25,7 +25,12 @@ function lens(t) {
 // Distances in units of the short screen dimension. The station leaves
 // screen right as the camera passes, leaving the airport in the centre of the frame.
 function aim(t,position,depth,angles) {
-  if (t<5.5) return position.clone().multiplyScalar(blend(t,zoomStart,5.5));
+  if (t<trackingStart) {
+    // Ease the remaining offset in screen space. Otherwise the zoom
+    // magnifies that offset and the camera has to turn back to catch up.
+    const remaining=(1-blend(t,zoomStart,trackingStart))*2**(6-depth);
+    return position.clone().multiplyScalar(1-remaining);
+  }
   if (t<=17.5) return position.clone();
   if (t>=orbitDuration) return origin.clone();
 
@@ -54,21 +59,24 @@ export function orbitView(screen,{depth,target,lon,lat}) {
 // Turn the horizon towards Hong Kong while passing the station, then
 // magnify the terrain as the foreground pulls back. Both meet at L15.
 export function horizon(view,t,depth) {
-  // At L7 the two zoom curves have the same scale and slope. Waiting
-  // for the horizon tilt would switch curves after they have diverged.
-  const d=depth-7;
+  // Open both lenses together with matching slopes at L6. The far
+  // lens approaches L7.76 as the station fills the foreground.
+  const d=depth-6;
   if (d<=0 || t>=orbitDuration) return view;
   const span=Math.min(view.frame.w,view.frame.h);
-  const altitude=blend(t,3.8,9);
+  const altitude=blend(t,zoomStart,9);
   const turn=blend(t,18.5,descentStart);
   const farDepth=t>=descentStart ? itinerary(airportEntry+t-orbitDuration).depth
-    : 7+.76*Math.tanh(d/.76);
+    : 6+1.76*Math.tanh(d/1.76);
   const ratio=2**(farDepth-depth);
   const radius=view.planetRadius*ratio;
   const x=view.frame.x+span*mix(-.29,.24,blend(t,10,25));
   const y=view.frame.y+radius+.215*span;
-  const cx=mix(view.frame.x,view.center.x,ratio);
-  const cy=mix(view.frame.y,view.center.y,ratio);
+  // Pan at the opening scale to avoid reversing the horizon as the
+  // zoom overtakes the moving station.
+  const parallax=2**(-d);
+  const cx=mix(view.frame.x,view.center.x,parallax);
+  const cy=mix(view.frame.y,view.center.y,parallax);
   const background={...view,scale:view.scale*ratio,level:Math.round(farDepth),planetRadius:radius,
     center:{x:mix(cx,x,altitude),y:mix(cy,y,altitude)},detail:.39*altitude};
   if (!turn) return background;
