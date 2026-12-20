@@ -2,7 +2,9 @@ import { Vector3 as V } from "../vendor/three/three.module.min.js";
 import { frameOrbit, stationAttitude } from "../flight-scene.js";
 import { blend, clamp, itinerary, lat, lon, origin, radians, rangeAt, tangent } from "./route.js";
 
-export const orbitDuration=38, airportEntry=8.25;
+export const orbitDuration=27, airportEntry=14;
+export const descentStart=orbitDuration-(airportEntry-9.5);
+const north=new V(-Math.cos(lon)*Math.sin(lat),-Math.sin(lon)*Math.sin(lat),Math.cos(lat));
 const mix=(a,b,u)=>a+(b-a)*u;
 
 // Integrate a constant rate with linear acceleration and braking ramps.
@@ -17,26 +19,23 @@ function travel(t,start,end,ramp) {
 
 function lens(t) {
   if (t<21) return mix(6,23,travel(t,2.4,17.5,3));
-  if (t<33) return mix(23,6.18,travel(t,21,33,1.9));
-  // Join the existing lens curve early enough to match its speed too.
-  return mix(6.18,itinerary(airportEntry+t-orbitDuration).depth,blend(t,34.5,37));
+  return mix(23,15,travel(t,21,orbitDuration,1));
 }
 
 // Distances in units of the short screen dimension. The station leaves
-// screen right as the camera passes, then the aim turns toward the Earth
-// centre. Keep the offset bounded even as the field grows to thousands of km.
+// screen right as the camera passes, leaving the airport in the centre of the frame.
 function aim(t,position,depth,angles) {
   if (t<5.5) return position.clone().multiplyScalar(blend(t,2.4,5.5));
   if (t<=17.5) return position.clone();
-  if (t>=31.5) return origin.clone().multiplyScalar(blend(t,36,orbitDuration));
+  if (t>=orbitDuration) return origin.clone();
 
   const {lon,lat}=angles;
   const right=new V(-Math.sin(lon),Math.cos(lon),0);
   const up=new V(-Math.cos(lon)*Math.sin(lat),-Math.sin(lon)*Math.sin(lat),Math.cos(lat));
-  const slide=.27*blend(t,18.2,24)+1.05*blend(t,26.5,30);
+  const slide=.26*blend(t,18.2,23)+.94*blend(t,24.25,26.75);
   const pan=right.multiplyScalar(.96).addScaledVector(up,.28);
   const offset=slide*2*tangent*rangeAt(depth);
-  return position.clone().addScaledVector(pan,-offset).multiplyScalar(1-blend(t,30,31.5));
+  return position.clone().addScaledVector(pan,-offset);
 }
 
 // Maintain the same 2× magnification at each split through L23.
@@ -51,25 +50,34 @@ export function orbitView(screen,{depth,target,lon,lat}) {
   return view;
 }
 
-// The ISS and Earth have different apparent scales during the pass.
-// Keep the distant surface on the horizon, then centre it again as the
-// station recedes. Both projections reunite before the airport descent.
+// The horizon and the much nearer ISS have different apparent scales.
+// Turn the horizon towards Hong Kong while passing the station, then
+// magnify the terrain as the foreground pulls back. Both meet at L15.
 export function horizon(view,t,depth) {
+  if (t<=3.8 || t>=orbitDuration) return view;
   const span=Math.min(view.frame.w,view.frame.h);
-  const altitude=blend(t,3.8,9)*(1-blend(t,31.5,32.7));
-  if (!altitude) return view;
+  const altitude=blend(t,3.8,9);
+  const turn=blend(t,18.5,descentStart);
   const d=depth-7;
-  const farDepth=depth<=7?depth:7+.76*Math.tanh(d/.76);
+  const farDepth=t>=descentStart ? itinerary(airportEntry+t-orbitDuration).depth
+    : d<=0 ? depth : 7+.76*Math.tanh(d/.76);
   const ratio=2**(farDepth-depth);
   const radius=view.planetRadius*ratio;
-  const tilt=1-blend(t,22,31.5);
-  const x=view.frame.x+span*mix(-.29,.24,blend(t,10,25))*tilt;
-  const y=view.frame.y+(radius+.215*span)*tilt;
+  const x=view.frame.x+span*mix(-.29,.24,blend(t,10,25));
+  const y=view.frame.y+radius+.215*span;
   const cx=mix(view.frame.x,view.center.x,ratio);
   const cy=mix(view.frame.y,view.center.y,ratio);
-  return {...view,scale:view.scale*ratio,level:Math.round(farDepth),planetRadius:radius,
-    center:{x:mix(cx,x,altitude),y:mix(cy,y,altitude)},
-    detail:.39*altitude*tilt};
+  const background={...view,scale:view.scale*ratio,level:Math.round(farDepth),planetRadius:radius,
+    center:{x:mix(cx,x,altitude),y:mix(cy,y,altitude)},detail:.39*altitude};
+  if (!turn) return background;
+  const angles={lat:mix(view.lat,lat,turn),lon:mix(view.lon,lon,turn),panX:0,panY:0};
+  const earth=frameOrbit(view,origin,farDepth,angles);
+  // Bring the limb to the optical axis without orbiting the Earth-fixed
+  // focus across the viewport before the globe has turned into position.
+  earth.center.x=mix(x,view.frame.x,turn);
+  earth.center.y=mix(y,view.frame.y+origin.dot(north)*earth.scale,turn);
+  earth.detail=mix(background.detail,.16*earth.detail,turn);
+  return earth;
 }
 
 // Position and velocity share the ISS model's Earth-fixed axes. Orbit
@@ -85,7 +93,7 @@ export function flyby(seconds,position,velocity,startLon,startLat) {
   const reference=startLon+53*radians;
   const delta=Math.atan2(eye.y,eye.x)-reference;
   const stationLon=reference+Math.atan2(Math.sin(delta),Math.cos(delta));
-  const follow=blend(t,2.4,11.4), land=blend(t,30.6,orbitDuration);
+  const follow=blend(t,2.4,11.4), land=blend(t,descentStart,orbitDuration);
   const heading=mix(startLon-1.5*radians*t,stationLon,follow);
   const tilt=mix(startLat,Math.asin(eye.z),follow);
   const angles={lon:mix(heading,lon,land),lat:mix(tilt,lat,land)};

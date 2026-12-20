@@ -300,7 +300,7 @@ export function createWorld(canvas, fallback, invalidate) {
     ctx.restore();
   }
 
-  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale}) {
+  function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale,insetTop,showCells}) {
     if (w !== width || h !== height) {
       width = w;
       height = h;
@@ -345,7 +345,7 @@ export function createWorld(canvas, fallback, invalidate) {
     const overflow = Math.max(planetRadius-center.x,center.x+planetRadius-w,
       polarRadius*scale-center.y,center.y+polarRadius*scale-h);
     const alpha = THREE.MathUtils.smoothstep(overflow,0,.24*short);
-    const inset = alpha>0 ? {x:w-r-10,y:r+10,r,alpha} : null;
+    const inset = alpha>0 ? {x:frame.x+frame.w/2-r-10,y:r+insetTop,r,alpha} : null;
     const detail = THREE.MathUtils.smoothstep(Math.log2(planetRadius/short),.5,4.2);
     view = {w,h,frame,lat,lon,center,planetRadius,inset,detail};
 
@@ -374,7 +374,11 @@ export function createWorld(canvas, fallback, invalidate) {
     // highlighted cell, keeping the point and both grids in one camera frame.
     let labels;
     const grids = [];
-    if (transition && transition.blend!==undefined) {
+    if (!showCells) {
+      for (const box of boxes) box.visible = false;
+      for (const box of nextBoxes) box.visible = false;
+      labels = [];
+    } else if (transition && transition.blend!==undefined) {
       const {from,to,blend} = transition;
       const first = cells(ctx,from,boxes,1-blend,split===from,grids);
       const second = cells(ctx,to,nextBoxes,blend,split===to,grids);

@@ -90,11 +90,12 @@ function mosaic(delta,hongKong,lantau,region) {
 export function createTerrain() {
   const group=new T.Group();
   group.name="Pearl River Delta";
-  const loader=new T.TextureLoader();
+  const loader=new T.TextureLoader(), textures=[];
   async function photo(name) {
     const texture=await loader.loadAsync(new URL(name+".webp",folder).href);
     texture.colorSpace=T.SRGBColorSpace;
     texture.anisotropy=4;
+    textures.push(texture);
     return texture;
   }
   const relief=fetch(new URL("relief.bin",folder)).then(response=>{
@@ -110,5 +111,5 @@ export function createTerrain() {
       group.add(mesh);
       return mesh;
     });
-  return {group,ready};
+  return {group,ready,textures};
 }

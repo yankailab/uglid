@@ -7,14 +7,13 @@ import { drawAxes, rootAxes } from "../grid.js";
 import { drawSurfaceGrid } from "../surface-grid.js";
 import { equator, pole } from "../occlusion.js";
 import { cellSize } from "../uglid.js";
-import { horizon, orbitDuration, orbitView } from "./flyby.js";
+import { descentStart, horizon, orbitDuration, orbitView } from "./flyby.js";
 import { origin, blend } from "./route.js";
 
 const V=T.Vector3;
 const {smoothstep}=T.MathUtils;
 
-// Keep the home hero's orbit styling local to this prototype. The main
-// tracking view always follows the station; this camera leaves the orbit.
+// Unlike the interactive tracker, the homepage camera leaves the orbit.
 function drawPath(ctx,view,points) {
   const {w,h,direction} = view;
   const middle = (points.length-1)/2;
@@ -115,13 +114,13 @@ export function createSpace(renderer) {
     station.add(asset);
   }).catch(error=>console.warn("ISS geometry unavailable",error));
 
-  return (screen,{ms,orbit,xyz,velocity,clock,pose})=>{
+  return (screen,{ms,orbit,xyz,velocity,clock,pose},drawTerrain)=>{
     const {ctx,w,h,frame}=screen;
     const {depth,arrival=0}=pose;
     const position=new V(...xyz);
     const view=orbitView(screen,pose);
     const {center,right,up,scale,direction,level}=view;
-    const landing=blend(clock,30,35);
+    const landing=blend(clock,descentStart-2,descentStart);
     view.detail*=1-.84*landing;
     const attitude=stationAttitude(xyz,velocity);
     const display=stationDisplay(view,position,attitude,half??new V(30,54.5,35),depth);
@@ -134,12 +133,12 @@ export function createSpace(renderer) {
     }
     const background=horizon(view,clock,depth);
     const icon=project(view,display.point), pin=project(view,position);
-    const reveal=clock<30?1:arrival;
+    const reveal=arrival || 1-blend(clock,orbitDuration-1,orbitDuration-.35);
     const visible=reveal>0 && icon.x>-.65*span && icon.x<w+.65*span && icon.y>-.65*span && icon.y<h+.65*span;
     const side=cellSize(level);
     const cellOf=v=>v.toArray().map(value=>(Math.floor(value/side)+.5)*side);
     const stationFocus=visible && reveal>.5 && icon.x>=0 && icon.x<=w && icon.y>=0 && icon.y<=h;
-    const focus=stationFocus?position:clock>=orbitDuration?origin:surfaceFocus(background);
+    const focus=stationFocus?position:clock>=descentStart?origin:surfaceFocus(background);
     setSurface(earth.surface,background);
 
     // Render the truss in local metres even when the Earth spans millions
@@ -156,7 +155,14 @@ export function createSpace(renderer) {
     shade.visible=visible;
     shade.material.opacity=reveal*(1-blend(depth,16,21));
     shade.scale.setScalar(234*display.factor);
-    renderer.render(planet,camera);
+    const terrainDepth=drawTerrain?.depth ?? 0;
+    if (terrainDepth<12) renderer.render(planet,camera);
+    if (drawTerrain) {
+      drawTerrain.render();
+      // The orbit camera is in station-local metres, independent of the
+      // perspective camera rendering the surface below.
+      renderer.clearDepth();
+    }
     if (visible && model) {
       model.quaternion.copy(display.pose);
       model.scale.setScalar(display.factor*reveal);
@@ -165,19 +171,19 @@ export function createSpace(renderer) {
     }
 
     ctx.save();
-    const surface=1-landing*blend(depth,11.4,12);
+    const surface=1-blend(terrainDepth,11.4,12);
     ctx.globalAlpha=surface*(1-.55*blend(depth,12,19)*(1-landing));
-    drawSurfaceGrid(ctx,{...background,frame:{x:w/2,y:h/2,w,h}});
+    if (surface) drawSurfaceGrid(ctx,{...background,frame:{x:w/2,y:h/2,w,h}});
     if (!stationFocus) {
-      ctx.globalAlpha=surface*blend(clock,27.5,29)*(1-blend(arrival,0,.5));
+      ctx.globalAlpha=surface*blend(clock,descentStart,orbitDuration)*(1-blend(arrival,0,.5));
       drawCells(ctx,{...background,level},[cellOf(focus)],true);
     }
-    if (depth<8.5 && (clock<6 || clock>31.5)) {
+    if (depth<8.5 && (clock<6 || clock>=orbitDuration)) {
       ctx.globalAlpha=1-blend(depth,6.6,8.5);
       drawAxes(ctx,rootAxes(center,right,up,scale),pin,null,frame);
     }
-    if (clock<28 || arrival>0) {
-      ctx.globalAlpha=arrival || (1-.65*blend(depth,10,20))*(1-blend(clock,21,28));
+    if (clock<orbitDuration || arrival>0) {
+      ctx.globalAlpha=arrival || (1-.65*blend(depth,10,20))*(1-blend(clock,21,orbitDuration-1));
       if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
         track=orbit.trajectory(ms);
         trackTime=ms;

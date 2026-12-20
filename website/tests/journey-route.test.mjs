@@ -4,6 +4,7 @@ import { Raycaster, Vector3 as V } from "../js/vendor/three/three.module.min.js"
 import { frameOrbit } from "../js/flight-scene.js";
 import { createA350 } from "../js/airport/a350.js";
 import { createMaintenance } from "../js/journey/maintenance.js";
+import { groundClipping } from "../js/journey/ground.js";
 import { create787 } from "../js/hangar/b787.js";
 import { createRepair } from "../js/journey/repair.js";
 import {
@@ -43,8 +44,8 @@ test("The camera traverses every level, clears the hangar door and reaches the b
     for (let i=0;i<=fps*duration;i++) {
       const t=i/fps;
       repair.update(Math.max(0,Math.min(10,t-repairStart)));
-      const {target,depth,yaw,elevation}=itinerary(t,repair.tip);
-      const range=rangeAt(depth);
+      const {target,depth,yaw,elevation,rangeScale=1}=itinerary(t,repair.tip);
+      const range=rangeAt(depth)*rangeScale;
       const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
       levels.add(Math.round(depth));
       if (t>=38.7 && t<=70.4) assert.equal(depth,28);
@@ -118,32 +119,36 @@ test("The L28 inspection follows the moving scanner with an unobstructed view",(
   }
 });
 
-test("D02 stays in the L28 focus cell across both main wings and into Hangar 02",()=>{
+test("D02 stays in the wider L28 shot over one wing, along the fuselage and into Hangar 02",()=>{
   const a350=createA350(), b787=create787();
   const stand=createMaintenance({a350,b787});
   const drone=stand.fleet.find(o=>o.name==="Drone 2");
   const lens=drone.getObjectByName("drone camera");
   const below=new Raycaster(new V(),new V(0,-1,0));
   const wings=new Set();
-  let throughDoor=false;
+  let throughDoor=false, aftScan=0;
   for (let frame=0;frame<=125;frame++) {
     const t=43+frame/5;
     stand.update(t);
     stand.group.updateMatrixWorld();
-    const {target,depth,yaw,elevation}=itinerary(t);
+    const {target,depth,yaw,elevation,rangeScale}=itinerary(t);
     assert.equal(depth,28);
+    if(t>=46 && t<=66) assert.ok(rangeScale>1.2 && rangeScale<1.5);
     const center=drone.getWorldPosition(new V());
     assert.ok(target.distanceTo(center)<1e-8);
     const direction=ray(yaw,elevation);
-    const eye=target.clone().addScaledVector(direction,rangeAt(depth));
-    const sightline=new Raycaster(eye,direction.negate(),0,rangeAt(depth));
+    const range=rangeAt(depth)*rangeScale;
+    const eye=target.clone().addScaledVector(direction,range);
+    const sightline=new Raycaster(eye,direction.negate(),0,range);
     const [first]=sightline.intersectObjects([...stand.fleet,a350,stand.indoor]);
     assert.ok(first?.object.parent===drone,"The drone must remain visible at "+t);
     const {intensity,emitter,target:aim}=stand.units.find(o=>o.id==="D02");
     if(intensity>0) {
       const axis=new V(0,-1,0).transformDirection(lens.matrixWorld);
       const beam=new Raycaster(lens.getWorldPosition(new V()),axis,.3,.3+emitter.distanceTo(aim));
-      assert.ok(beam.intersectObject(t<60?a350:b787).length,"The active scanner must hit the aircraft at "+t);
+      const [hit]=beam.intersectObject(t<60?a350:b787);
+      assert.ok(hit,"The active scanner must hit the aircraft at "+t);
+      if(t<60 && hit.object.name.startsWith("Fuselage")) aftScan++;
     }
     if(t<54 && Math.abs(center.z)>9) {
       below.ray.origin.copy(center);
@@ -154,9 +159,24 @@ test("D02 stays in the L28 focus cell across both main wings and into Hangar 02"
       throughDoor=true;
     }
   }
-  assert.deepEqual([...wings],[1,-1]);
+  assert.deepEqual([...wings],[1]);
+  assert.ok(aftScan>=20,"Spend at least four seconds inspecting the fuselage");
   assert.ok(throughDoor);
   assert.ok(stand.units.find(o=>o.id==="D02").intensity>0,"The drone resumes inspection at the 787");
+});
+
+test("The apron and rear hangar glazing fit the drone frustum with depth to spare",()=>{
+  for (let t=41.5;t<68;t+=.25) {
+    const {target,depth,rangeScale=1}=itinerary(t);
+    const range=rangeAt(depth)*rangeScale;
+    const {near,far}=groundClipping(range);
+    // Even the back corner of the gallery should have distinct depths
+    // on a 24-bit buffer for surfaces separated by just one centimetre.
+    const z=range+Math.max(...[-48,48].map(s=>target.distanceTo(new V(55,30,s))));
+    assert.ok(far>z && near<range-2);
+    const steps=(1/z-1/(z+.01))/(1/near-1/far)*(2**24-1);
+    assert.ok(steps>2,"Insufficient precision at "+t);
+  }
 });
 
 test("The robot carries its fastener to the 787 nacelle and advances one pitch per turn",()=>{

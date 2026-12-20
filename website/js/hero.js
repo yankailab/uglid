@@ -1,7 +1,7 @@
 import { createFlightScene } from "./flight-scene.js";
 import { initialOrbit, loadOrbit } from "./orbit.js";
 import { cellSize, ecefToWGS84, fromECEF } from "./uglid.js";
-import { resizeCanvas, setIcon, splitAt, watchStars } from "./view.js";
+import { splitAt } from "./view.js";
 
 const $ = id => document.getElementById(id);
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
@@ -16,8 +16,8 @@ export function spinLongitude(lon,elapsedMs) {
   return lon - elapsedMs * rad * .0015;
 }
 
-export function createHero(showDetails) {
-  let orbit = initialOrbit(), paused, showCells = true;
+export function createHero(showDetails,motion) {
+  let orbit = initialOrbit(), paused;
   function refresh() {
     loadOrbit().then(next=>{
       if (next.epoch!==orbit.epoch || next.source!==orbit.source) orbit = next;
@@ -26,17 +26,15 @@ export function createHero(showDetails) {
   refresh();
   setInterval(refresh,2*3600_000);
 
-  const scene = $("hero-scene"), framing = $("hero-framing");
-  const heading = document.querySelector(".heading");
-  const views = document.querySelector(".destinations");
+  const scene = $("hero-scene");
   const overlay = $("hero-overlay"), halo = $("hero-halo");
   const label = $("iss-label"), code = $("address").querySelector("code");
-  const full = $("full"), plus = $("finer"), minus = $("coarser");
+  const plus = $("finer"), minus = $("coarser");
   const resolution = $("resolution"), selection = $("selected").querySelector("span");
   const drawFlight = createFlightScene($("hero-planet"));
   const angles = {panX:0,panY:0};
   const fingers = new Map();
-  let depth = 6, target = 6, last = 0, visible = true;
+  let depth = 6, target = 6;
   let screen, sample, pinch, drag, previousLevel, labelWidth, labelHeight;
 
   function resetCamera(level=6) {
@@ -48,31 +46,11 @@ export function createHero(showDetails) {
     angles.panX = angles.panY = 0;
     zoom(level);
   }
-  resetCamera();
-
-  function resize() {
-    const map = scene.getBoundingClientRect(), safe = framing.getBoundingClientRect();
-    const w = scene.clientWidth, h = scene.clientHeight;
-    const frame = {w:safe.width,h:safe.height,
-      x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
-    const copy = heading.getBoundingClientRect();
-    if (copy.height) {
-      frame.heading = {right:copy.right-map.left+10,
-        top:copy.top-map.top-10,bottom:copy.bottom-map.top+10};
-    }
-    // The overview globe sits just below the view picker when zoomed in.
-    const insetTop = Math.max(16,views.getBoundingClientRect().bottom-map.top+12);
-    screen = {w,h,frame,insetTop,ctx:resizeCanvas(overlay,w,h)};
+  function resize(view) {
+    screen = view;
     labelWidth = 0;
     pan(0,0);
   }
-  watchStars($("hero-stars"));
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(scene);
-  resizeObserver.observe(framing);
-  resizeObserver.observe(heading);
-  resizeObserver.observe(views);
-  new IntersectionObserver(entries=>{ visible = entries[0].isIntersecting }).observe(scene);
 
   function indicators({view,icon,span},address,replay) {
     const {level,frame,center,planetRadius} = view;
@@ -115,69 +93,47 @@ export function createHero(showDetails) {
     }
   }
 
-  function loop(time) {
-    const dt = last ? time-last : 0;
-    last = time;
+  function tick(dt,showCells) {
     if (!paused) angles.lon = spinLongitude(angles.lon,dt);
-    if (visible && !document.hidden && screen?.frame.h>0 && screen.frame.w>0) {
-      const step = dt*.013;
-      depth += clamp((target-depth)*(1-Math.exp(-dt/142)),-step,step);
-      if (Math.abs(target-depth)<.001) depth = target;
-      const now = paused?.time ?? Date.now(), elements = paused?.orbit ?? orbit;
-      const ms = elements.time(now);
-      const {xyz,velocity,speed} = elements.at(ms);
-      const result = drawFlight(screen,{depth,angles,orbit:elements,ms,xyz,velocity,showCells});
-      const level = result.view.level, replay = elements.staleAt(now);
-      const source = replay?"Orbit replay":sources[elements.source];
-      sample = {time:now,orbit:elements,ms,source,epoch:elements.epoch,xyz,level,speed,cells:result.cells};
-      indicators(result,fromECEF(...xyz,level).id,replay);
-    }
-    requestAnimationFrame(loop);
+    if (!screen) return;
+    const step = dt*.013;
+    depth += clamp((target-depth)*(1-Math.exp(-dt/142)),-step,step);
+    if (Math.abs(target-depth)<.001) depth = target;
+    const now = paused?.time ?? Date.now(), elements = paused?.orbit ?? orbit;
+    const ms = elements.time(now);
+    const {xyz,velocity,speed} = elements.at(ms);
+    const result = drawFlight(screen,{depth,angles,orbit:elements,ms,xyz,velocity,showCells});
+    const level = result.view.level, replay = elements.staleAt(now);
+    const source = replay?"Orbit replay":sources[elements.source];
+    sample = {time:now,orbit:elements,ms,source,epoch:elements.epoch,xyz,level,speed,cells:result.cells};
+    indicators(result,fromECEF(...xyz,level).id,replay);
   }
-  requestAnimationFrame(loop);
 
   let touchStart, moved;
-  label.onclick = $("address").onclick = event => {
-    if (!sample || (event.currentTarget===label && event.detail && moved)) return;
+  function showAddress() {
+    if (!sample) return;
     const {xyz,level} = sample;
     showDetails(splitAt(xyz,level),xyz,ecefToWGS84(...xyz),sample);
-  };
+  }
+  label.onclick = event => { if (!event.detail || !moved) showAddress() };
 
   function zoom(to) {
     target = clamp(to,minLevel,maxLevel);
     plus.disabled = target>=maxLevel;
     minus.disabled = target<=minLevel;
-    const view = target>=7.25 ? "iss" : "earth";
-    for (const button of views.children) button.setAttribute("aria-pressed",button.dataset.site===view);
   }
-  plus.onclick = () => zoom(Math.round(target)+1);
-  minus.onclick = () => zoom(Math.round(target)-1);
-  function setTitle(button,title) {
-    button.title = title;
-    button.setAttribute("aria-label",title);
+  function updateMotion() {
+    motion(!paused,paused?"Resume orbit":"Pause orbit",paused?"play":"pause");
   }
-  $("reset").onclick = () => resetCamera();
-  $("selected").onclick = () => resetCamera(maxLevel);
-  for (const button of views.children) {
-    button.onclick = () => resetCamera(button.dataset.site==="iss" ? maxLevel : 6);
-  }
-  $("orbit").onclick = () => {
+  function toggleMotion() {
     paused = paused ? null : sample ?? {time:Date.now(),orbit};
-    $("orbit").setAttribute("aria-pressed",!paused);
-    setTitle($("orbit"),paused?"Resume orbit":"Pause orbit");
-    setIcon($("orbit"),paused?"play":"pause");
-  };
-  $("layers").onclick = () => {
-    showCells = !showCells;
-    $("layers").setAttribute("aria-pressed",showCells);
-    setTitle($("layers"),showCells?"Hide all cells":"Show all cells");
-  };
-  full.onclick = ()=>{
-    const expanded = document.body.classList.toggle("expanded");
-    full.setAttribute("aria-expanded",expanded);
-    setTitle(full,expanded?"Exit full screen":"Full screen");
-    setIcon(full,expanded?"cross":"expand");
-  };
+    updateMotion();
+  }
+  function activate() {
+    previousLevel = null;
+    resetCamera(maxLevel);
+    updateMotion();
+  }
 
   function pan(dx,dy) {
     const {w,h} = screen.frame;
@@ -227,23 +183,20 @@ export function createHero(showDetails) {
     const dy = e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?screen.h:1);
     zoom(target-clamp(dy/100,-2,2));
   },{passive:false});
-  document.addEventListener("keydown",e=>{
-    if ($("panel").open || e.altKey || e.metaKey || e.ctrlKey) return;
-    if (e.target.closest("button,a") && (e.key==="Enter" || e.key===" ")) return;
+  function keydown(e) {
     const move = e.shiftKey ? pan : rotate;
     switch (e.key) {
       case "ArrowLeft": move(-18,0); break;
       case "ArrowRight": move(18,0); break;
       case "ArrowUp": move(0,-18); break;
       case "ArrowDown": move(0,18); break;
-      case "+": case "=": plus.click(); break;
-      case "-": case "_": minus.click(); break;
       case "Home": resetCamera(); break;
       case "End": zoom(maxLevel); break;
-      case "Enter": $("address").click(); break;
       case " ": if (!e.repeat) $("orbit").click(); break;
       default: return;
     }
     e.preventDefault();
-  });
+  }
+  return {canvas:overlay,activate,resize,tick,keydown,showAddress,toggleMotion,
+    reset:resetCamera,focus:()=>resetCamera(maxLevel),step:delta=>zoom(Math.round(target)+delta)};
 }

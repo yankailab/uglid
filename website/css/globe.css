@@ -1,23 +1,52 @@
-/* Framing limits only the labels and the initial scale. The globe still
-   occupies the whole viewport at all magnifications. */
-#hero-scene { z-index:-2 }
-#globe #hero-scene::before,#globe #hero-scene::after { display:none }
-#globe #hero-framing {
-  margin:0; max-height:none; inset:48px 2.5% calc(var(--tools) + 54px);
-}
+/* Both cameras use the same full-sized canvases, safe area and tools. */
+#globe { background:radial-gradient(ellipse at 50% 46%,#09326377,transparent 56%),var(--space) }
+#stars { z-index:-3 }
+#map,#hero-scene { position:absolute; inset:0; z-index:-2; overflow:hidden; user-select:none }
+#earth,#planet,#markers,#hero-planet,#hero-overlay { position:absolute; inset:0; width:100%; height:100% }
+#markers,#hero-overlay { cursor:grab; touch-action:none; outline-offset:-3px }
+#markers:active,#hero-overlay:active { cursor:grabbing }
+#framing { position:absolute; inset:48px 2.5% calc(var(--tools) + 54px); pointer-events:none }
 #selected i { border-radius:50%; border-color:#ffc193; background:#ff944c }
-#resolution { width:158px }
+#resolution { width:191px }
 #resolution strong { min-width:29px }
-.stats { font-variant-numeric:tabular-nums }
+#address code { text-align:left; overflow-wrap:anywhere }
 #content pre { overflow-wrap:anywhere; white-space:pre-wrap; font:12px/1.55 var(--mono) }
-@media(max-width:1220px) {
-  #globe #hero-framing { inset-block:54px calc(var(--tools) + 90px) }
+[data-mode=earth] .stats,[data-mode=iss] #trace,[data-mode=iss] #imagery-credit { display:none }
+.stats { font-variant-numeric:tabular-nums }
+#iss-label {
+  touch-action:none; position:absolute; top:0; left:0; white-space:nowrap; padding:5px 10px;
+  border-radius:8px; border:1px solid #6cceff8c; box-shadow:0 2px 14px #0009;
+  background:#041325ef; font-size:13px; line-height:20px; color:white;
+}
+#iss-label strong::before {
+  content:""; display:inline-block; margin:0 6px 1px 0; width:7px; height:7px;
+  border-radius:50%; background:#ff944c; box-shadow:0 0 7px #ff883da8;
+}
+#iss-label:hover { border-color:var(--sky); background:#102942 }
+@media(max-width:1410px) {
+  #framing { inset-block:54px calc(var(--tools) + 110px) }
+  .readout,.stats { bottom:calc(var(--tools) + 58px) }
+}
+@media(max-width:820px) {
+  #address { font-size:10px }
 }
 @media(max-width:680px) {
-  #globe #hero-framing { inset-block:132px calc(var(--tools) + 112px) }
-  #resolution { width:95px }
+  .destinations { left:auto; top:var(--pad) }
+  #fact { display:block; font-size:11px }
+  #framing { inset-block:94px calc(var(--tools) + 112px) }
+  #resolution { width:120px }
+  #address { gap:5px }
+  #address svg { display:block; width:12px }
+  .readout { max-width:92% }
+}
+@media(max-width:350px) {
+  #fact { font-size:10px }
+  #address { font-size:9px }
 }
 @media(max-height:530px) {
-  #globe #hero-framing { inset-block:28px calc(var(--tools) + 46px) }
+  #fact { display:none }
+  #framing { inset-block:36px calc(var(--tools) + 92px) }
+  .readout { bottom:calc(var(--tools) + 49px) }
+  #iss-label { font-size:12px; padding:4px 7px }
 }
-.expanded #globe #hero-framing { top:16px }
+.expanded #framing { top:16px }

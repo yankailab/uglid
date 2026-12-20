@@ -7,10 +7,20 @@ import { createMaintenance } from "./maintenance.js";
 import { createRepair } from "./repair.js";
 import { createAirfield } from "./airfield.js";
 import { createCells } from "./cells.js";
-import { blend, clamp, departure, localToECEF, rangeAt, ray, repairStart, tangent } from "./route.js";
+import { blend, clamp, departure, localToECEF, origin, rangeAt, ray, repairStart, tangent } from "./route.js";
 
 const V=T.Vector3;
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+
+// A macro near plane on the drone pass loses centimetres of depth at
+// the far windows. Tighten it for the stand, then ease it back in for
+// the bolt. Place the far plane beyond the hangar and out in the fog.
+export function groundClipping(range) {
+  const stand=blend(range,1,5);
+  const near=Math.max(.00004,range*(range>1000?.035:.003),.75*stand);
+  const far=range+Math.max(160+860*stand,Math.min(720000,range*12));
+  return {near,far};
+}
 
 // Build the largest meshes on different frames while the Earth is in view.
 // All four locations are part of one metre-scale scene, including the tool.
@@ -42,6 +52,18 @@ export async function createGround() {
   await nextFrame();
   const repair=createRepair();
   const terrainMesh=await terrain.ready;
+  const reliefCells=new Map();
+  // Three extra rings cover the camera offset from the airport origin.
+  // If the worker is unavailable or still busy, draw() samples the mesh.
+  if (typeof Worker!=="undefined") {
+    const {attributes,index}=terrainMesh.geometry, radius=14;
+    try {
+      const worker=new Worker(new URL("./terrain-cells.js",import.meta.url),{type:"module"});
+      worker.onmessage=({data:{level,hits}})=>reliefCells.set(level,{hits,radius,focus:origin});
+      worker.onerror=()=>worker.terminate();
+      worker.postMessage({positions:attributes.position.array,indices:index.array,radius});
+    } catch { /* Embedded browsers may disable workers. */ }
+  }
   scene.add(field.group,jet,mro.group,repair.group);
   // A flat reference for coarse cells on the reclaimed island. Outside
   // the airport, switch to the curved height field sampled from the DEM.
@@ -57,6 +79,21 @@ export async function createGround() {
     field.update(t);
     repair.update(clamp(t-repairStart,0,10));
     return repair.tip;
+  }
+
+  // Compile the airport shaders and upload the large mosaics and pavement
+  // textures during the flyby, one image per frame. Avoid blocking the
+  // first visible frame of the terrain, runway or maintenance apron.
+  async function prepare(renderer) {
+    const maps=new Set(terrain.textures);
+    scene.traverse(node=>{
+      if (node.material?.map) maps.add(node.material.map);
+    });
+    await renderer.compileAsync(scene,camera);
+    for (const map of maps) {
+      await nextFrame();
+      renderer.initTexture(map);
+    }
   }
 
   function lighting(distance,eye,target) {
@@ -94,7 +131,7 @@ export async function createGround() {
     const add=(object,moving=false,color=0x3bbdff,strength=1)=>{
       targets.push({object,moving,color,opacity:strength});
     };
-    if (level<=17) add(terrainMesh,false,0x50cbff,.58);
+    if (level<=17) targets.push({object:terrainMesh,samples:reliefCells.get(level),color:0x50cbff,opacity:.58});
     if (level>=17 && jet.visible) add(jet,true,0x60ddff,1.25);
     if (level>=23 && repair.group.visible) {
       add(repair.arm,true,0x5fffe2,1.12);
@@ -124,12 +161,12 @@ export async function createGround() {
   }
 
   function draw(renderer,{w,h,subject},pose) {
-    const {depth,yaw,elevation,target}=pose;
+    const {depth,yaw,elevation,target,rangeScale=1}=pose;
     // The lens opens from an almost parallel projection to a 40° field
     // of view. Its footprint stays fixed while parallax appears.
     const perspective=blend(depth,14,17.6);
     const scale=Math.max(.004,perspective);
-    const range=rangeAt(depth)/scale;
+    const range=rangeAt(depth)*rangeScale/scale;
     const aspect=w/h;
     const fit=1/Math.min(1,aspect);
     // Leave room for the panel on the left as the driver approaches
@@ -140,8 +177,7 @@ export async function createGround() {
     const extra=(fit+(Math.min(fit,1.7)-fit)*perspective)*h/subject.h*(1+panel*narrow*.24);
     camera.aspect=aspect;
     camera.fov=2*Math.atan(tangent*extra*scale)*180/Math.PI;
-    camera.near=Math.max(.00004,range*(range>1000?.035:.003));
-    camera.far=range+Math.max(160,Math.min(720000,range*12));
+    Object.assign(camera,groundClipping(range));
     camera.position.copy(ray(yaw,elevation)).multiplyScalar(range).add(target);
     camera.position.y=Math.max(.04,camera.position.y);
     camera.up.set(-Math.sin(yaw)*Math.sin(elevation),Math.cos(elevation),-Math.cos(yaw)*Math.sin(elevation));
@@ -161,5 +197,5 @@ export async function createGround() {
     renderer.render(scene,camera);
     return focus;
   }
-  return {draw,update};
+  return {draw,update,prepare};
 }

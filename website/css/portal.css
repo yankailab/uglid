@@ -1,5 +1,4 @@
 .explorers { padding:80px 0 92px; border-top:1px solid var(--line) }
-.explorers h2 { margin-top:14px }
 .previews { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; margin-top:40px }
 .previews a {
   --inset:clamp(20px,2vw,32px);

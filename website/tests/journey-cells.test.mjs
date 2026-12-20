@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../js/vendor/three/three.module.min.js";
-import { createCells } from "../js/journey/cells.js";
+import { createCells, surfaceReader } from "../js/journey/cells.js";
 import { cellHierarchy, cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
 
 const V=T.Vector3;
@@ -60,5 +60,31 @@ test("Moving and instanced meshes use their latest pose and disappear outside th
   assert.equal(grid.draw(args).count,1);
   object.position.x=1;
   mesh.visible=false;
+  assert.equal(grid.draw(args).count,1);
+});
+
+test("Precomputed terrain cells reproduce the live mesh and fall back outside their coverage",()=>{
+  const frame=new T.Matrix4();
+  const object=new T.Mesh(new T.BoxGeometry(5,.5,4));
+  const focus=new V(.25,.25,.25);
+  const samples={focus:focus.clone(),radius:14,hits:surfaceReader(frame)(object,27,focus,14)};
+  const args={level:27,focus,radius:11};
+  const grid=createCells(frame);
+  const expected=grid.draw({...args,targets:[{object}]}).count;
+  assert.ok(expected>5);
+  const cached=createCells(frame);
+  assert.equal(cached.draw({...args,targets:[{object,samples}]}).count,expected);
+  object.position.x=40;
+  const moved=cached.draw({...args,focus:new V(40.25,.25,.25),targets:[{object,samples}]});
+  assert.equal(moved.count,expected);
+});
+
+test("A small model fully inside one coarse cell still respects empty draw ranges",()=>{
+  const grid=createCells(new T.Matrix4());
+  const model=new T.Mesh(new T.BoxGeometry(2,4,10));
+  model.position.set(5010,360,200);
+  const args={level:15,focus:new V(),targets:[{object:model,moving:true}]};
+  assert.equal(grid.draw(args).count,2);
+  model.geometry.setDrawRange(0,0);
   assert.equal(grid.draw(args).count,1);
 });

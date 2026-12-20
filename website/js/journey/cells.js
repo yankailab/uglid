@@ -11,7 +11,7 @@ const directions=[X,Y,Z];
 // Rasterize the actual transformed triangles, including instanced parts.
 // Triangles confined to one cell (or two face neighbours) only touch the
 // cells of their vertices. Send the rest to the exact triangle / cell test.
-function surfaceReader(localToECEF) {
+export function surfaceReader(localToECEF) {
   const transform=new T.Matrix4(), instance=new T.Matrix4();
   const point=new V(), bounds=new T.Box3(), sphere=new T.Sphere();
   let vertices=new Float64Array(0), triangles=new Float64Array(0);
@@ -39,6 +39,17 @@ function surfaceReader(localToECEF) {
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       bounds.copy(geometry.boundingBox).applyMatrix4(transform);
       if (!bounds.intersectsSphere(sphere)) return;
+      const {start,count}=geometry.drawRange;
+      const end=Math.min(start+count,index?.count??p.count);
+      if (end-start<3) return;
+      // On approach an entire aircraft can fit inside one cell. Test
+      // the transformed bounds before walking thousands of triangles.
+      const {min,max}=bounds;
+      const bx=Math.floor(min.x/side), by=Math.floor(min.y/side), bz=Math.floor(min.z/side);
+      if (bx===Math.floor(max.x/side) && by===Math.floor(max.y/side) && bz===Math.floor(max.z/side)) {
+        mark(bx-ax,by-ay,bz-az);
+        return;
+      }
       if (vertices.length<p.count*6) vertices=new Float64Array(p.count*6);
       for (let i=0; i<p.count; i++) {
         point.fromBufferAttribute(p,i).applyMatrix4(transform);
@@ -48,8 +59,6 @@ function surfaceReader(localToECEF) {
         vertices[h+4]=Math.floor(point.y/side)-ay;
         vertices[h+5]=Math.floor(point.z/side)-az;
       }
-      const {start,count}=geometry.drawRange;
-      const end=Math.min(start+count,index?.count??p.count);
       for (let i=start;i+2<end;i+=3) {
         const a=(index?index.getX(i):i)*6, b=(index?index.getX(i+1):i+1)*6, c=(index?index.getX(i+2):i+2)*6;
         const x=vertices[a+3], y=vertices[a+4], z=vertices[a+5];
@@ -190,10 +199,12 @@ export function createCells(localToECEF) {
     let count=group.visible ? 1 : 0;
     occupied.fill(0); edges.fill(0);
     occupied[origin]=1;
-    for (const {object,moving=false,color=0x36d5ff,opacity:strength=1} of targets) {
+    for (const {object,samples,moving=false,color=0x36d5ff,opacity:strength=1} of targets) {
       if (!group.visible || !visible(object) || strength<=0) continue;
       let hits;
-      if (moving) {
+      if (samples && ecef.distanceTo(samples.focus)<=(samples.radius-radius)*side) {
+        hits=samples.hits;
+      } else if (moving) {
         hits=read(object,level,ecef,radius);
       } else {
         // Retain a few extra rings so panning does not re-index a stationary

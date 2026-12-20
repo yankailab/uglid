@@ -2,25 +2,27 @@
 
 **Uniform GeoLocation ID** gives each cubic cell (voxel) in a global 3D grid a 128-bit address. The same 16 bytes identify the cell on the wire and serve as its database key. An occupancy map can store point counts, timestamps and other observations separately under that key.
 
-**[Follow the ISS](https://yankailab.github.io/uglid/)** · **[Explore UGLID](https://yankailab.github.io/uglid/explorer.html)** · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
+**[Camera journey](https://yankailab.github.io/uglid/)** · **[Explorers](https://yankailab.github.io/uglid/#explorers)** · [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications)
 
-The homepage follows the International Space Station through the grid. Zoom in to see which cells touch the station. Select the ISS address to inspect the 128-bit key and occupied cells at that instant. The position is an estimate based on CelesTrak orbital elements and satellite.js. The simplified NASA model shows an earlier configuration. [How tracking works](website/README.md#track-iss)
+The homepage follows the grid from the International Space Station to a robotic repair at Hong Kong International Airport. Explore the [aircraft maintenance scene](https://yankailab.github.io/uglid/mro.html) or [landmarks and terrain](https://yankailab.github.io/uglid/landscape.html) at your own pace.
 
-The **Explore UGLID** page opens at **UGLID1-L5-16667** with a point in downtown Seattle selected. The globe rotates until you pause it or interact with the map. Click or tap Earth to select a point. At every split, the eight children fit together inside their parent cube. The blue cube contains the orange point. Near edges appear brighter than distant edges. Where Earth blocks the view, cells, numbers and axes fade. The orange point stays highlighted. The X, Y and Z axes span the L0 root and meet at Earth’s centre at every zoom level.
+Open [ISS mode](https://yankailab.github.io/uglid/globe.html#iss) to see which cells touch the station. Select the ISS address to inspect the 128-bit key and occupied cells at that instant. The position is an estimate based on CelesTrak orbital elements and satellite.js. The simplified NASA model shows an earlier configuration. [How tracking works](website/README.md#track-iss)
 
-Drag to rotate the globe or pan the map when zoomed in. Scroll or pinch to move through the levels. **Earth view** returns to L5 with your point selected.
+[Earth mode](https://yankailab.github.io/uglid/globe.html) opens at **UGLID1-L5-16667** with a point in downtown Seattle selected. The globe rotates until you pause it or interact with the map. Click or tap Earth to select a point. At every split, the eight children fit together inside their parent cube. The blue cube contains the orange point. Near edges appear brighter than distant edges. Where Earth blocks the view, cells, numbers and axes fade. The orange point stays highlighted. The X, Y and Z axes span the L0 root and meet at Earth’s centre at every zoom level.
 
-Try **[L20 · 128 m](https://yankailab.github.io/uglid/explorer.html#street-scale)** to see streets and rooftops beneath the cells in Seattle. Drag the map to explore nearby blocks. To zoom in on a building, place the pointer over its roof and scroll, or spread two fingers with the roof between them. Click or tap a new point to update the grid while the map stays still. **Back to point** centres the view on your selection. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
+Drag to rotate the globe or pan the map when zoomed in. Scroll or pinch to move through the levels. **Reset camera** returns to L5 with your point selected.
 
-Select the UGLID box to copy the current address. **Address & Morton path** shows the XYZ bits, grid indices and copyable 128-bit key.
+Try **[L20 · 128 m](https://yankailab.github.io/uglid/globe.html#street-scale)** to see streets and rooftops beneath the cells in Seattle. Drag the map to explore nearby blocks. To zoom in on a building, place the pointer over its roof and scroll, or spread two fingers with the roof between them. Click or tap a new point to update the grid while the map stays still. Selecting the coordinates centres the view on your selection. The explorer loads satellite imagery as you zoom and uses [regional aerial surveys](website/README.md#satellite-and-aerial-imagery) where available.
 
-[![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/explorer.html#guide-example)
+Select the UGLID to open **Address & Morton path**. It shows the XYZ bits, grid indices and copyable 128-bit key.
+
+[![Three octree splits follow a fixed point from an 8 m cube to a 1 m voxel. The selected children are 3, 2 and 5, giving the Morton path suffix 325.](guide/uglid-overview.svg)](https://yankailab.github.io/uglid/globe.html#guide-example)
 
 ## From a point to a voxel
 
 UGLID uses WGS 84 Earth-centred, Earth-fixed (ECEF) coordinates. The root cube spans 2²⁷ metres on each axis. Each octree split halves the side length along X, Y and Z, creating eight children. A level-`L` voxel measures 2<sup>27 − L</sup> metres per side.
 
-Open the [guide example](https://yankailab.github.io/uglid/explorer.html#guide-example), step back to **L24**, then advance through **L25**, **L26** and **L27**. Watch the blue cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
+Open the [guide example](https://yankailab.github.io/uglid/globe.html#guide-example), step back to **L24**, then advance through **L25**, **L26** and **L27**. Watch the blue cube shrink from 8 m to 1 m as the Morton path gains the digits `3`, `2` and `5`.
 
 Each digit combines three bits in X, Y, Z order. A lower half contributes `0` and an upper half contributes `1`. The last split selects upper X, lower Y and upper Z, so its bits are `101` (octant `5`).
 

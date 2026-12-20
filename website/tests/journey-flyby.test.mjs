@@ -5,7 +5,7 @@ import { project, stationAttitude } from "../js/flight-scene.js";
 import { surfaceFocus } from "../js/journey/space.js";
 import { equator, pole } from "../js/occlusion.js";
 import { initialOrbit } from "../js/orbit.js";
-import { airportEntry, flyby, horizon, orbitDuration, orbitView } from "../js/journey/flyby.js";
+import { airportEntry, descentStart, flyby, horizon, orbitDuration, orbitView } from "../js/journey/flyby.js";
 import { itinerary, lat, lon, origin, radians } from "../js/journey/route.js";
 
 const orbit=initialOrbit();
@@ -39,9 +39,37 @@ test("The flyby starts in the homepage camera and matches the Hong Kong descent 
   const end=sample(orbitDuration).pose;
   assert.ok(Math.abs(end.lon-lon)<1e-12 && Math.abs(end.lat-lat)<1e-12);
   assert.ok(end.target.distanceTo(origin)<1e-8);
-  const dt=.0001;
-  for (const offset of [-dt,0]) {
-    assert.ok(Math.abs(sample(orbitDuration+offset).pose.depth-itinerary(airportEntry+offset).depth)<1e-10);
+  assert.equal(end.depth,15);
+  assert.equal(itinerary(airportEntry).depth,end.depth);
+  // Check the visible surface projection, which advances while the ISS
+  // recedes. The terrain is already in motion at the L15 handoff.
+  const dt=.0001, endView=sample(orbitDuration).view;
+  const before=sample(orbitDuration-dt);
+  const incoming=horizon(before.view,orbitDuration-dt,before.pose.depth);
+  const speed=Math.log2(endView.scale/incoming.scale)/dt;
+  const after=(itinerary(airportEntry+dt).depth-end.depth)/dt;
+  assert.ok(speed>.5 && Math.abs(speed-after)<.001);
+  assert.ok(Math.hypot(...Object.values(project(incoming,origin)))<1e-9);
+});
+
+test("The station pulls back only to L15 while the Hong Kong camera keeps moving",()=>{
+  const {sample}=pass(.7);
+  let previous=23;
+  for (let time=21;time<=orbitDuration;time+=1/60) {
+    const {depth}=sample(time).pose;
+    assert.ok(depth>=15 && depth<=previous);
+    previous=depth;
+  }
+  // From L9 through L16, advancing the lens by a fixed time must
+  // advance the log scale continuously, including across keyframes.
+  let rate;
+  for(let t=airportEntry+descentStart-orbitDuration;t<16;t+=1/120) {
+    const {depth}=itinerary(t);
+    if(depth<8.9) continue;
+    const speed=120*(itinerary(t+1/120).depth-depth);
+    assert.ok(speed>.42 && speed<2.4);
+    if(rate) assert.ok(Math.abs(speed-rate)<.04);
+    rate=speed;
   }
 });
 
@@ -56,7 +84,7 @@ test("The L23 view crosses from ahead of the ISS to behind the truss and clears 
     if (t===21) assert.ok(eye.x<-.45);
     assert.ok(Math.hypot(station.x,station.y)<.25);
   }
-  assert.ok(sample(29.99).station.x>1.25);
+  assert.ok(sample(orbitDuration-.4).station.x>1.1);
 });
 
 test("A moving station stays in frame on approach and the horizon is continuous across the pass",()=>{
@@ -73,7 +101,7 @@ test("A moving station stays in frame on approach and the horizon is continuous 
       const backdrop=horizon(view,t,pose.depth);
       const earth=project(backdrop,new V());
       assert.ok(Math.hypot(earth.x,earth.y)<backdrop.planetRadius+.4);
-      if (t>=28) {
+      if (t>=descentStart) {
         const point=surfaceFocus(backdrop);
         const p=project(backdrop,point);
         assert.ok(Math.hypot(p.x,p.y)<1e-8);
@@ -85,7 +113,7 @@ test("A moving station stays in frame on approach and the horizon is continuous 
         assert.ok(Math.abs(pose.lon-last.pose.lon)<1/fps);
         assert.ok(Math.abs(pose.lat-last.pose.lat)<1/fps);
         assert.ok(Math.hypot(earth.x-last.earth.x,earth.y-last.earth.y)<1.6/fps);
-        if (t<=30) assert.ok(Math.hypot(station.x-last.station.x,station.y-last.station.y)<.6/fps);
+        if (t<orbitDuration) assert.ok(Math.hypot(station.x-last.station.x,station.y-last.station.y)<.6/fps);
       }
       last={pose,station,earth};
     }

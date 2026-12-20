@@ -13,24 +13,43 @@ const read = file => readFileSync(join(site,file),"utf8");
 before(() => execFileSync("bash",[fileURLToPath(new URL("../build.sh",import.meta.url)),site]));
 after(() => rmSync(root,{recursive:true,force:true}));
 
-test("The camera journey and the point explorer have separate pages with matching menus",()=>{
-  const home = read("index.html"), explorer = read("explorer.html");
-  const header = html => html.match(/<header>.*?<\/header>/s)[0].replace(' aria-current="page"','');
-  assert.equal(header(home),header(explorer));
-  assert.match(header(home),/href="explorer\.html"/);
-  assert.match(home,/<footer>.*?href="explorer\.html"/s);
-  assert.match(home,/href="explorer\.html#guide-example"/);
-  assert.match(home,/id="hero-scene"/);
-  assert.doesNotMatch(home,/id="markers"|js\/explorer\.js/);
-  assert.match(explorer,/id="markers"/);
-  assert.doesNotMatch(explorer,/id="hero-scene"|js\/home\.js|http-equiv="refresh"/);
-  assert.match(read("explorer/index.html"),/\.\.\/explorer\.html/);
+const pages = ["index.html","globe.html","airport.html","hangar.html","landscape.html","mro.html"];
+
+test("Every page links to the three homepage sections in order and the GitHub repository",()=>{
+  const home=read("index.html");
+  const menu=html=>html.match(/<nav .*?<\/nav>/s)[0].replace(/\s+/g," ");
+  const anchors=["what-is-uglid","specifications","explorers"];
+  let previous=-1;
+  for (const anchor of anchors) {
+    const index=home.indexOf('id="'+anchor+'"');
+    assert.ok(index>previous);
+    previous=index;
+  }
+  assert.deepEqual([...menu(home).matchAll(/<a href="([^"]+)"/g)].map(m=>m[1]),
+    [...anchors.map(x=>"./#"+x),"https://github.com/yankailab/uglid"]);
+  for (const page of pages) assert.equal(menu(read(page)),menu(home));
+  assert.doesNotMatch(home,/class="eyebrow"/);
+  assert.match(home,/assets\/images\/voxel-path\.svg/);
+});
+
+test("Earth and ISS share one globe and bookmarked guide examples survive the move",()=>{
+  const home=read("index.html"), globe=read("globe.html");
+  assert.match(home,/href="globe\.html#guide-example"/);
+  assert.match(globe,/data-site="earth"/);
+  assert.match(globe,/data-site="iss"/);
+  assert.match(globe,/id="markers"/);
+  assert.match(globe,/id="depth"/);
+  assert.match(globe,/id="hero-overlay"/);
+  assert.match(globe,/js\/explorer\.js/);
+  for(const alias of ["explorer/index.html","explorer.html"]) {
+    assert.match(read(alias),/globe\.html" \+ location.search \+ location.hash/);
+  }
 });
 
 test("All pages resolve their local links and assets under the GitHub Pages project path",()=>{
-  for (const page of ["index.html","globe.html","explorer.html","airport.html","hangar.html","hero.html","landscape.html","mro.html"]) {
+  for (const page of [...pages,"explorer.html"]) {
     const html = read(page);
-    assert.match(html,/href="css\/site\.css"/);
+    if(page!=="explorer.html") assert.match(html,/href="css\/site\.css"/);
     for (const [,link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const url = new URL(link,"https://example.org/uglid/"+page);
       if (url.hostname!=="example.org") continue;
@@ -43,8 +62,9 @@ test("All pages resolve their local links and assets under the GitHub Pages proj
 
 test("The portal reuses the journey and links all three explorers with local scene previews",()=>{
   const home=read("index.html");
-  const hero=html=>html.match(/<main id="hero">.*?<\/main>/s)[0];
-  assert.equal(hero(home),hero(read("hero.html")));
+  assert.ok(!existsSync(join(site,"hero.html")));
+  assert.match(home,/id="hero-scene"/);
+  assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,4);
   assert.match(home,/js\/portal\.js/);
   assert.match(read("js/portal.js"),/journey\/main\.js/);
   assert.doesNotMatch(home,/id="hero-tools"|js\/home\.js/);

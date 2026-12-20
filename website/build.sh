@@ -12,7 +12,10 @@ out=$1
 
 # Refresh only the published files, preserving unrelated destination content.
 mkdir -p -- "$out"/{guide,specifications,explorer}
-cp -- "$site"/{index,explorer,airport,hangar,mro,landscape,hero,globe}.html "$out/"
+cp -- "$site"/{index,explorer,airport,hangar,mro,landscape,globe}.html "$out/"
+# Retire the old standalone journey and the former ISS entry module
+# even if this build is refreshing an existing Pages directory.
+rm -f -- "$out/hero.html" "$out/js/home.js"
 cp -R -- "$site"/{assets,css,js} "$out/"
 cp -- "$root"/guide/{uglid-overview.svg,*.pdf} "$out/guide/"
 cp -- "$root"/specifications/*.pdf "$out/specifications/"
@@ -22,9 +25,9 @@ cat > "$out/explorer/index.html" <<'HTML'
 <html lang="en">
 <meta charset="utf-8">
 <title>Explore UGLID</title>
-<script>location.replace("../explorer.html" + location.search + location.hash)</script>
-<noscript><meta http-equiv="refresh" content="0; url=../explorer.html"></noscript>
-<a href="../explorer.html">Open the UGLID voxel explorer</a>
+<script>location.replace("../globe.html" + location.search + location.hash)</script>
+<noscript><meta http-equiv="refresh" content="0; url=../globe.html"></noscript>
+<a href="../globe.html">Open the UGLID voxel explorer</a>
 </html>
 HTML
 : > "$out/.nojekyll"
