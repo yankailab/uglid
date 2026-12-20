@@ -217,5 +217,5 @@ export function createMaintenance({a350,b787}) {
   }
   update(0);
   return {group,update,showRoof,outdoor,indoor,fleet,units,facade,
-    structures:[columns,docks.fixed],decks:docks.decks};
+    fixedDocks:docks.fixed,structures:[columns,docks.fixed],decks:docks.decks};
 }

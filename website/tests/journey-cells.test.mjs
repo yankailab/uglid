@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "../js/vendor/three/three.module.min.js";
-import { createCells, surfaceReader } from "../js/journey/cells.js";
+import { createA350 } from "../js/airport/a350.js";
+import { createCells, prepareBatches, surfaceReader } from "../js/journey/cells.js";
+import { departure, itinerary, localToECEF } from "../js/journey/route.js";
+import { journeyAt } from "../js/journey/warp.js";
 import { cellHierarchy, cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
 
 const V=T.Vector3;
@@ -61,6 +64,23 @@ test("Moving and instanced meshes use their latest pose and disappear outside th
   object.position.x=1;
   mesh.visible=false;
   assert.equal(grid.draw(args).count,1);
+});
+
+test("Batched A350 cells match direct triangle tests from the approach through liftoff",()=>{
+  const jet=createA350(), read=surfaceReader(localToECEF);
+  const times=[24.4,26.7,27.2,28.66,30.5,31.5,32.75,33.8,35,37,39];
+  function sample(seconds) {
+    const {t}=journeyAt(seconds);
+    const {target,depth}=itinerary(t), level=Math.round(depth);
+    const {position,pitch}=departure(t);
+    jet.position.copy(position);
+    jet.rotation.set(0,Math.PI/2,-pitch,"YXZ");
+    return read(jet,level,target.clone().applyMatrix4(localToECEF),level<=19?11:15);
+  }
+  const expected=times.map(sample);
+  assert.ok(expected.some(hits=>hits.length>30));
+  prepareBatches(jet);
+  times.forEach((seconds,i)=>assert.deepEqual(sample(seconds),expected[i],seconds+" seconds"));
 });
 
 test("Precomputed terrain cells reproduce the live mesh and fall back outside their coverage",()=>{
