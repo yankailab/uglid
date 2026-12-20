@@ -1,4 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
+import { drawLogo } from "../branding.js";
 
 const towers = [[-35,-51],[53,-45],[53,31]];
 const carts = [[-23,-58],[-18,-58],[-13,-58],[28,-58],[34,-58],[57,-12],[57,-7],[57,4],[57,9]];
@@ -257,10 +258,12 @@ export function createApron(doorX) {
     sign.fillRect(0,0,512,128);
     sign.fillStyle="#008bc8";
     sign.fillRect(372,0,140,128);
-    sign.fillStyle="#def4ff";
-    sign.font="bold 93px sans-serif";
+    drawLogo(sign,"white",19,0,334);
+    sign.fillStyle="#fff";
     sign.textAlign="center";
-    sign.fillText("M R O",186,98);
+    sign.font="bold 25px Geist Sans, sans-serif";
+    sign.fillText("M R O",186,112);
+    sign.font="bold 93px Geist Sans, sans-serif";
     sign.fillText("03",442,98);
     const name = new T.Mesh(new T.PlaneGeometry(14.5,3.6),
       new T.MeshBasicMaterial({map:texture(sign)}));
