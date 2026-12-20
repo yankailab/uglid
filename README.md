@@ -1,4 +1,10 @@
-# UGLID · Universal Geolocation ID
+<picture>
+  <source media="(prefers-color-scheme: dark)" type="image/svg+xml" srcset="website/assets/logo/UGLID-logo-white.svg">
+  <source type="image/svg+xml" srcset="website/assets/logo/UGLID-logo-black.svg">
+  <img src="website/assets/logo/web/UGLID-logo-black.png" alt="UGLID" width="258">
+</picture>
+
+# Universal Geolocation ID
 
 UGLID gives each cubic cell, or *voxel*, in a global 3D grid a unique 128-bit address. Machines can share the addresses of the cells they occupy to plan routes and avoid collisions in real time.
 
@@ -67,8 +73,6 @@ The same 16 bytes identify a cell on the wire and serve as its database key. An 
 With big-endian keys, Bigtable can read a cell and all its descendants in a single range scan. To find every overlapping cell, also check the ancestors. A coarser occupied voxel may cover the entire query cell.
 
 ## Draft 1.3 specifications
-
-The Draft 1.3 PDFs use the name *Uniform GeoLocation ID* for the same 128-bit identifier.
 
 | Specification | What it covers |
 | --- | --- |

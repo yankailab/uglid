@@ -1,9 +1,10 @@
+import { drawLogo, drawFin, finU } from "../branding.js";
 import * as T from "../vendor/three/three.module.min.js";
 import { addWindshield, glazing } from "./windshield.js";
 
 // A350-900 visual model in metres. Nose toward -X, +Y up, port wing toward +Z.
 // The station tables describe the parked shape, including the unloaded winglets.
-// Length 66.80 m, span 64.75 m, fin height 17.05 m. No external model or textures.
+// Length 66.80 m, span 64.75 m, fin height 17.05 m.
 const tau = 2*Math.PI;
 const white = 0xf4f7fb, steel = 0xb6c4d0, alloy = 0x81909f, charcoal = 0x202832;
 const navy = 0x06305b, ocean = 0x008bc8, cyan = 0x47ddfa;
@@ -106,27 +107,6 @@ function shape(c,colour,...points) {
   c.fill();
 }
 
-function cube(c,x,y,s) {
-  c.save();
-  c.translate(x,y);
-  c.scale(s/2,s/2);
-  shape(c,"#9be7ff",[0,-1],[.89,-.5],[0,0],[-.89,-.5]);
-  shape(c,"#008bc8",[0,0],[-.89,-.5],[-.89,.5],[0,1]);
-  shape(c,"#005e91",[0,0],[.89,-.5],[.89,.5],[0,1]);
-  c.beginPath();
-  for (const a of [-.89,.89]) {
-    c.moveTo(0,0); c.lineTo(a,-.5); c.lineTo(a,.5); c.lineTo(0,1);
-    c.moveTo(a,-.5); c.lineTo(0,-1);
-    c.moveTo(a,0); c.lineTo(0,.5);
-    c.moveTo(a/2,.75); c.lineTo(a/2,-.25); c.lineTo(-a/2,-.75);
-  }
-  c.moveTo(0,0); c.lineTo(0,1);
-  c.lineWidth=.057;
-  c.strokeStyle="#f3fcff";
-  c.stroke();
-  c.restore();
-}
-
 function hullMap(side) {
   return painted(4096,512,[-33.4,0,66.8,Math.PI*2.98],c=>{
     c.fillStyle="#f5f8fc";
@@ -184,8 +164,10 @@ function hullMap(side) {
       c.fillText(str,0,0,width*100);
       c.restore();
     }
-    cube(c,-19.16-3.67*side,2.96,1.77);
-    lettering(-19.16+.78*side,3.56,1.79,6.48,"UGLID","#073765");
+    c.save();
+    c.scale(side,1);
+    drawLogo(c,"black",-19.16*side-4.8,1.56,9.6);
+    c.restore();
     lettering(-28.34,4.96,.53,1.8,"A350","#113957");
     lettering(22.39,4.1,.54,3.15,"A350-900","#e2f5ff");
     c.fillStyle="#637081";
@@ -222,15 +204,7 @@ function wingMap(main) {
 }
 
 function finMap() {
-  return painted(512,512,[17,0,17,18],c=>{
-    c.fillStyle="#073765";
-    c.fillRect(17,0,17,18);
-    shape(c,"#008bc8",[16,4],[30,0],[24,9],[17,11]);
-    shape(c,"#4bd6ff",[20,2.4],[29,.32],[21,7.3],[15,10]);
-    shape(c,"#035287",[22,10],[32,6],[32,10],[21,12]);
-    shape(c,"#152e4d",[32.48,0],[32.54,0],[25.52,12],[25.46,12]);
-    cube(c,28.37,5.46,4.14);
-  });
+  return painted(1024,512,[17,0,34,18],c=>drawFin(c,28.13,6.44,3.3,32.5));
 }
 
 // Cubic interpolation in station space preserves each section's position.
@@ -349,7 +323,7 @@ export function createA350() {
       }
       const half=5*h*(.2969*Math.sqrt(u)-.126*u-.3516*u*u+.2843*u**3-.1036*u**4);
       const value=offset+(v>.5?-half:half);
-      if (vertical) return [x,span,value,(x-17)/17,span/18];
+      if (vertical) return [x,span,value,finU(x,v),span/18];
       return [x,value+1.1*h*(u-.5)**2,span*side,u,1-span/stations.at(-1)[0]];
     };
     add(patch(rows,48,sample,!vertical && side===1),0xffffff,finish,map);

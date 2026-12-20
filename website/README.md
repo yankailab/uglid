@@ -1,4 +1,10 @@
-# UGLID portal
+<picture>
+  <source media="(prefers-color-scheme: dark)" type="image/svg+xml" srcset="assets/logo/UGLID-logo-white.svg">
+  <source type="image/svg+xml" srcset="assets/logo/UGLID-logo-black.svg">
+  <img src="assets/logo/web/UGLID-logo-black.png" alt="UGLID" width="215">
+</picture>
+
+# Universal Geolocation ID portal
 
 The [homepage](https://yankailab.github.io/uglid/) follows a continuous camera journey from the International Space Station to an engine fastener at Hong Kong International Airport. The camera runs independently of scrolling. The [Explorers section](https://yankailab.github.io/uglid/#explorers) links to the [globe](globe.html), [aircraft maintenance](mro.html) and [landscape](landscape.html) scenes.
 
@@ -79,6 +85,8 @@ The map spans the full width of the page. The camera keeps the active split clea
 The browser requests visible tiles from these providers over HTTPS, which reveals the requested map area to them. The viewer reprojects the images and adjusts their colour. Third-party imagery remains subject to the provider's terms and is not bundled in this repository. The imagery is historical and has no elevation model. At survey edges, near the poles or when a service fails, the viewer can fall back to coarser imagery or the local NASA maps. Zooming beyond the resolution of the photos brings back the fine reference grid.
 
 ## Artwork
+
+The site uses the original [SVG logos](assets/logo/) for the masthead and [3D decals](js/branding.js). The aircraft use black lettering on the light fuselage and the blue emblem on both sides of the tail. Hangar signs use white lettering. The [860 × 240 PNGs](assets/logo/web/) provide fallbacks without downloading the full-resolution artwork.
 
 [Three.js 0.185.1](https://www.npmjs.com/package/three/v/0.185.1) renders the WGS 84 ellipsoid and wireframes in a shared ECEF coordinate system. The two minified ES modules are served locally under the [MIT license](js/vendor/three/LICENSE), copyright © 2010–2026 three.js authors. Browsers without WebGL2 use a Canvas fallback with the same camera and cell bounds.
 

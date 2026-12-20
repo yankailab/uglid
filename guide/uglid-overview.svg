@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="532" viewBox="0 0 1440 532" role="img" aria-labelledby="title description">
-<title id="title">UGLID octree refinement from an 8 m cube to a 1 m voxel</title>
+<title id="title">UGLID · Universal Geolocation ID · From an 8 m cube to a 1 m voxel</title>
 <desc id="description">One fixed point in the level 24 cube has local offsets of 1.25, 6.50 and 5.75 metres along X, Y and Z. Each exploded view shows eight children. Follow the orange point in the blue cube. Level 25 selects octant 3 with bits 011, level 26 selects 2 with bits 010, and level 27 selects 5 with bits 101. These form the final three Morton digits 325.</desc>
 <style>
 /* Geist Sans subset, SIL OFL 1.1 included in font metadata. */
@@ -7,8 +7,7 @@
 svg{font-family:"Geist Sans",sans-serif}
 </style>
 <rect width="1440" height="532" fill="#0D263E"/>
-<g transform="translate(36,13)"><path fill="#62C9F6" d="M24 1 44 12.5 24 24 4 12.5Z"/><path fill="#008BC8" d="M4 12.5 24 24V47L4 35.5Z"/><path fill="#005E91" d="M44 12.5 24 24V47L44 35.5Z"/><path d="M4 12.5 24 24 44 12.5M24 24V47M14 6.75 34 18.25V41.25M34 6.75 14 18.25V41.25M4 24 24 35.5 44 24" fill="none" stroke="#0D263E" stroke-width="1.85"/></g>
-<text x="99" y="48" font-size="33" font-weight="700" text-anchor="start" letter-spacing="0" fill="#F6FCFF">UGLID</text>
+<svg xmlns="http://www.w3.org/2000/svg" x="29" y="10" width="189.2" height="52.8" viewBox="0 0 430 120" role="img" aria-label="UGLID"><title>UGLID</title><path fill="#008BC8" fill-rule="evenodd" d="M16 16L88 16L88 54L54 54L54 88L16 88Z"/><path fill="#008BC8" fill-rule="evenodd" d="M62 62L98 62L98 81L81 81L81 98L62 98Z"/><path fill="#008BC8" fill-rule="evenodd" d="M86 86L104 86L104 104L86 104Z"/><g transform="translate(129 31) scale(0.58)"><g transform="translate(0 0)"><path fill="#FFFFFF" fill-rule="evenodd" d="M0 0H20V61Q20 82 41 82H60Q81 82 81 61V0H101V62Q101 101 62 101H39Q0 101 0 62Z"/></g><g transform="translate(120 0)"><path fill="#FFFFFF" fill-rule="evenodd" d="M107 33H87Q86 17 67 17H42Q20 17 20 39V61Q20 83 42 83H66Q88 83 88 63V61H53V45H108V64Q108 101 69 101H39Q0 101 0 62V38Q0 -1 39 -1H69Q105 -1 107 33Z"/></g><g transform="translate(248 0)"><path fill="#FFFFFF" fill-rule="evenodd" d="M0 0H20V82H81V100H0Z"/></g><g transform="translate(346 0)"><path fill="#FFFFFF" fill-rule="evenodd" d="M0 0L20 0L20 100L0 100Z"/></g><g transform="translate(389 0)"><path fill="#FFFFFF" fill-rule="evenodd" d="M0 0H62Q105 0 105 43V57Q105 100 62 100H0ZM20 18V82H59Q85 82 85 56V44Q85 18 59 18Z"/></g></g></svg>
 <line x1="229" y1="20" x2="229" y2="51" stroke="#587384" stroke-width="2" stroke-linecap="round"/>
 <text x="257" y="47" font-size="31" font-weight="600" text-anchor="start" letter-spacing="0" fill="#F6FCFF">From an 8 m cube to a 1 m voxel</text>
 <circle cx="897" cy="36" r="9.5" fill="#FF7844" stroke="#FFF8F1" stroke-width="2.8"/>

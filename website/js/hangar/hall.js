@@ -1,4 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
+import { drawLogo } from "../branding.js";
 
 // Local axes are those of the parked aircraft. Each wall is built facing
 // local +Z so that its service gallery and steelwork cut away as one piece.
@@ -140,9 +141,9 @@ function signMap(side) {
   }
   c.fillStyle="#163954"; c.fillRect(0,0,768,192);
   c.fillStyle="#008bc8"; c.fillRect(547,0,221,192);
+  drawLogo(c,"white",27,0,493);
   c.fillStyle="#fff"; c.textAlign="center";
-  c.font="bold 116px Geist Sans, sans-serif"; c.fillText("UGLID",270,112);
-  c.font="600 33px Geist Sans, sans-serif"; c.fillText("M A I N T E N A N C E",270,159);
+  c.font="600 33px Geist Sans, sans-serif"; c.fillText("M A I N T E N A N C E",273.5,165);
   c.font="bold 143px Geist Sans, sans-serif"; c.fillText("02",657,147);
   return texture(c);
 }

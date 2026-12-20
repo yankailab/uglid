@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
   <meta name="description" content="Explore an Airbus A350 inspection stand and a Boeing 787 hangar in one airport scene. Watch equipment use UGLID cells to avoid collisions.">
-  <title>Aircraft MRO explorer · UGLID</title>
-  <link rel="icon" type="image/svg+xml" href="assets/images/mark.svg">
+  <title>Aircraft MRO explorer · UGLID · Universal Geolocation ID</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-sizes/favicon-32x32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/logo/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/logo/favicon-sizes/favicon-180x180.png">
+  <link rel="preload" as="image" href="assets/logo/UGLID-logo-black.svg">
   <link rel="preload" as="font" href="assets/fonts/geist-sans.woff2" type="font/woff2" crossorigin>
   <link rel="modulepreload" href="js/vendor/three/three.module.min.js">
   <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
@@ -19,7 +22,13 @@
   <a class="skip" href="#apron">Skip to the simulation</a>
   <header>
     <div class="wrap header-row">
-      <a class="brand" href="./" aria-label="UGLID home"><img src="assets/images/mark.svg" width="42" height="42" alt="">UGLID <span>Universal Geolocation ID</span></a>
+      <a class="brand" href="./" aria-label="UGLID home">
+        <picture class="wordmark">
+          <source type="image/svg+xml" srcset="assets/logo/UGLID-logo-white.svg">
+          <img src="assets/logo/web/UGLID-logo-white.png" width="172" height="48" alt="UGLID">
+        </picture>
+        <span>Universal Geolocation ID</span>
+      </a>
       <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
       <nav aria-label="Main" id="nav">
         <a href="./#what-is-uglid">What's UGLID</a>

@@ -16,10 +16,10 @@ after(() => rmSync(root,{recursive:true,force:true}));
 
 const pages = ["index.html","globe.html","landscape.html","mro.html"];
 
-test("Fresh and incremental builds exclude retired pages, entry points and styles",()=>{
+test("Fresh and incremental builds exclude retired pages, scripts, styles and logos",()=>{
   const retired=[
     "airport.html","hangar.html","explorer.html","hero.html",
-    "js/airport.js","js/hangar.js","js/home.js","css/airport.css",
+    "js/airport.js","js/hangar.js","js/home.js","css/airport.css","assets/images/mark.svg",
   ];
   for(const file of retired) {
     assert.ok(!existsSync(join(site,file)),file);
@@ -30,6 +30,33 @@ test("Fresh and incremental builds exclude retired pages, entry points and style
   assert.equal(read("js/local.js"),"unrelated");
   rmSync(join(site,"js/local.js"));
   for(const file of retired) assert.ok(!existsSync(join(site,file)),file);
+});
+
+test("Shared brand, browser icons and PNG fallbacks are available on every page",()=>{
+  for (const file of [...pages,"explorer/index.html"]) {
+    const html=read(file);
+    assert.match(html,/<title>[^<]*Universal Geolocation ID[^<]*<\/title>/);
+    for (const [rel,asset] of [["icon","favicon.svg"],["icon","favicon-sizes/favicon-32x32.png"],["apple-touch-icon","favicon-sizes/favicon-180x180.png"]]) {
+      const link="assets/logo/"+asset;
+      const path=file.startsWith("explorer/")?"../"+link:link;
+      assert.ok(html.includes('rel="'+rel+'"') && html.includes('href="'+path+'"'),file+" needs "+path);
+      assert.ok(existsSync(join(site,link)),link);
+    }
+    if (file==="explorer/index.html") continue;
+    const logos=html.match(/<picture class="wordmark">[\s\S]*?<\/picture>/g)??[];
+    assert.equal(logos.length,file==="index.html"?3:1,file);
+    for (const logo of logos) {
+      assert.match(logo,/srcset="assets\/logo\/UGLID-logo-white\.svg"/);
+      assert.match(logo,/src="assets\/logo\/web\/UGLID-logo-white\.png"/);
+    }
+  }
+  assert.ok(existsSync(join(site,"assets/logo/favicon-sizes/favicon-256x256.png")));
+  for (const shade of ["black","white"]) {
+    assert.ok(existsSync(join(site,"assets/logo/UGLID-logo-"+shade+".svg")));
+    const png=readFileSync(join(site,"assets/logo/web/UGLID-logo-"+shade+".png"));
+    assert.equal(png.readUInt32BE(16),860);
+    assert.equal(png.readUInt32BE(20),240);
+  }
 });
 
 test("All application scripts and styles are reachable from the four pages",()=>{
@@ -99,7 +126,7 @@ test("All pages resolve their local links and assets under the GitHub Pages proj
   for (const page of pages) {
     const html = read(page);
     assert.match(html,/href="css\/site\.css"/);
-    for (const [,link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    for (const [,link] of html.matchAll(/(?:href|src|srcset)="([^"]+)"/g)) {
       const url = new URL(link,"https://example.org/uglid/"+page);
       if (url.hostname!=="example.org") continue;
       assert.ok(url.pathname.startsWith("/uglid/"),page+" links outside the project at "+link);

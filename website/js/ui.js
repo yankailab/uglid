@@ -20,6 +20,12 @@ export function sheet(title) {
 }
 
 export function setupPage(title,template) {
+  // <picture> handles missing SVG support. Retry with the PNG if the SVG failed in transit.
+  for (const image of document.querySelectorAll(".wordmark img")) {
+    const fallback = () => image.parentElement.querySelector("source")?.remove();
+    image.addEventListener("error",fallback,{once:true});
+    if (image.complete && !image.naturalWidth) fallback();
+  }
   const panel = $("panel"), menu = document.querySelector(".menu"), nav = $("nav");
   $("close").onclick = () => panel.close();
   panel.onclick = event => { if (event.target === panel) panel.close() };
