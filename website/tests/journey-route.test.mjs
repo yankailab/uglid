@@ -9,7 +9,7 @@ import { create787 } from "../js/hangar/b787.js";
 import { createRepair } from "../js/journey/repair.js";
 import {
   boltPoint, departure, depthAt, duration, itinerary, lat, lon, localToECEF, origin,
-  radians, rangeAt, ray, repairStart, tangent
+  radians, rangeAt, ray, repairStart, socketPoint, tangent
 } from "../js/journey/route.js";
 import { cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
 
@@ -66,7 +66,7 @@ test("The camera traverses every level, clears the hangar door and reaches the b
       if (t===duration) {
         assert.equal(depth,40);
         assert.ok(range<.0014);
-        assert.deepEqual(target,boltPoint(repair.tip));
+        assert.deepEqual(target,socketPoint(repair.tip));
       }
       last={eye,target,depth,yaw,elevation};
     }
@@ -109,15 +109,19 @@ test("The wrist withdraws from the seated stud and clears the six socket corners
   }
 });
 
-test("The last zoom resolves the fastener rim and holds its L40 cell after seating",()=>{
+test("The last zoom resolves the inside socket corner and holds its L40 cell",()=>{
   const repair=createRepair();
   repair.update(10);
   repair.group.updateMatrixWorld(true);
   const bolt=repair.arm.getObjectByName("CA21037-4-8HS");
-  const corner=boltPoint(repair.tip);
+  const corner=socketPoint(repair.tip);
+  // The inner flats meet 0.17 mm below the face at the foot of the bevel.
+  const half=.141*.0254/2;
+  const vertex=bolt.localToWorld(new V(half,-half/Math.sqrt(3),-.00017));
+  assert.ok(corner.distanceTo(vertex)<1e-10);
   const id=fromECEF(...corner.clone().applyMatrix4(localToECEF).toArray(),40).id;
   assert.equal(cellSize(40)*1000,.1220703125);
-  assert.equal(id,"UGLID1-L40-3444616416416576605012722144136245216600");
+  assert.equal(id,"UGLID1-L40-3444616416416576605012722144136244033235");
   let previous=0;
   for (let t=repairStart+10;t<=duration;t+=1/30) {
     repair.update(t-repairStart);
@@ -126,8 +130,13 @@ test("The last zoom resolves the fastener rim and holds its L40 cell after seati
     assert.ok(depth>=previous && depth<=40);
     previous=depth;
     if (t>=duration-1) assert.equal(depth,40);
-    if (depth<36) continue;
+    if (t<=repairStart+10.85) {
+      assert.deepEqual(focus,boltPoint(repair.tip));
+      continue;
+    }
     assert.deepEqual(focus??target,corner);
+    if (depth<36) continue;
+    assert.deepEqual(target,corner);
     const direction=ray(yaw,elevation);
     const eye=target.clone().addScaledVector(direction,rangeAt(depth));
     const [hit]=new Raycaster(eye,direction.negate()).intersectObject(repair.group);
