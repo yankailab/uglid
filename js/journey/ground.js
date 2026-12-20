@@ -51,16 +51,32 @@ export async function createGround() {
   await nextFrame();
   const repair=createRepair();
   const terrainMesh=await terrain.ready;
-  const reliefCells=new Map();
+  const reliefCells=new Map(), stationary=new Map();
+  const panel=repair.fixed.position.clone().applyMatrix4(localToECEF);
   // Three extra rings cover the camera offset from the airport origin.
   // If the worker is unavailable or still busy, draw() samples the mesh.
   if (typeof Worker!=="undefined") {
     const {attributes,index}=terrainMesh.geometry, radius=14;
     try {
       const worker=new Worker(new URL("./terrain-cells.js",import.meta.url),{type:"module"});
-      worker.onmessage=({data:{level,hits}})=>reliefCells.set(level,{hits,radius,focus:origin});
+      worker.onmessage=({data:{level,hits,id,panelRadius}})=>{
+        if (id===undefined) reliefCells.set(level,{hits,radius,focus:origin});
+        else stationary.get(id).set(level,{hits,radius:panelRadius??Infinity,focus:panel});
+      };
       worker.onerror=()=>worker.terminate();
-      worker.postMessage({positions:attributes.position.array,indices:index.array,radius});
+      // Only fixed, indexed meshes are eligible. Moving machines and
+      // the departing aircraft still use the live pose on each frame.
+      function model(object,maxLevel,nearPanel=false) {
+        stationary.set(object.id,new Map());
+        object.updateWorldMatrix(true,true);
+        const parts=object.children.map(({geometry,matrixWorld})=>({
+          positions:geometry.attributes.position.array,indices:geometry.index.array,
+          transform:localToECEF.clone().multiply(matrixWorld).elements
+        }));
+        return {id:object.id,parts,maxLevel,panel:nearPanel ? panel.toArray() : null};
+      }
+      const models=[model(a350,28),model(b787,28,true),model(field.structures,24),model(repair.fixed,28,true)];
+      worker.postMessage({positions:attributes.position.array,indices:index.array,radius,models});
     } catch { /* Embedded browsers may disable workers. */ }
   }
   scene.add(field.group,jet,mro.group,repair.group);
@@ -123,7 +139,7 @@ export async function createGround() {
     if (opacity===0) { grid.clear(); return focus }
     const targets=[];
     const add=(object,moving=false,color=0x3bbdff,strength=1)=>{
-      targets.push({object,moving,color,opacity:strength});
+      targets.push({object,moving,color,opacity:strength,samples:stationary.get(object.id)?.get(level)});
     };
     if (level<=17) targets.push({object:terrainMesh,samples:reliefCells.get(level),color:0x50cbff,opacity:.58});
     if (level>=17 && jet.visible) add(jet,true,0x60ddff,1.25);

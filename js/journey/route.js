@@ -1,4 +1,4 @@
-import { Vector3 as V, Matrix4 } from "../vendor/three/three.module.min.js";
+import { Vector3 as V, Matrix4, MathUtils } from "../vendor/three/three.module.min.js";
 import { wgs84ToECEF } from "../uglid.js";
 import { equator } from "../occlusion.js";
 import { crown } from "./stud.js";
@@ -46,6 +46,20 @@ export function interpolate(keys,t,edgeSlope=0) {
     dt*f*(1-f)*((1-f)*slope(i,j+1)-f*slope(i+1,j+1)));
 }
 
+// Round turns with a uniform cubic B-spline. Sample once in simulation
+// time so both velocity and acceleration stay continuous at the knots.
+// Pad both ends so each segment has all four control points.
+function spline(keys,start,end,step=1) {
+  const n=Math.ceil((end-start)/step);
+  const points=Array.from({length:n+6},(_,i)=>interpolate(keys,start+(i-2)*step));
+  return t=>{
+    const u=clamp((t-start)/step+1,0,n+2), i=Math.floor(u), f=u-i;
+    const a=points[i],b=points[i+1],c=points[i+2],d=points[i+3];
+    const wa=(1-f)**3/6, wc=(1+3*f+3*f*f-3*f**3)/6, wd=f**3/6;
+    return b.map((x,j)=>x+wa*(a[j]-x)+wc*(c[j]-x)+wd*(d[j]-x));
+  };
+}
+
 // Runway roll and rotation about the main gear, then the climb.
 export function departure(t) {
   const dt=t-27;
@@ -61,14 +75,15 @@ export function departure(t) {
 // aft, then pass to starboard of the fin and the port-side tail crane.
 const survey=[
   // seconds, x/y/z in metres, heading from +X (degrees)
-  [30,-148,13,9,-40],[41.5,-135.9,10.3,10.6,-12],
-  [43,-133,9.1,9.3,-16],[47.2,-120.35,9.1,16.4,25],[49.8,-122.8,9,9.8,87],
+  [30,-148,13,9,-40],[41.5,-135.5,8.8,8.5,-12],
+  [43,-133,8.85,9.3,-16],[47.2,-120.35,9.1,16.4,25],[49.8,-122.8,9,9.8,87],
   [53.8,-114.5,11.5,.8,31],[56,-108,9.4,-4.85,12],
   [59,-89,11.6,-5.7,0],[62.6,-53,7,-.3,-10],[64.5,-35,6,2,-15],
   [68,-16.5,4.74,7.6,2],[71.5,-12,8,4.8,53],[78,-17,9,5.2,95],
 ];
+const flight=spline(survey,30,78,1.2);
 export function droneFlight(t) {
-  const [x,y,z,heading]=interpolate(survey,t);
+  const [x,y,z,heading]=flight(t);
   return {position:new V(x,y,z),yaw:heading*radians};
 }
 
@@ -79,26 +94,27 @@ const lens=[
   [2.8,6,73,90],[8.5,7.76,73,90],[9.5,7.76,73,90],
   [10.35,8.6,73,90],[12.65,13.05,73,90],[14,15,73,90],
   [19,depthAt(6000),-7,52],[23.8,depthAt(364),-78,17],
-  [26,depthAt(157),-89,9],[29.5,depthAt(114),-109,4],
-  [33.7,depthAt(108),-59,21],
-  [36.6,depthAt(26),-34,13],[38.7,28,-48,17],
+  [26,depthAt(157),-89,9],[29.5,depthAt(114),-106,5],
+  [33.7,depthAt(89),-61,18],
+  [36.5,depthAt(12.5),-40,14],[37.5,28,-45,16],
   // Keep the half-metre lattice throughout the scanner-to-drone
   // handoff, the wing survey, and the flight into Hangar 02.
-  [45,28,-100,29],[49.8,28,-59,32],[53.8,28,-89,17],
-  [57.8,28,-109,14],[61.8,28,-86,-2],[66.5,28,-71,16],[70.4,28,-53,13],
+  [45,28,-94,28],[49.8,28,-69,28],[53.8,28,-89,17],
+  [57.8,28,-102,14],[61.8,28,-86,2],[66.5,28,-71,16],[71.5,28,-53,13],
   [repairStart+5,depthAt(1.14),-62,16],[repairStart+7,depthAt(.38),-66,16],
   // Frame the whole fastener as the driver clears it and the camera reverses.
   [duration,34,-66,17],
 ];
+const glide=spline(lens,26.5,76.5);
 const anchors=[
   [14,0,0,0],[17.9,-1190,0,-730],[22,-430,6,-600],
-  [29.4,-430,6,-90],[33.7,-121,6,0],
+  [29.5,-127,6,-4],
   // World-space samples of C01's optical head during the fuselage scan.
   [37.3,-137.628,4.987,7.945],[37.7,-137.414,5.111,7.945],
   [38.4,-137.056,5.363,7.945],[39.5,-136.542,5.818,7.945],
   [40.7,-136.065,6.342,7.945],[41.5,-135.804,6.673,7.945],
   [41.85,-135.705,6.806,7.945],[43,-135.6,7,7.945],
-  [68,-12,3.8,11.7],[70.4,-8.9,2.8,12.85],
+  [68,-8.9,2.8,12.85],
 ];
 // Follow a point 80 micrometres inside the crown and locate the
 // stud axis from that same datum.
@@ -112,18 +128,25 @@ export function studFace(tip) {
   return tip.clone().add(faceOffset);
 }
 
+// Ease into the smoothed lens at takeoff. Use the exact projection
+// and framing keys for the globe and the close shot of the fastener.
+function lensAt(t) {
+  const u=MathUtils.smootherstep(t,26.5,29.5)*(1-MathUtils.smootherstep(t,73,76.5));
+  if (u===1) return glide(t);
+  const pose=interpolate(lens,t);
+  return u ? glide(t).map((v,i)=>MathUtils.lerp(pose[i],v,u)) : pose;
+}
+
 export function itinerary(t,tip) {
-  const [depth,bearing,altitude]=interpolate(lens,t);
-  const target=new V(...interpolate(anchors,t));
-  const tracking=blend(t,18.8,23)*(1-blend(t,29.5,33.7));
+  const [depth,bearing,altitude]=lensAt(t);
+  // Blend directly from the drone to the wrist as the robot approaches.
+  const target=tip && t>=68 ? tip.clone() : new V(...interpolate(anchors,t));
+  const tracking=blend(t,18.8,23)*(1-MathUtils.smootherstep(t,29.5,34.65));
   if (tracking) target.lerp(departure(t).position.add(new V(0,5.6,0)),tracking);
-  const follow=blend(t,41.5,43)*(1-blend(t,68,70.4));
+  const follow=MathUtils.smootherstep(t,41.5,43)*(1-MathUtils.smootherstep(t,68,72.1));
   if (follow) target.lerp(droneFlight(t).position,follow);
   const withdrawal=blend(t,repairStart+10,duration);
-  if (tip) {
-    target.lerp(tip,blend(t,repairStart-.6,repairStart+2.1));
-    if (withdrawal) target.lerp(boltPoint(tip),withdrawal);
-  }
+  if (tip && withdrawal) target.lerp(boltPoint(tip),withdrawal);
   // Ease the camera back during the flight without changing the physical
   // size of the half-metre cells. Close in again for the engine repair.
   const pose={depth,target,yaw:bearing*radians,elevation:altitude*radians};
@@ -135,6 +158,6 @@ export function itinerary(t,tip) {
   if (tip && t>=repairStart && withdrawal<1 && depth>28) {
     pose.focus=target.clone().lerp(boltPoint(tip),blend(depth,28,32));
   }
-  if (follow) pose.rangeScale=1+.38*blend(t,41.5,46)*(1-blend(t,66,70.4));
+  if (follow) pose.rangeScale=1+.38*MathUtils.smootherstep(t,41.5,46)*(1-MathUtils.smootherstep(t,66,70.4));
   return pose;
 }
