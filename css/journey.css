@@ -1,9 +1,19 @@
 /* Keep gestures native, including when a touch begins over the globe. */
 #globe { min-height:100dvh }
 #hero-scene { pointer-events:none }
-#hero-scene::before,#hero-scene::after { display:none }
-#hero-overlay,#hero-overlay:active { cursor:auto; touch-action:auto }
-.hero-heading > * { -webkit-text-stroke:0 }
+.hero-heading { display:grid; align-items:center }
+.chapter {
+  grid-area:1/1;
+  visibility:hidden; opacity:0;
+  transition:opacity .32s ease-in, visibility 0s .32s;
+}
+.chapter.active {
+  visibility:visible; opacity:1;
+  transition:opacity .45s ease-out .32s, visibility 0s .32s;
+}
+@media (prefers-reduced-motion:reduce) {
+  .chapter,.chapter.active { transition:none }
+}
 .hero-heading p { color:#e6f1ff }
 .shade {
   position:absolute; inset:0;
@@ -15,7 +25,7 @@
   z-index:1; font-variant-numeric:tabular-nums;
 }
 .scale { display:flex; align-items:center; gap:13px; margin-bottom:10px }
-#hero-level,#hero-size { line-height:1.1; border:0; width:auto; padding:0 }
+#hero-level,#hero-size { line-height:1.1 }
 #hero-level { font-size:clamp(22px,1.8vw,28px); letter-spacing:-.045em; font-weight:650 }
 #hero-size { border-left:1px solid #acd9fa66; padding-left:13px; font-size:clamp(15px,1.12vw,19px); color:white; font-weight:520 }
 #focus-cell { font-size:15px; color:#eaf6ff }
@@ -37,9 +47,9 @@
   #hero { grid-template-rows:auto 1fr auto; min-height:500px }
   .hero-heading { grid-row:1; margin:clamp(22px,5svh,60px) auto 0 }
   .hero-heading > * { max-width: min(91%,440px) }
-  .hero-heading h1 { font-size:clamp(26px,7vw,40px) }
+  .hero-heading :is(h1,h2) { font-size:clamp(26px,7vw,40px) }
   .hero-heading p { font-size:clamp(14px,3.8vw,18px); max-width:min(80%,345px) }
-  body:not(.hero-full) #hero-framing { grid-row:2; inset:0 2.5% }
+  #hero-framing { grid-row:2; inset:0 2.5% }
   .shade { background:linear-gradient(180deg,#01091cef 0%,#00102cb0 16%,transparent 36%,transparent 70%,#010a1ce8 97%) }
   #focus-cell code { font-size:clamp(10px,3vw,14px) }
   #loading:not([hidden]) { left:50%; transform:translateX(-50%) }

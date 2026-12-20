@@ -4,13 +4,23 @@ import { cellSize, fromECEF } from "../uglid.js";
 import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
 import { cycle, returnStart, groundTime, pullback, homeward } from "./warp.js";
-import { flyby, orbitDuration } from "./flyby.js";
+import { descentStart, flyby, orbitDuration } from "./flyby.js";
 import { blend, itinerary, lat, lon, localToECEF, origin, radians } from "./route.js";
 
 const $=id=>document.getElementById(id);
 const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
 const address=$("focus-cell").querySelector("code"), halo=$("hero-halo");
 const heading=document.querySelector(".hero-heading");
+const chapters=heading.querySelectorAll(".chapter");
+let chapter=0;
+function showChapter(t,out) {
+  const next=clock<descentStart || out>=3 ? 0 : t<21 ? 1 : t<41.5 ? 2 : 3;
+  if (next===chapter) return;
+  chapters[chapter].classList.remove("active");
+  chapters[next].classList.add("active");
+  chapter=next;
+}
+
 const mix=(a,b,t)=>a+(b-a)*t;
 const renderer=new T.WebGLRenderer({canvas:$("hero-planet"),alpha:true,antialias:true,powerPreference:"high-performance"});
 renderer.autoClear=false;
@@ -46,6 +56,7 @@ function align(wall=Date.now()) {
 function prepare() {
   loading ??= import("./ground.js").then(module=>module.createGround()).then(world=>{
     ground=world;
+    world.prepare(renderer);
     $("loading").hidden=true;
   }).catch(error=>{
     console.error(error);
@@ -103,7 +114,7 @@ function loop(now) {
   if (document.hidden || !screen) return;
   if (clock>1) prepare();
   const before=clock;
-  if (ground || clock<orbitDuration) clock+=dt;
+  if (ground || clock<descentStart) clock+=dt;
   else $("loading").hidden=false;
   // Aim the return at the next pass while still indoors, so applying
   // refreshed ISS elements cannot snap the camera when the loop wraps.
@@ -116,8 +127,13 @@ function loop(now) {
   renderer.clear();
   const approach=clock<orbitDuration;
   const t=groundTime(clock), out=clock-returnStart;
-  const tip=approach?null:ground?.update(t);
-  const groundPose=approach?null:out>=0?pullback(out,tip):itinerary(t,tip);
+  showChapter(t,out);
+  const tip=clock>=descentStart && ground?.update(t);
+  const groundPose=tip ? out>=0 ? pullback(out,tip) : itinerary(t,tip) : null;
+  const terrain=groundPose && groundPose.depth>8.6 ? {
+    depth:groundPose.depth,
+    render:()=>ground.draw(renderer,screen,groundPose).applyMatrix4(localToECEF)
+  } : null;
   let focus=origin, view, station, replay, depth=groundPose?.depth;
   if (approach || depth<12) {
     const wall=Date.now(),ms=orbit.time(wall);
@@ -129,12 +145,11 @@ function loop(now) {
     const u=blend(clock,2.4,6.5)*(1-blend(out,9.5,12.5)),frame={};
     for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
     if (!u) frame.heading=opening.heading;
-    ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose}));
+    ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose},terrain));
+  } else {
+    focus=terrain.render();
   }
-  if (ground && groundPose && depth>8.6) {
-    focus=ground.draw(renderer,screen,groundPose).applyMatrix4(localToECEF);
-  }
-  indicators(depth,focus,station,replay,view,!approach && depth>8.6 && depth<22.6);
+  indicators(depth,focus,station,replay,view,terrain && terrain.depth<22.6);
 }
 
 // Navigation is independent of the animation. The scene installs no

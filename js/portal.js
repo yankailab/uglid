@@ -2,7 +2,7 @@
 function openExample() {
   const {hash,search}=location;
   if (!["#explorer","#guide-example","#street-scale"].includes(hash)) return false;
-  location.replace("explorer.html"+search+(hash==="#explorer"?"":hash));
+  location.replace("globe.html"+search+(hash==="#explorer"?"":hash));
   return true;
 }
 

@@ -90,10 +90,10 @@ function wingSurvey(machine,offset) {
     // Pause while re-aiming off the wing and crossing the apron.
     const span=Math.abs(head.z);
     target.set(.54*span-7.45,4.1+.11*span,head.z);
-    target.lerp(direction.set(head.x,6,0),blend(t,53.5,55.2));
+    target.lerp(direction.set(head.x,6,0),blend(t,50.5,51.8));
     target.lerp(direction.set(Math.max(head.x,-28-offset.x),4.7,0),blend(t,60,65));
-    const wing=blend(t,44.9,45.7)*(1-blend(t,53.35,53.85));
-    const fuselage=blend(t,54.7,55.2)*(1-blend(t,57.2,58));
+    const wing=blend(t,44.9,45.7)*(1-blend(t,50.2,50.8));
+    const fuselage=blend(t,51.6,52.2)*(1-blend(t,57.2,58));
     const nose=blend(t,65,65.7)*(1-blend(t,68,69));
     unit.intensity=wing+fuselage+nose;
     // Aim the physical gimbal and originate both rays on its lens.

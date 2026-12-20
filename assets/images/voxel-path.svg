@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="280" viewBox="0 0 680 280"
+     role="img" aria-labelledby="title description">
+  <title id="title">From an 8 m cube to a 1 m voxel</title>
+  <desc id="description">The orange point stays fixed. At each split, the bright blue cell contains it. Octants 3, 2 and 5 give the last three digits of the point’s level 27 address.</desc>
+  <style>
+    text { text-anchor:middle; fill:#f8fbff; font:600 25px "Geist Sans",system-ui,sans-serif; letter-spacing:-.6px }
+    .level { fill:#85d7ff; font:600 19px "SFMono-Regular",Consolas,"Liberation Mono",monospace; letter-spacing:1px }
+    .suffix { fill:#a6bfd7; font:500 20px "SFMono-Regular",Consolas,"Liberation Mono",monospace; letter-spacing:1px }
+    tspan { fill:#59d1ff; font-weight:700 }
+  </style>
+  <defs>
+    <linearGradient id="top" x2=".75" y2="1">
+      <stop stop-color="#d2faff" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#38caff" stop-opacity=".94"/>
+    </linearGradient>
+    <linearGradient id="left" x2=".9" y2="1">
+      <stop stop-color="#1abfff" stop-opacity=".94"/>
+      <stop offset="1" stop-color="#008bc8" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="right" x2=".4" y2="1">
+      <stop stop-color="#008bc8" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#034591" stop-opacity=".85"/>
+    </linearGradient>
+    <radialGradient id="bloom">
+      <stop stop-color="#008bc8" stop-opacity=".67"/>
+      <stop offset="1" stop-color="#008bc8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glint">
+      <stop stop-color="#ff8523"/>
+      <stop offset="1" stop-color="#ff8523" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Project a child’s local X, Y and Z axes to (−30,12), (30,12) and (0,−38). -->
+    <path id="lid" d="M0-31 30-19 0-7-30-19Z"/>
+    <path id="west" d="M-30-19 0-7V31L-30 19Z"/>
+    <path id="east" d="M30-19 0-7V31L30 19Z"/>
+    <path id="rim" d="M0-31 30-19V19L0 31-30 19V-19ZM-30-19 0-7 30-19M0-7V31" fill="none" stroke-linejoin="round"/>
+    <path id="back" d="M-30 19 0 7 30 19M0-31V7" fill="none"/>
+    <g id="voxel">
+      <use href="#lid" fill="#77cdff" fill-opacity=".23"/>
+      <use href="#west" fill="#008bc8" fill-opacity=".32"/>
+      <use href="#east" fill="#065fa9" fill-opacity=".25"/>
+      <use href="#rim" stroke="#6cc9ff" stroke-opacity=".81" stroke-width="1.35"/>
+    </g>
+    <g id="active">
+      <circle r="39" fill="url(#bloom)"/>
+      <use href="#lid" fill="url(#top)"/>
+      <use href="#west" fill="url(#left)"/>
+      <use href="#east" fill="url(#right)"/>
+      <use href="#back" stroke="#64dfff" stroke-opacity=".55" stroke-dasharray="3 2"/>
+      <use href="#rim" stroke="#c0f4ff" stroke-width="1.8"/>
+    </g>
+    <g id="marker">
+      <circle r="13" fill="url(#glint)"/>
+      <circle r="5" fill="#ff7d1e" stroke="#fff9e7" stroke-width="2"/>
+    </g>
+    <!-- The two layers are pulled apart just enough to expose the split. -->
+    <g id="split">
+      <circle r="75" fill="url(#bloom)" opacity=".31"/>
+      <use href="#voxel" y="9.6" opacity=".16"/>
+      <use href="#voxel" x="36" y="24" opacity=".56"/>
+      <use href="#voxel" x="-36" y="24" opacity=".56"/>
+      <use href="#voxel" y="38.4"/>
+      <use href="#voxel" y="-38.4" opacity=".72"/>
+      <use href="#voxel" x="36" y="-24"/>
+      <use href="#voxel" x="-36" y="-24"/>
+      <use href="#voxel" y="-9.6"/>
+    </g>
+    <path id="arrow" d="M-9 0H9M3-6 9 0 3 6" stroke="#5dcaff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </defs>
+  <g transform="translate(0 120)">
+    <g transform="translate(76)">
+      <circle r="75" fill="url(#bloom)" opacity=".46"/>
+      <g transform="scale(2)">
+        <use href="#lid" fill="url(#top)" opacity=".32"/>
+        <use href="#west" fill="url(#left)" opacity=".55"/>
+        <use href="#east" fill="url(#right)" opacity=".52"/>
+        <use href="#back" stroke="#64dfff" stroke-opacity=".68" stroke-dasharray="2 2" stroke-width=".6"/>
+        <use href="#rim" stroke="#8ae1ff" stroke-width=".94"/>
+      </g>
+      <!-- The guide point is (1.25, 6.50, 5.75) metres from the L24 minimum corner. -->
+      <use href="#marker" x="39.375" y="-17.375"/>
+      <text y="-95" class="level">L24</text>
+      <text y="111">8 m</text>
+      <text y="140" class="suffix">…44</text>
+    </g>
+    <use href="#arrow" x="164"/>
+    <g transform="translate(252)">
+      <use href="#split"/>
+      <use href="#active" x="36" y="-24"/>
+      <use href="#marker" x="45.375" y="-22.375"/>
+      <text y="-95" class="level">L25</text>
+      <text y="111">4 m</text>
+      <text y="140" class="suffix">…44<tspan>3</tspan></text>
+    </g>
+    <use href="#arrow" x="340"/>
+    <g transform="translate(428)">
+      <use href="#split"/>
+      <use href="#active" x="36" y="24"/>
+      <use href="#marker" x="24.75" y="8.25"/>
+      <text y="-95" class="level">L26</text>
+      <text y="111">2 m</text>
+      <text y="140" class="suffix">…443<tspan>2</tspan></text>
+    </g>
+    <use href="#arrow" x="516"/>
+    <g transform="translate(604)">
+      <use href="#split"/>
+      <use href="#active" x="-36" y="-24"/>
+      <use href="#marker" x="-28.5" y="-36.5"/>
+      <text y="-95" class="level">L27</text>
+      <text y="111">1 m</text>
+      <text y="140" class="suffix">…4432<tspan>5</tspan></text>
+    </g>
+  </g>
+</svg>

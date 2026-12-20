@@ -1,6 +1,6 @@
 import { createWorld } from "./earth.js";
 import { wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
-import { length, resizeCanvas, setIcon, splitAt, watchStars } from "./view.js";
+import { length, setIcon, splitAt } from "./view.js";
 import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
 
 const rad = Math.PI / 180;
@@ -17,15 +17,14 @@ function coordinates({lat,lon},digits=5) {
     Math.abs(lon).toFixed(digits) + "° " + (lon<0 ? "W" : "E");
 }
 
-export function createGlobe(showDetails,copy) {
-  const scene = byId("map"), canvas = byId("markers"), framing = byId("framing");
+export function createGlobe(showDetails,updateMotion) {
+  const scene = byId("map"), canvas = byId("markers");
   // Only allocate the WebGL context once the map is visible or used.
   let globe;
   function world() {
     return globe ??= createWorld(byId("planet"),byId("earth"),() => { dirty = true });
   }
-  const spin = byId("spin"), slider = byId("depth");
-  const back = byId("back-to-point");
+  const slider = byId("depth"), resolution = byId("resolution");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const touch = matchMedia("(pointer: coarse)").matches;
   const fingers = new Map();
@@ -34,15 +33,14 @@ export function createGlobe(showDetails,copy) {
   let xyz = wgs84ToECEF(position.lat,position.lon);
   let split = splitAt(xyz,5);
   let pan = null, zoom = null, fixedScale = null;
-  let ctx,w,h,frame,drag,pinch,transition;
-  let auto = false, playing = false;
-  let visible = false, dirty = true, lastFrame = 0;
+  let ctx,w,h,frame,insetTop,drag,pinch,transition;
+  let auto = !motion.matches, playing = false, showCells = true;
+  let dirty = true;
   let wheel = 0, wheelTime = 0;
 
   function setPan(focus) {
     zoom = null;
     if (!focus) fixedScale = null;
-    if (Boolean(pan) !== Boolean(focus)) back.hidden = !focus;
     pan = focus;
     dirty = true;
   }
@@ -51,9 +49,7 @@ export function createGlobe(showDetails,copy) {
     if (value) setPan(null);
     auto = value;
     dirty = true;
-    spin.title = auto ? "Pause rotation" : "Start rotation";
-    spin.setAttribute("aria-label",spin.title);
-    setIcon(spin,auto ? "pause" : "rotate");
+    updateMotion(auto,auto ? "Pause rotation" : "Start rotation",auto ? "pause" : "rotate");
   }
 
   function pin({x,y}) {
@@ -126,11 +122,10 @@ export function createGlobe(showDetails,copy) {
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
     const panning = !!drag?.pan && drag.moved && fingers.size===1;
-    const view = world().draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale});
+    const view = world().draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale,insetTop,showCells});
     if (zoom) {
       // Keep the final focus as a normal pan after the gesture settles.
       pan = view.focus;
-      if (back.hidden) back.hidden = false;
       if (!transition && !pinch) zoom = null;
     }
     ctx.save();
@@ -156,19 +151,16 @@ export function createGlobe(showDetails,copy) {
 
   function readout() {
     const {level,code,parent} = split;
-    byId("gesture-hint").textContent = (level>=panLevel ? "Drag to pan" : "Drag to rotate")+
-      (touch ? " · Tap to select · Pinch to zoom" : " · Click to select · Scroll to zoom");
-    byId("path-name").textContent = coordinates(position,6);
-    byId("zoom-in").disabled = level===40;
-    byId("zoom-out").disabled = level===1;
+    byId("fact").textContent = (touch?"Tap":"Click")+" to select · Drag to "+(level>=panLevel?"pan":"rotate");
+    byId("selected").querySelector("span").textContent = coordinates(position,6);
+    byId("finer").disabled = level===40;
+    byId("coarser").disabled = level===1;
     slider.style.setProperty("--progress",100*(level-1)/39+"%");
     slider.value = level;
     const size = length(parent.size/2);
-    byId("path-level").textContent = "L"+level;
-    byId("path-size").textContent = size + " per side";
-    byId("expanded-level").textContent = "L"+level+" · "+size+" per side";
-    byId("path-id").textContent = code.id;
-    byId("path-id").title = code.id;
+    resolution.firstElementChild.textContent = "L"+level;
+    resolution.lastElementChild.textContent = size+"/side";
+    byId("address").querySelector("code").textContent = code.id;
     slider.setAttribute("aria-valuetext","Level "+level+", "+size+" per side");
     byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Zoom";
     setIcon(byId("play-path"),playing ? "pause" : "play");
@@ -267,7 +259,8 @@ export function createGlobe(showDetails,copy) {
   }
 
   // Direct links open the appropriate split without scrolling past the menu.
-  function fromHash() {
+  function activate() {
+    setAuto(auto);
     if (location.hash==="#street-scale") {
       levelAt(20,false,{recenter:true});
     } else if (location.hash==="#guide-example") {
@@ -276,12 +269,13 @@ export function createGlobe(showDetails,copy) {
       position = ecefToWGS84(...xyz);
       aim();
       levelAt(25,false);
-    }
+    } else readout();
   }
-  window.addEventListener("hashchange",fromHash);
 
-  byId("copy-id").onclick = () => copy(byId("copy-id"),split.code.id);
-  byId("details").onclick = () => { play(false); showDetails(split,xyz,position) };
+  function showAddress() {
+    play(false);
+    showDetails(split,xyz,position);
+  }
   byId("play-path").onclick = () => play(!playing);
   slider.oninput = () => levelAt(slider.valueAsNumber,false);
   slider.onpointerdown = () => play(false);
@@ -290,38 +284,26 @@ export function createGlobe(showDetails,copy) {
   byId("path-metre").onclick = () => levelAt(27,true,{recenter:true});
   byId("path-leaf").onclick = () => levelAt(40,true,{recenter:true});
 
-  function loop(time) {
-    if (visible && !document.hidden && !document.querySelector("dialog[open]")) {
-      const dt = lastFrame ? clamp(time-lastFrame,0,120) : 0;
-      lastFrame = time;
-      if (pinch?.pending) movePinch();
-      advance(dt);
-      if (auto && !drag) {
-        lon += dt*rad*.0015;
-        dirty = true;
-      }
-      if (dirty) draw();
-    } else {
-      lastFrame = 0;
+  function tick(dt,cells) {
+    if (!frame || byId("panel").open) return;
+    if (showCells!==cells) {
+      showCells = cells;
+      dirty = true;
     }
-    requestAnimationFrame(loop);
+    if (pinch?.pending) movePinch();
+    dt = clamp(dt,0,120);
+    advance(dt);
+    if (auto && !drag) {
+      lon += dt*rad*.0015;
+      dirty = true;
+    }
+    if (dirty) draw();
   }
-  // Fill the entire explorer, but place the optical centre in the clear area
-  // between the panel, toolbar and edges. The expanded view uses the same math.
-  const resize = new ResizeObserver(() => {
+  function resize(screen) {
+    ({ctx,w,h,frame,insetTop} = screen);
     fixedScale = null;
-    const map = scene.getBoundingClientRect(), safe = framing.getBoundingClientRect();
-    w = scene.clientWidth;
-    h = scene.clientHeight;
-    frame = {w:safe.width,h:safe.height,
-      x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
-    ctx = resizeCanvas(canvas,w,h);
     dirty = true;
-  });
-  resize.observe(scene);
-  resize.observe(framing);
-  watchStars(byId("stars"));
-  new IntersectionObserver(entries => { visible = entries[0].isIntersecting }).observe(scene);
+  }
 
   function locationOnCanvas(event) {
     const rect = canvas.getBoundingClientRect();
@@ -446,7 +428,7 @@ export function createGlobe(showDetails,copy) {
     }
   }, {passive:false});
 
-  canvas.onkeydown = event => {
+  function keydown(event) {
     const step = .17;
     if (split.level>=panLevel && !event.shiftKey && event.key.startsWith("Arrow")) {
       event.preventDefault();
@@ -465,10 +447,7 @@ export function createGlobe(showDetails,copy) {
       case "ArrowDown": lat = Math.max(-1.56,lat-step); break;
       case "Home": levelAt(1); event.preventDefault(); return;
       case "End": levelAt(40,true,{recenter:true}); event.preventDefault(); return;
-      case " ": play(!playing); event.preventDefault(); return;
-      case "+": case "=": byId("zoom-in").click(); return;
-      case "-": byId("zoom-out").click(); return;
-      case "Enter": byId("details").click(); return;
+      case " ": if (!event.repeat) play(!playing); event.preventDefault(); return;
       default: return;
     }
     event.preventDefault();
@@ -476,22 +455,21 @@ export function createGlobe(showDetails,copy) {
     setAuto(false);
     setPan(null);
     dirty = true;
-  };
-  spin.onclick = () => setAuto(!auto);
-  byId("zoom-in").onclick = () => levelAt(split.level+1);
-  byId("zoom-out").onclick = () => levelAt(split.level-1);
-  back.onclick = () => {
+  }
+  function toggleMotion() {
+    if (playing) play(false);
+    if (transition?.automatic) { transition = null; readout() }
+    setAuto(!auto);
+  }
+  function focus() {
     levelAt(split.level,true,{recenter:true});
     canvas.focus({preventScroll:true});
-  };
-  byId("recenter").onclick = () => {
-    setAuto(false);
+  }
+  function reset() {
     aim();
     levelAt(5);
-  };
+  }
   aim();
-  setAuto(!motion.matches);
-  readout();
-  fromHash();
-  requestAnimationFrame(loop);
+  return {canvas,activate,resize,tick,keydown,showAddress,toggleMotion,focus,reset,
+    step:delta=>levelAt(split.level+delta)};
 }
