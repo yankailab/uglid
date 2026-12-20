@@ -111,8 +111,8 @@ const anchors=[
   [41.85,-135.705,6.806,7.945],[43,-135.6,7,7.945],
   [68,-12,3.8,11.7],[70.4,-8.9,2.8,12.85],
 ];
-// Midpoint of the bevel on the seated hex head (13.6 mm corner radius).
-// At L40 the spindle axis would put the camera inside the fastener.
+// A point on the flush stud just inside its chamfer. This offset is in
+// the camera datum's frame, independent of the tool's rotation.
 export function boltPoint(tip) {
   return tip.clone().add(new V(-Math.sqrt(.75)*.0133,.00665,.0023));
 }
@@ -138,7 +138,7 @@ export function itinerary(t,tip) {
     pose.panel=blend(depth,28.2,30.25)*(1-blend(depth,30.45,31.85));
   }
   if (tip && t>=repairStart && macro<1 && depth>28) {
-    pose.focus=target.clone().addScaledVector(new V(-.0084,.01455,-.0005),blend(depth,28,32)*(1-macro));
+    pose.focus=target.clone().lerp(boltPoint(tip),blend(depth,28,32));
   }
   if (follow) pose.rangeScale=1+.38*blend(t,41.5,46)*(1-blend(t,66,70.4));
   return pose;

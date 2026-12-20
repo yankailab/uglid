@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { initialOrbit, loadOrbit } from "../orbit.js";
+import { initialOrbit, loadOrbit, orbitProvider } from "../orbit.js";
 import { cellSize, fromECEF } from "../uglid.js";
 import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
@@ -37,13 +37,19 @@ let last, clock=0, previousLevel;
 let visible=true;
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(scene);
 
-// Apply a new set of orbital elements at the start of a pass, where a
-// change of orbit cannot displace the station in a close-up.
+// Let the initial request (including a timeout and a second feed) complete
+// during the approach. The camera, model and grid all use the same state.
+// Stage later refreshes for the return so a close-up never changes orbit.
 function refresh() {
   loadOrbit().then(next=>{
-    if (next.epoch!==orbit.epoch || next.source!==orbit.source) {
-      pending=next;
-      if (clock<2) align();
+    if (next.epoch!==orbit.epoch || next.source!==orbit.source || next.provider!==orbit.provider) {
+      if (clock<6.5) {
+        // Keep the original meridian once the approach has begun unless
+        // we are switching from an old replay to a different pass.
+        const replay=orbit.staleAt(Date.now());
+        orbit=next;
+        if (clock<2 || replay) align();
+      } else pending=next;
     }
   });
 }
@@ -105,7 +111,7 @@ function indicators(depth,focus,station,replay,view,terrain) {
     halo.style.top=view.center.y+"px";
     halo.style.width=halo.style.height=2*view.planetRadius+"px";
   }
-  const credits=terrain?"EOX · Sentinel 2016 · Mapzen":"NASA · CelesTrak";
+  const credits=terrain?"EOX · Sentinel 2016 · Mapzen":"NASA · "+orbitProvider(orbit);
   $("credits").hidden=!view && !terrain;
   if ($("credits").textContent!==credits) $("credits").textContent=credits;
 }

@@ -1,10 +1,15 @@
-// CelesTrak GP data for the ISS (ZARYA), propagated locally with SGP4.
-// https://celestrak.org/NORAD/documentation/gp-data-formats.php
+// ISS (ZARYA) orbital elements, propagated locally with SGP4.
 import { json2satrec, sgp4, gstime, eciToEcf } from "./vendor/satellite/satellite.min.js";
 
-const url = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON";
+const celestrak = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON";
+const wheretheiss = "https://api.wheretheiss.at/v1/satellites/25544/tles";
 const cacheKey = "uglid.iss.gp.v1";
 const hour = 3_600_000;
+const maxAge = 72 * hour;
+
+export function orbitProvider(orbit) {
+  return orbit.provider === "wheretheiss" ? "Where the ISS at?" : "CelesTrak";
+}
 
 // Offline fallback from the same CelesTrak endpoint, retrieved 2026-12-18 UTC.
 const snapshot = {
@@ -24,6 +29,44 @@ function epochOf(record) {
   const whole = Date.parse(match[1] + "Z");
   if (!Number.isFinite(whole) || new Date(whole).toISOString().slice(0,19) !== match[1]) return NaN;
   return whole + Number("0." + (match[2] || "0")) * 1000;
+}
+
+// Where the ISS at? returns two fixed-width lines. Check both checksums and
+// convert to the same orbital elements as the primary feed, keeping one SGP4 path.
+// https://wheretheiss.at/w/developer · https://celestrak.org/NORAD/documentation/tle-fmt.php
+function validLine(line, prefix) {
+  if (typeof line !== "string" || line.length !== 69 || !line.startsWith(prefix)) return false;
+  let sum = 0;
+  for (const c of line.slice(0,68)) sum += c === "-" ? 1 : Number(c) || 0;
+  return String(sum % 10) === line[68];
+}
+
+function fromTLE(data) {
+  const {id, line1, line2} = data ?? {};
+  if ((id !== "25544" && id !== 25544) || !validLine(line1,"1 25544U 98067A   ") ||
+      !validLine(line2,"2 25544 ")) return null;
+  const date = /^(\d{2})(\d{3})\.(\d{8})$/.exec(line1.slice(18,32));
+  if (!date) return null;
+  const year = Number(date[1]) + (Number(date[1]) < 57 ? 2000 : 1900);
+  const micros = Number(date[3]) * 864; // Each unit is 10⁻⁸ of a UTC day.
+  const epoch = new Date(Date.UTC(year,0,Number(date[2]),0,0,0,Math.floor(micros / 1000)));
+  if (epoch.getUTCFullYear() !== year) return null;
+
+  // TLE mantissas have an implied decimal point and signed one-digit exponent.
+  const exponent = field => /^[ +\-]\d{5}[+\-]\d$/.test(field) ?
+    Number(field[0] + "." + field.slice(1,6) + "e" + field.slice(6)) : NaN;
+  const angle = field => /^ *\d{1,3}\.\d{4}$/.test(field) ? Number(field) : NaN;
+  if (!/^[ +\-]\.\d{8}$/.test(line1.slice(33,43)) || !/^\d{7}$/.test(line2.slice(26,33)) ||
+      !/^\d{2}\.\d{8}$/.test(line2.slice(52,63))) return null;
+  return {
+    OBJECT_ID:"1998-067A", NORAD_CAT_ID:25544,
+    EPOCH:epoch.toISOString().slice(0,-1) + String(micros % 1000).padStart(3,"0"),
+    MEAN_MOTION_DOT:Number(line1.slice(33,43)), MEAN_MOTION_DDOT:exponent(line1.slice(44,52)),
+    BSTAR:exponent(line1.slice(53,61)), INCLINATION:angle(line2.slice(8,16)),
+    RA_OF_ASC_NODE:angle(line2.slice(17,25)), ECCENTRICITY:Number("0." + line2.slice(26,33)),
+    ARG_OF_PERICENTER:angle(line2.slice(34,42)), MEAN_ANOMALY:angle(line2.slice(43,51)),
+    MEAN_MOTION:Number(line2.slice(52,63))
+  };
 }
 
 // Discard non-ISS records, error pages, corrupted storage and implausible elements.
@@ -47,52 +90,65 @@ function readCache() {
   } catch { return pageCache }
 }
 
-function available(cached,now) {
-  let best = {record:snapshot, source:"snapshot"};
-  if (cached && (!valid(snapshot,now) || epochOf(cached) >= epochOf(snapshot))) {
-    best = {record:cached, source:"cache"};
+function available(cache,now) {
+  const record = cache?.record;
+  if (valid(record,now) && (!valid(snapshot,now) || epochOf(record) >= epochOf(snapshot))) {
+    const provider = cache.provider === "wheretheiss" ? "wheretheiss" : "celestrak";
+    return {record, source:"cache", provider};
   }
-  return best;
+  return {record:snapshot, source:"snapshot", provider:"celestrak"};
 }
 
 // Show the last valid orbit immediately, even while the network is pending.
 export function initialOrbit(now = Date.now()) {
-  const record = readCache()?.record;
-  return orbitFor(available(valid(record,now) ? record : null,now),now);
+  return orbitFor(available(readCache(),now),now);
+}
+
+async function request(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(url, {signal:controller.signal, referrerPolicy:"no-referrer"});
+    return response.ok ? await response.json() : null;
+  } catch { return null }
+  finally { clearTimeout(timer) }
 }
 
 async function elements(now) {
   const cache = readCache();
-  const cached = valid(cache?.record, now) ? cache.record : null;
-  let best = available(cached,now);
-  // CelesTrak asks clients to fetch at most once per two hours. Cache the
-  // elements and the time of the last response, including rate-limit replies.
-  if ((cached || cache?.record === null) && Number.isFinite(cache.checked)) {
-    const age = now - cache.checked;
-    if (age >= 0 && age < 2 * hour) return best;
-  }
+  let best = available(cache,now);
+  const usable = record => valid(record,now) && now - epochOf(record) <= maxAge &&
+    (!valid(best.record,now) || epochOf(record) >= epochOf(best.record));
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
-  try {
-    const response = await fetch(url, {signal:controller.signal, referrerPolicy:"no-referrer"});
-    const data = response.ok ? await response.json().catch(() => null) : null;
-    if (Array.isArray(data) && data.length === 1 && valid(data[0], now) &&
-        (!valid(best.record, now) || epochOf(data[0]) >= epochOf(best.record))) {
-      best = {record:data[0], source:"celestrak"};
-    }
-    pageCache = {checked:now, record:best.source === "snapshot" ? null : best.record};
-    localStorage.setItem(cacheKey, JSON.stringify(pageCache));
-  } catch { /* An outage or timeout should not disable the globe. */ }
-  finally { clearTimeout(timer) }
+  // Respect CelesTrak's two-hour interval even after a 403. A previous failure
+  // or an expired cache can still try the second provider without hitting it again.
+  const recent = ms => Number.isFinite(ms) && now >= ms && now - ms < 2 * hour;
+  const checkPrimary = !recent(cache?.checked);
+  if (!checkPrimary && (recent(cache.fallbackChecked) ||
+      (best.source === "cache" && usable(best.record)))) return best;
+
+  const gp = checkPrimary ? await request(celestrak) : null;
+  if (Array.isArray(gp) && gp.length === 1 && usable(gp[0])) {
+    best = {record:gp[0], source:"celestrak", provider:"celestrak"};
+  } else {
+    const record = fromTLE(await request(wheretheiss));
+    if (usable(record)) best = {record, source:"wheretheiss", provider:"wheretheiss"};
+  }
+  pageCache = {
+    checked:checkPrimary ? now : cache.checked,
+    fallbackChecked:best.source === "celestrak" ? undefined : now,
+    record:best.source === "snapshot" ? null : best.record, provider:best.provider
+  };
+  try { localStorage.setItem(cacheKey, JSON.stringify(pageCache)) }
+  catch { /* Reuse pageCache when storage is blocked. */ }
   return best;
 }
 
-function orbitFor({record, source}, now) {
+function orbitFor({record, source, provider}, now) {
   const sat = json2satrec(record);
   const epoch = epochOf(record);
   const period = 86400 / record.MEAN_MOTION; // seconds
-  const staleAt = ms => Math.abs(ms - epoch) > 72 * hour;
+  const staleAt = ms => Math.abs(ms - epoch) > maxAge;
 
   // Convert wall time once before calling at() or trajectory(). Old elements
   // animate a labelled example near their epoch, never a distant prediction.
@@ -123,7 +179,7 @@ function orbitFor({record, source}, now) {
     return Array.from({length:361}, (_,i) => at(ms + (i - 180) * step).xyz);
   }
 
-  return {epoch, source, staleAt, period, time, at, trajectory};
+  return {epoch, source, provider, staleAt, period, time, at, trajectory};
 }
 
 let pending;

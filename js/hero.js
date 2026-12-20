@@ -1,5 +1,5 @@
 import { createFlightScene } from "./flight-scene.js";
-import { initialOrbit, loadOrbit } from "./orbit.js";
+import { initialOrbit, loadOrbit, orbitProvider } from "./orbit.js";
 import { cellSize, ecefToWGS84, fromECEF } from "./uglid.js";
 import { splitAt } from "./view.js";
 
@@ -7,9 +7,6 @@ const $ = id => document.getElementById(id);
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
 const rad = Math.PI/180;
 const minLevel = 5, maxLevel = 23;
-const sources = {
-  celestrak:"CelesTrak estimate", cache:"Cached CelesTrak estimate", snapshot:"Saved CelesTrak estimate"
-};
 
 // Moving the camera west turns the globe counterclockwise about +Z.
 export function spinLongitude(lon,elapsedMs) {
@@ -20,7 +17,7 @@ export function createHero(showDetails,motion) {
   let orbit = initialOrbit(), paused;
   function refresh() {
     loadOrbit().then(next=>{
-      if (next.epoch!==orbit.epoch || next.source!==orbit.source) orbit = next;
+      if (next.epoch!==orbit.epoch || next.source!==orbit.source || next.provider!==orbit.provider) orbit = next;
     });
   }
   refresh();
@@ -104,8 +101,9 @@ export function createHero(showDetails,motion) {
     const {xyz,velocity,speed} = elements.at(ms);
     const result = drawFlight(screen,{depth,angles,orbit:elements,ms,xyz,velocity,showCells});
     const level = result.view.level, replay = elements.staleAt(now);
-    const source = replay?"Orbit replay":sources[elements.source];
-    sample = {time:now,orbit:elements,ms,source,epoch:elements.epoch,xyz,level,speed,cells:result.cells};
+    const source = replay ? "Orbit replay" : elements.source === "cache" ? "Cached orbit estimate"
+      : elements.source === "snapshot" ? "Saved orbit estimate" : "Orbit estimate";
+    sample = {time:now,orbit:elements,ms,source,provider:orbitProvider(elements),epoch:elements.epoch,xyz,level,speed,cells:result.cells};
     indicators(result,fromECEF(...xyz,level).id,replay);
   }
 

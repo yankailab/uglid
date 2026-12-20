@@ -1,11 +1,13 @@
 // An articulated repair head at the port GEnx cowling. Local +Z points
 // outward along the insertion axis. All dimensions, even threads, are metres.
 import * as T from "../vendor/three/three.module.min.js";
+import { boltPoint } from "./route.js";
+import { crown, driver, grommet, lead, seatRadius, stud, studHead } from "./stud.js";
 
 const pi=Math.PI, turn=2*pi;
-const brass=0xf6ad38, ochre=0xbb6f15, orange=0xff8817, yellow=0xffbb24;
+const orange=0xff8817, yellow=0xffbb24;
 const ink=0x091625, tire=0x192334, steel=0x44576a, iron=0x233343, blue=0x007fb9;
-const satin=0x8ea7b9, silver=0xc3d4df, white=0xf2faff, led=0x46e5ff;
+const satin=0x8ea7b9, silver=0xc3d4df, led=0x46e5ff;
 const V=T.Vector3;
 const origin=new V(-8.94,2.65,11.8191);
 const finish=new T.MeshStandardMaterial({vertexColors:true,roughness:.41,metalness:.2,side:T.DoubleSide});
@@ -15,7 +17,14 @@ const illuminated=new T.MeshBasicMaterial({vertexColors:true});
 // features to avoid losing their precision at the aircraft's position.
 function part(parent,name,build,material=finish) {
   const p=[], normals=[], colors=[], idx=[], v=new V(), color=new T.Color();
+  let transform;
+  function place(position,rotation,build) {
+    transform=new T.Matrix4().makeRotationFromQuaternion(rotation).setPosition(position);
+    build();
+    transform=null;
+  }
   function add(g,c) {
+    if (transform) g.applyMatrix4(transform);
     const {position,normal}=g.attributes, start=p.length/3;
     color.setHex(c);
     for(let i=0;i<position.count;i++) {
@@ -58,7 +67,7 @@ function part(parent,name,build,material=finish) {
   function radial(a,r,z,w,h,d,c) {
     box(r*Math.cos(a),r*Math.sin(a),z,w,h,d,c,a);
   }
-  build({box,pin,profile,collar,radial,add});
+  build({box,pin,profile,collar,radial,add,place});
   const geometry=new T.BufferGeometry();
   for(const [key,values] of Object.entries({position:p,normal:normals,color:colors}))
     geometry.setAttribute(key,new T.Float32BufferAttribute(values,3));
@@ -70,11 +79,16 @@ function part(parent,name,build,material=finish) {
   return mesh;
 }
 
-// The tool origin is the open fastener hole in the lower right corner.
-// The cover follows the two radii of the 787 fan case, with a flat seat
-// under the washer and an open bore all the way through to the cowling.
-const coverDepth=.009;
-function panel({add}) {
+// Register the new hardware against the existing camera datum. Its fixed
+// L40 point falls just inside the crown of the stud. Only the fixture moves.
+const datum=.013;
+const axis=boltPoint(new V(0,0,datum));
+const coverDepth=axis.z;
+axis.z=0;
+axis.setLength(axis.length()-(crown-.00008));
+
+function panel(tools) {
+  const {add,place}=tools;
   const skin=(x,y)=>{
     const r=x<-.08 ? 1.91+.06*(x+.08)/.79 : 1.91-.007*(x+.08)/.63;
     return (Math.sqrt(r*r-y*y)-1.9091)*T.MathUtils.smoothstep(Math.hypot(x,y),.017,.034);
@@ -82,52 +96,59 @@ function panel({add}) {
   const normal=(x,y)=>new V(skin(x-.001,y)-skin(x+.001,y),
     skin(x,y-.001)-skin(x,y+.001),.002).normalize();
   const w=.42,h=.25,margin=.034,corner=.022;
-  const rim=new T.Path(), n=240;
-  for(const [i,x,y] of [[0,0,h],[1,-w,h],[2,-w,0],[3,0,0]]) {
-    rim.absarc(x+(x?-1:1)*(margin-corner),y+(y?1:-1)*(margin-corner),
-      corner,i*pi/2,(i+1)*pi/2);
-  }
-  rim.closePath();
-  const edge=rim.getSpacedPoints(n).reverse();
-  // Sweep from the outside edge to the circular opening. Subdivisions
-  // along each ray keep the plate flush with the curved engine skin.
-  function strip(steps,color,sample,smooth=false) {
-    const g=new T.PlaneGeometry(1,1,n,steps);
-    for(let i=0;i<=n;i++) {
-      const {x,y}=edge[i],r=Math.hypot(x,y);
-      for(let j=0;j<=steps;j++) {
-        const [radius,z]=sample(r,j/steps);
-        const a=x*radius/r,b=y*radius/r;
-        const index=j*(n+1)+i;
-        g.attributes.position.setXYZ(index,a,b,skin(a,b)+z);
-        if(smooth) normal(a,b).toArray(g.attributes.normal.array,index*3);
-      }
-    }
-    if(!smooth) g.computeVertexNormals();
-    add(g,color);
-  }
-  strip(1,iron,(r,t)=>[r,coverDepth-t*(coverDepth+.003)]);
-  strip(16,satin,(r,t)=>[.0095+(r-.0095)*(1-t)**2,coverDepth],true);
-  strip(1,silver,(_,t)=>[.0095-.0012*t,coverDepth-.0012*t]);
-  strip(1,ink,(_,t)=>[.0083,coverDepth-.0012-.011*t]);
+  const minX=-w-margin,maxX=margin,minY=-margin,maxY=h+margin;
+  const xs=[minX,-5*w/6,-w/2,-w/6,maxX],ys=[minY,h/4,3*h/4,maxY];
+  const up=new V(0,0,1);
 
-  // Match the carried hex bolt, tilting each installed head to the local
-  // surface normal. Only the corner on the robot's axis is left empty.
-  function installed(x,y) {
-    if(x===0 && y===0) return;
-    const axis=normal(x,y);
-    const rotation=new T.Quaternion().setFromUnitVectors(new V(0,0,1),axis);
-    function cap(lo,hi,r0,r1,color,sides) {
-      const p=new V(x,y,skin(x,y)+coverDepth).addScaledVector(axis,(lo+hi)/2);
-      const g=new T.CylinderGeometry(r1,r0,hi-lo,sides);
-      add(g.rotateX(pi/2).applyQuaternion(rotation).translate(p.x,p.y,p.z),color);
+  // Split the curved skin between neighbouring fasteners. Each patch
+  // runs from its rectangular boundary to a true, locally normal bore.
+  for(let col=0;col<4;col++) for(let row=0;row<3;row++) {
+    const x=(col-3)*w/3,y=row*h/2;
+    const center=new V(x,y,skin(x,y)+coverDepth),dir=normal(x,y);
+    const rot=new T.Quaternion().setFromUnitVectors(up,dir);
+    const hole=row!==1 || col===0 || col===3;
+    const active=col===3 && row===0;
+    const n=48,steps=6;
+    const edges=[[xs[col],ys[row]],[xs[col],ys[row+1]],
+      [xs[col+1],ys[row+1]],[xs[col+1],ys[row]]];
+    const patch=new T.PlaneGeometry(1,1,n,steps);
+    for(let side=0;side<4;side++) {
+      const [x0,y0]=edges[side],[x1,y1]=edges[(side+1)%4];
+      const outer=x0===x1 ? x0===minX || x0===maxX : y0===minY || y0===maxY;
+      const wall=outer && new T.PlaneGeometry(1,1,n/4,1);
+      for(let i=0;i<=n/4;i++) {
+        const f=4*i/n, index=side*n/4+i;
+        let u=x0+(x1-x0)*f,v=y0+(y1-y0)*f;
+        const a=T.MathUtils.clamp(u,minX+corner,maxX-corner);
+        const b=T.MathUtils.clamp(v,minY+corner,maxY-corner);
+        const r=Math.hypot(u-a,v-b);
+        if (r>corner) {
+          u=a+(u-a)*corner/r;
+          v=b+(v-b)*corner/r;
+        }
+        if (wall) {
+          wall.attributes.position.setXYZ(i,u,v,skin(u,v)+coverDepth);
+          wall.attributes.position.setXYZ(i+n/4+1,u,v,skin(u,v)-.003);
+        }
+        const theta=-3*pi/4-turn*index/n;
+        const rim=new V(Math.cos(theta),Math.sin(theta),0)
+          .multiplyScalar(hole?seatRadius:0).applyQuaternion(rot).add(center);
+        for(let j=0;j<=steps;j++) {
+          const t=(1-j/steps)**2,k=j*(n+1)+index;
+          const px=rim.x+(u-rim.x)*t,py=rim.y+(v-rim.y)*t;
+          const z=j===steps && hole ? rim.z-.00025 : skin(px,py)+coverDepth;
+          patch.attributes.position.setXYZ(k,px,py,z);
+          normal(px,py).toArray(patch.attributes.normal.array,k*3);
+        }
+      }
+      if (wall) { wall.computeVertexNormals(); add(wall,iron) }
     }
-    cap(-.001,.006,.0168,.0168,brass,24);
-    cap(.006,.015,.0136,.0136,iron,6);
-    cap(.015,.016,.0136,.0126,steel,6);
+    add(patch,satin);
+    if (hole) place(center,rot,()=>{
+      grommet(tools,active?144:n);
+      if (!active) studHead(tools,n);
+    });
   }
-  for(const y of [0,h]) for(let i=0;i<=3;i++) installed(-w*i/3,y);
-  for(const x of [-w,0]) installed(x,h/2);
 }
 
 function platform({box,pin}) {
@@ -224,50 +245,8 @@ function spindle({collar,box,pin,profile}) {
   pin([0,.115,.191],[0,.115,.186],.020,led,24);
 }
 
-// The socket jaws and replaceable bolt turn together. A true helical ridge
-// advances by one 2.25 mm pitch per revolution instead of sliding through it.
-function fastener({pin,box,collar,profile,radial,add}) {
-  const pitch=.00225;
-  collar(-.0255,-.003,.00685,satin,0,40);
-  profile([[.0059,-.0265],[.00685,-.0255]],white);
-  collar(-.0266,-.0265,.0059,satin);
-  const ridge=new T.PlaneGeometry(1,1,9*40,3), verts=ridge.attributes.position;
-  for(let i=0;i<verts.count;i++) {
-    const turns=(i%361)/40,j=Math.floor(i/361);
-    const radius=j===1||j===2 ? .008 : .00684;
-    verts.setXYZ(i,radius*Math.cos(turns*turn),radius*Math.sin(turns*turn),
-      -.025+pitch*turns+[0,.00083,.00105,.00186][j]);
-  }
-  ridge.computeVertexNormals();
-  add(ridge,brass);
-  collar(-.004,-.003,.014,iron);
-  profile([[.007,-.00298],[.016,-.00298],[.0168,-.0022],[.0168,.0012],
-    [.016,.002],[.0065,.002]],brass,56);
-  for(let i=0;i<60;i++) radial(i*turn/60,.01678,-.0005,.00018,.00038,.0029,ochre);
-  profile([[.013,.002],[.0136,.0026],[.0136,.0109],[.0128,.0117],[.004,.0117]],silver,6);
-  collar(.0117,.0121,.005,ink,0,6);
-  collar(.012,.021,.008,steel);
-  // Two parallel jaws on opposing hexagon flats leave a full sightline
-  // to the fastener. A high-visibility index mark turns with the socket.
-  for(const s of [-1,1]) {
-    box(s*.01478,0,.0079,.006,.0098,.008,satin);
-    box(s*.0156,0,.015,.0073,.011,.008,iron);
-    box(s*.0186,0,.025,.01,.014,.014,steel);
-    box(s*.0199,0,.031,.0105,.015,.005,brass);
-    for(let j=0;j<3;j++) box(s*.018,0,.0055+j*.002,.001,.0097,.0005,steel);
-    pin([s*.0186,-.008,.024],[s*.0186,.008,.024],.003,silver,6);
-  }
-  collar(.032,.035,.025,satin);
-  profile([[.025,.035],[.028,.038],[.028,.05],[.025,.053],[.025,.064]],steel,48);
-  for(let i=0;i<64;i++) radial(i*turn/64,.028,.044,.0009,.001,.011,i%8===0?silver:ink);
-  collar(.053,.055,.026,brass);
-  collar(.058,.061,.026,silver);
-  box(.0198,0,.014,.0018,.004,.006,orange);
-}
-
-// Resolve the fine tool marks on the washer and the milled hex flats
-// only at macro range. Anchor them to the part and filter each pitch
-// against the pixel footprint so the rotating bolt cannot shimmer.
+// Filter the turning marks against the pixel footprint so that motion
+// and zoom do not turn fine machining into a repeating screen pattern.
 function machinedFinish() {
   const metal=finish.clone();
   metal.onBeforeCompile=shader=>{
@@ -280,20 +259,12 @@ function machinedFinish() {
         return fade * sin(6.2831853 * turns);
       }
     `+shader.fragmentShader.replace("#include <opaque_fragment>",`
-      // The washer is turned concentrically. The flats carry parallel
-      // marks, with a narrow polished edge where the bevel meets them.
       float r = length(localMM.xy);
-      float z = localMM.z;
-      float track = z < 2.001 ? r : z;
-      float grain = .08 * machining(track * 26.) + .06 * machining(track * 91.)
-                  + .04 * machining(track * 133.);
       float detail = 1. - smoothstep(.008,.04,length(fwidth(localMM)));
-      vec2 p = abs(localMM.xy);
-      float edge = max(p.x, dot(p,vec2(.5,.8660254)));
-      float seam = z < 2.001 ? abs(edge - 11.25833) : z - 2.;
-      float contact = 1. - .68 * exp(-max(0.,seam) * 9.);
-      float polish = .28 * exp(-abs(z-2.6) * 62.);
-      outgoingLight *= mix(1.,contact * (.95 + grain + polish),detail);
+      float grain = .10 * machining(r * 26.) + .05 * machining(r * 91.)
+                  + .04 * machining(r * 133.);
+      float polish = .3 * exp(-abs(r-4.8) * 40.);
+      outgoingLight *= mix(1.,.96 + grain + polish,detail);
       #include <opaque_fragment>
     `);
   };
@@ -308,7 +279,7 @@ export function createRepair() {
   group.add(fixed,arm);
   fixed.position.copy(origin);
   arm.position.copy(origin);
-  part(fixed,"Cowling access panel",panel);
+  part(fixed,"Cowling access panel",panel).position.copy(axis);
   const shoulder=new V(1.17,-1.54,3.03);
   part(fixed,"Robot cart",platform).position.set(shoulder.x,-origin.y,shoulder.z);
   const a=1.92,b=1.72;
@@ -319,7 +290,8 @@ export function createRepair() {
   wrist.name="Repair tool";
   arm.add(wrist);
   part(wrist,"Spindle",spindle);
-  const bolt=part(wrist,"Fastener and jaws",fastener,machinedFinish());
+  const bolt=part(wrist,"CA21037-4-8HS",stud,machinedFinish());
+  const bit=part(wrist,"Hex driver",driver);
   part(wrist,"Tool work lights",({collar})=>{
     collar(.158,.164,.0745,led);
     collar(.084,.087,.039,led);
@@ -330,11 +302,15 @@ export function createRepair() {
     const phase=((seconds%22)+22)%22;
     const t=Math.min(phase,22-phase);
     const approach=1-ease(t,0,3), spin=ease(t,7,10);
-    // At full insertion the underside of the washer sits on the sheet.
-    const z=coverDepth+.004+.0225*(1-spin)+.60*approach+.165*(1-ease(t,2.6,6.85))+.035*(1-ease(t,5.6,7));
+    const remaining=.0225*(1-spin);
+    const z=datum+remaining+.60*approach+.165*(1-ease(t,2.6,6.85))+.035*(1-ease(t,5.6,7));
     wrist.position.set(.48*approach,-.21*approach,z);
-    bolt.rotation.z=-turn*10*spin;
     tip.copy(origin).add(wrist.position);
+    wrist.position.add(axis);
+    wrist.position.z+=coverDepth-datum;
+    // Slide the pilot through the clearance bore before the two-start
+    // thread engages the receptacle. Each turn advances two pitches.
+    bit.rotation.z=bolt.rotation.z=-turn*Math.max(0,8-remaining/lead);
     // Two-link inverse kinematics. Keep the upper elbow on the high side
     // of the line from the robot shoulder to the end of the spindle.
     delta.copy(wrist.position);
