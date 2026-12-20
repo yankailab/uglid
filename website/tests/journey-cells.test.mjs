@@ -79,6 +79,36 @@ test("Precomputed terrain cells reproduce the live mesh and fall back outside th
   assert.equal(moved.count,expected);
 });
 
+test("Fixed mesh cells from the worker match live geometry through the repair zoom",async()=>{
+  const shape=new T.BoxGeometry(5.2,.06,1.7);
+  const positions=shape.attributes.position.array, indices=shape.index.array;
+  const part={positions,indices,transform:transform.elements};
+  const centre=new V().setFromMatrixPosition(transform);
+  const models=[{id:1,parts:[part],maxLevel:28,panel:centre.toArray()}];
+  const cache=new Map();
+  // Emulate a worker transfer so that every posted buffer is detached.
+  const previous=globalThis.self;
+  globalThis.self={close(){},postMessage(message,transfer){
+    const {id,level,hits,panelRadius}=structuredClone(message,{transfer});
+    if (id===1) cache.set(level,{hits,radius:panelRadius??Infinity,focus:centre});
+  }};
+  try {
+    await import("../js/journey/terrain-cells.js");
+    self.onmessage({data:{positions,indices,radius:14,models}});
+  } finally {
+    if (previous===undefined) delete globalThis.self;
+    else globalThis.self=previous;
+  }
+  const cached=createCells(transform), live=createCells(transform), object=new T.Mesh(shape);
+  for (let level=17;level<=34;level++) {
+    const samples=cache.get(level);
+    const args={level,radius:15,focus:new V(2*cellSize(level),0,0)};
+    assert.ok(samples.radius>=17);
+    assert.equal(cached.draw({...args,targets:[{object,samples}]}).count,
+      live.draw({...args,targets:[{object}]}).count,"Cell coverage at L"+level);
+  }
+});
+
 test("A small model fully inside one coarse cell still respects empty draw ranges",()=>{
   const grid=createCells(new T.Matrix4());
   const model=new T.Mesh(new T.BoxGeometry(2,4,10));

@@ -11,14 +11,14 @@ const repair=createRepair();
 repair.update(10);
 const {tip}=repair;
 
-test("The globe stays at L6 for half a second before the camera moves toward the ISS",()=>{
+test("The globe stays at L6 for one second before the camera moves toward the ISS",()=>{
   const position=new V(6778000,0,0), velocity=new V(0,7600,0);
   const pose=s=>flyby(journeyAt(s).clock,position,velocity,lon,lat);
-  for (const s of [0,.25,.5]) {
+  for (const s of [0,.5,.99,1]) {
     assert.equal(pose(s).depth,6);
     assert.equal(pose(s).target.length(),0);
   }
-  const moving=pose(.5+1/60);
+  const moving=pose(1+1/60);
   assert.ok(moving.depth>6 && moving.target.length()>0);
 });
 
@@ -65,7 +65,7 @@ test("The camera and aircraft use the same smooth clock through the loop",()=>{
   const fps=60;
   // Check for a continuous speed at the loop seam, zoom onset and reversal.
   const dt=1e-5;
-  for (const s of [0,.5,returnStart]) {
+  for (const s of [0,1,returnStart]) {
     const end=s===0 ? cycle : s;
     const incoming=(journeyAt(end).t-journeyAt(end-dt).t)/dt;
     const outgoing=(journeyAt(s+dt).t-journeyAt(s).t)/dt;
@@ -77,9 +77,8 @@ test("The camera and aircraft use the same smooth clock through the loop",()=>{
     const current=journeyAt(frame/fps);
     const rate=(current.t-previous.t)*fps;
     assert.ok(rate>0 && rate<2.5);
-    // The first speed comparison after 0.5 s still includes the opening
-    // spin, which covers the same angle in the same half second.
-    const maxChange=frame<=fps/2+1 ? .19 : .01;
+    // The first comparison after one second still includes the opening spin.
+    const maxChange=frame<=fps+1 ? .025 : .01;
     assert.ok(Math.abs(rate-speed)<maxChange,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
@@ -88,6 +87,32 @@ test("The camera and aircraft use the same smooth clock through the loop",()=>{
     }
     speed=rate;
     previous=current;
+  }
+});
+
+test("Camera acceleration stays bounded from liftoff to the moving repair tool",()=>{
+  const robot=createRepair(), fps=120;
+  let previous, velocity;
+  for (let frame=32*fps;frame<returnStart*fps;frame++) {
+    const {t}=journeyAt(frame/fps);
+    if (t<27) continue;
+    robot.update(t-repairStart);
+    const {target,depth,rangeScale=1,yaw,elevation}=itinerary(t,robot.tip);
+    const range=rangeAt(depth)*rangeScale;
+    const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
+    const angles=new V(yaw,elevation,0);
+    if (previous) {
+      const linear=eye.clone().sub(previous.eye).multiplyScalar(fps);
+      const angular=angles.clone().sub(previous.angles).multiplyScalar(fps);
+      if (velocity) {
+        // Normalise by lens range so the same limit applies at the runway
+        // and at the screw. Check turning separately from translation.
+        assert.ok(linear.distanceTo(velocity.linear)*fps/range<1.8,"Camera jolt at "+t);
+        assert.ok(angular.distanceTo(velocity.angular)*fps<16*radians,"Abrupt turn at "+t);
+      }
+      velocity={linear,angular};
+    }
+    previous={eye,angles};
   }
 });
 

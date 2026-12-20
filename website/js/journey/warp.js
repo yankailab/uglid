@@ -13,7 +13,7 @@ export const descent=descentCue/playbackRate, returnStart=returnCue/playbackRate
 // the lens, moving subjects and their cells together. The ISS uses wall time.
 const offset=orbitDuration-airportEntry;
 const timing=[
-  [0,-offset],[.5*playbackRate,zoomStart-offset], // keep the half-second opening
+  [0,-offset],[playbackRate,zoomStart-offset],   // one real second at L6
   [6,17.5-offset],[8.25,21-offset],             // L23 flyby
   [descentCue,descentStart-offset],[11,airportEntry],
   [14,23],[17.3,29.5],                          // runway and rotation
