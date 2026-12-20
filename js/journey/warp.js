@@ -1,5 +1,5 @@
 import { airportEntry, orbitDuration, travel } from "./flyby.js";
-import { blend, boltPoint, duration, itinerary, lat, lon, origin, radians } from "./route.js";
+import { blend, duration, itinerary, lat, lon, origin, radians, socketPoint } from "./route.js";
 
 // Stretch the inspection by three seconds without changing the relative
 // timing of the camera, the scanner and the moving occupancy cells.
@@ -23,7 +23,7 @@ export function pullback(seconds,tip) {
   // arm. Raise the view through the roof, then ease into north-up.
   const elevation=end.elevation+(overhead.elevation-end.elevation)*blend(depth,27,21.5);
   const yaw=end.yaw+(overhead.yaw-end.yaw)*blend(depth,24,14);
-  const target=boltPoint(tip).lerp(overhead.target,blend(depth,21,14));
+  const target=socketPoint(tip).lerp(overhead.target,blend(depth,21,14));
   return {depth,target,yaw,elevation};
 }
 

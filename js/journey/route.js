@@ -1,6 +1,7 @@
 import { Vector3 as V, Matrix4 } from "../vendor/three/three.module.min.js";
 import { wgs84ToECEF } from "../uglid.js";
 import { equator } from "../occlusion.js";
+import { crown, socketCorner } from "./stud.js";
 
 export const radians=Math.PI/180;
 export const lat=22.29512647*radians, lon=113.90850329*radians;
@@ -11,6 +12,7 @@ const north=up.clone().cross(east);
 const across=east.clone().multiplyScalar(Math.sin(17*radians)).addScaledVector(north,-Math.cos(17*radians));
 export const localToECEF=new Matrix4().makeBasis(across,up,across.clone().cross(up)).setPosition(origin);
 export const repairStart=71, duration=repairStart+16.5, tangent=Math.tan(20*radians);
+export const driverClear=10.85; // seconds from the start of the repair
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 export function blend(x,a,b) {
   const t=clamp((x-a)/(b-a));
@@ -96,8 +98,8 @@ const lens=[
   [68,28,-62,15],[70.4,28,-53,13],
   [repairStart+2,depthAt(5),-54,15],[repairStart+5,depthAt(1.14),-62,16],
   [repairStart+7,depthAt(.38),-66,16],[repairStart+9.8,depthAt(.085),-67,16],
-  // The final turn seats the bolt at +10 s. Track the stationary bevel
-  // for six more splits, then hold the L40 cell briefly before departure.
+  // The final turn seats the bolt at +10 s. After withdrawal the lens
+  // resolves the socket corner, then holds at L40 before departure.
   [repairStart+11.3,35,-66,17],[repairStart+14.5,39.25,-66,17],
   [repairStart+15.5,40,-66,17],
 ];
@@ -111,10 +113,19 @@ const anchors=[
   [41.85,-135.705,6.806,7.945],[43,-135.6,7,7.945],
   [68,-12,3.8,11.7],[70.4,-8.9,2.8,12.85],
 ];
-// A point on the flush stud just inside its chamfer. This offset is in
-// the camera datum's frame, independent of the tool's rotation.
+// The original approach follows a point 80 micrometres inside the
+// crown. Locate the stud axis and the socket from that same datum.
+const radial=new V(-Math.sqrt(.75),.5,0);
+const rimOffset=radial.clone().multiplyScalar(.0133).setZ(.0023);
+const faceOffset=rimOffset.clone().addScaledVector(radial,-(crown-.00008));
 export function boltPoint(tip) {
-  return tip.clone().add(new V(-Math.sqrt(.75)*.0133,.00665,.0023));
+  return tip.clone().add(rimOffset);
+}
+export function studFace(tip) {
+  return tip.clone().add(faceOffset);
+}
+export function socketPoint(tip) {
+  return studFace(tip).add(socketCorner);
 }
 
 export function itinerary(t,tip) {
@@ -125,9 +136,11 @@ export function itinerary(t,tip) {
   const follow=blend(t,41.5,43)*(1-blend(t,68,70.4));
   if (follow) target.lerp(droneFlight(t).position,follow);
   const macro=blend(t,repairStart+10,repairStart+11.45);
+  const inside=blend(t,repairStart+driverClear,repairStart+driverClear+1);
   if (tip) {
     target.lerp(tip,blend(t,repairStart-.6,repairStart+2.1));
     if (macro) target.lerp(boltPoint(tip),macro);
+    if (inside) target.lerp(socketPoint(tip),inside);
   }
   // Ease the camera back during the flight without changing the physical
   // size of the half-metre cells. Close in again for the engine repair.
@@ -137,7 +150,10 @@ export function itinerary(t,tip) {
   if (tip && t>=repairStart-.6 && !macro) {
     pose.panel=blend(depth,28.2,30.25)*(1-blend(depth,30.45,31.85));
   }
-  if (tip && t>=repairStart && macro<1 && depth>28) {
+  if (tip && inside>0 && inside<1) {
+    // Highlight the actual corner while the view settles onto it.
+    pose.focus=socketPoint(tip);
+  } else if (tip && t>=repairStart && macro<1 && depth>28) {
     pose.focus=target.clone().lerp(boltPoint(tip),blend(depth,28,32));
   }
   if (follow) pose.rangeScale=1+.38*blend(t,41.5,46)*(1-blend(t,66,70.4));

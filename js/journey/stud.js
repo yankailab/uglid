@@ -8,11 +8,15 @@ const pitch=inch/28, shank=.24825*inch/2, major=.25*inch/2;
 export const lead=2*pitch;
 const cone=Math.tan(50*pi/180); // 100° included
 const apexRadius=.435*inch/2, bore=.254*inch/2;
-const hex=.141*inch/2, depth=.200*inch;
+const hex=.141*inch/2, depth=.200*inch, chamfer=.00017;
 const rim=.00512;
 export const crown=.00480;
 const cadmium=0xe1bd69, lip=0xfbe2a1, shadow=0x50391e;
 export const seatRadius=.505*inch/2;
+
+// The seated driver has made eight full turns. At this angle the two
+// far socket walls meet just below the chamfer, visible from the camera.
+export const socketCorner=new T.Vector3(hex,-hex/Math.sqrt(3),-chamfer);
 
 // The grommet and head share a bearing cone. Truncating it leaves a fine
 // reveal at the outer edge of the head and clearance around the shank.
@@ -30,7 +34,7 @@ export function studHead({profile,add},n) {
   profile([[shank,(shank-apexRadius)/cone],[rim,(rim-apexRadius)/cone],
     [rim,-.00019]],cadmium,n);
   profile([[rim,-.00019],[rim-.00007,-.00009],[crown,0]],lip,n);
-  const mouth=hex+.00017;
+  const mouth=hex+chamfer;
   const face=new T.RingGeometry(mouth,crown,n);
   for(let i=0;i<=n;i++) {
     const a=i*2*pi/n, x=Math.cos(a), y=Math.sin(a);
@@ -39,8 +43,8 @@ export function studHead({profile,add},n) {
   }
   add(face,cadmium);
   const corner=hex/Math.sqrt(.75);
-  profile([[mouth/Math.sqrt(.75),0],[corner,-.00017]],lip,6);
-  profile([[corner,-.00017],[corner,-depth],[0,-depth-.0008]],shadow,6);
+  profile([[mouth/Math.sqrt(.75),0],[corner,-chamfer]],lip,6);
+  profile([[corner,-chamfer],[corner,-depth],[0,-depth-.0008]],shadow,6);
 }
 
 export function stud(tools) {

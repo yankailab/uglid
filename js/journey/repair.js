@@ -1,8 +1,8 @@
 // An articulated repair head at the port GEnx cowling. Local +Z points
 // outward along the insertion axis. All dimensions, even threads, are metres.
 import * as T from "../vendor/three/three.module.min.js";
-import { boltPoint } from "./route.js";
-import { crown, driver, grommet, lead, seatRadius, stud, studHead } from "./stud.js";
+import { driverClear, studFace } from "./route.js";
+import { driver, grommet, lead, seatRadius, stud, studHead } from "./stud.js";
 
 const pi=Math.PI, turn=2*pi;
 const orange=0xff8817, yellow=0xffbb24;
@@ -79,13 +79,11 @@ function part(parent,name,build,material=finish) {
   return mesh;
 }
 
-// Register the new hardware against the existing camera datum. Its fixed
-// L40 point falls just inside the crown of the stud. Only the fixture moves.
+// Register the hardware against the camera datum used during fastening.
 const datum=.013;
-const axis=boltPoint(new V(0,0,datum));
+const axis=studFace(new V(0,0,datum));
 const coverDepth=axis.z;
 axis.z=0;
-axis.setLength(axis.length()-(crown-.00008));
 
 function panel(tools) {
   const {add,place}=tools;
@@ -312,7 +310,7 @@ export function createRepair() {
     bit.rotation.z=bolt.rotation.z=-turn*Math.max(0,8-remaining/lead);
     // Withdraw along the socket axis after seating. The stud and camera
     // datum stay put while the entire wrist and its links move back.
-    wrist.position.z+=.016*ease(t,10,10.85);
+    wrist.position.z+=.016*ease(t,10,driverClear);
     // Two-link inverse kinematics. Keep the upper elbow on the high side
     // of the line from the robot shoulder to the end of the spindle.
     delta.copy(wrist.position);
