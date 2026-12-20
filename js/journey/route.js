@@ -10,7 +10,7 @@ const up=new V(Math.cos(lat)*Math.cos(lon),Math.cos(lat)*Math.sin(lon),Math.sin(
 const north=up.clone().cross(east);
 const across=east.clone().multiplyScalar(Math.sin(17*radians)).addScaledVector(north,-Math.cos(17*radians));
 export const localToECEF=new Matrix4().makeBasis(across,up,across.clone().cross(up)).setPosition(origin);
-export const repairStart=71, duration=repairStart+12, tangent=Math.tan(20*radians);
+export const repairStart=71, duration=repairStart+16.5, tangent=Math.tan(20*radians);
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 export function blend(x,a,b) {
   const t=clamp((x-a)/(b-a));
@@ -96,7 +96,10 @@ const lens=[
   [68,28,-62,15],[70.4,28,-53,13],
   [repairStart+2,depthAt(5),-54,15],[repairStart+5,depthAt(1.14),-62,16],
   [repairStart+7,depthAt(.38),-66,16],[repairStart+9.8,depthAt(.085),-67,16],
-  [repairStart+11.3,depthAt(.073),-66,13],
+  // The final turn seats the bolt at +10 s. Track the stationary bevel
+  // for six more splits, then hold the L40 cell briefly before departure.
+  [repairStart+11.3,35,-66,17],[repairStart+14.5,39.25,-66,17],
+  [repairStart+15.5,40,-66,17],
 ];
 const anchors=[
   [14,0,0,0],[17.9,-1190,0,-730],[19,-970,0,-740],[22,-430,6,-600],
@@ -108,6 +111,12 @@ const anchors=[
   [41.85,-135.705,6.806,7.945],[43,-135.6,7,7.945],
   [68,-12,3.8,11.7],[70.4,-8.9,2.8,12.85],
 ];
+// Midpoint of the bevel on the seated hex head (13.6 mm corner radius).
+// At L40 the spindle axis would put the camera inside the fastener.
+export function boltPoint(tip) {
+  return tip.clone().add(new V(-Math.sqrt(.75)*.0133,.00665,.0023));
+}
+
 export function itinerary(t,tip) {
   const [depth,bearing,altitude]=interpolate(lens,t);
   const target=new V(...interpolate(anchors,t));
@@ -115,10 +124,22 @@ export function itinerary(t,tip) {
   if (tracking) target.lerp(departure(t).position.add(new V(0,5.6,0)),tracking);
   const follow=blend(t,41.5,43)*(1-blend(t,68,70.4));
   if (follow) target.lerp(droneFlight(t).position,follow);
-  if (tip) target.lerp(tip,blend(t,repairStart-.6,repairStart+2.1));
+  const macro=blend(t,repairStart+10,repairStart+11.45);
+  if (tip) {
+    target.lerp(tip,blend(t,repairStart-.6,repairStart+2.1));
+    if (macro) target.lerp(boltPoint(tip),macro);
+  }
   // Ease the camera back during the flight without changing the physical
   // size of the half-metre cells. Close in again for the engine repair.
   const pose={depth,target,yaw:bearing*radians,elevation:altitude*radians};
+  // Only the incoming shot needs to frame the whole panel and mark
+  // the collar while the spindle is turning. Never replay this on exit.
+  if (tip && t>=repairStart-.6 && !macro) {
+    pose.panel=blend(depth,28.2,30.25)*(1-blend(depth,30.45,31.85));
+  }
+  if (tip && t>=repairStart && macro<1 && depth>28) {
+    pose.focus=target.clone().addScaledVector(new V(-.0084,.01455,-.0005),blend(depth,28,32)*(1-macro));
+  }
   if (follow) pose.rangeScale=1+.38*blend(t,41.5,46)*(1-blend(t,66,70.4));
   return pose;
 }

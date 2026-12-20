@@ -119,13 +119,8 @@ export async function createGround() {
 
   function drawGrid(pose,opacity) {
     const {depth,target}=pose;
-    const focus=target.clone();
+    const focus=(pose.focus ?? target).clone();
     const level=Math.round(depth);
-    if (level>=28 && focus.distanceTo(repair.tip)<.7) {
-      // The spindle axis is inside the tool. Index the near face of its
-      // knurled collar, leaving the optical axis centred on the fastener.
-      focus.addScaledVector(new V(-.0084,.01455,-.0005),blend(depth,28,32));
-    }
     if (opacity===0) { grid.clear(); return focus }
     const targets=[];
     const add=(object,moving=false,color=0x3bbdff,strength=1)=>{
@@ -161,7 +156,7 @@ export async function createGround() {
   }
 
   function draw(renderer,{w,h,subject},pose) {
-    const {depth,yaw,elevation,target,rangeScale=1}=pose;
+    const {depth,yaw,elevation,target,rangeScale=1,panel=0}=pose;
     // The lens opens from an almost parallel projection to a 40° field
     // of view. Its footprint stays fixed while parallax appears.
     const perspective=blend(depth,14,17.6);
@@ -169,9 +164,6 @@ export async function createGround() {
     const range=rangeAt(depth)*rangeScale/scale;
     const aspect=w/h;
     const fit=1/Math.min(1,aspect);
-    // Leave room for the panel on the left as the driver approaches
-    // the lower-right hole. Return to the bolt axis before insertion.
-    const panel=blend(depth,28.2,30.25)*(1-blend(depth,30.45,31.85));
     const narrow=1-blend(aspect,.6,1.55);
     const shift=panel*(.065+.145*narrow);
     const extra=(fit+(Math.min(fit,1.7)-fit)*perspective)*h/subject.h*(1+panel*narrow*.24);

@@ -125,6 +125,21 @@ export function createCells(localToECEF) {
 
   const cube=new T.BoxGeometry();
   const skin=new T.Mesh(cube,new T.MeshBasicMaterial({color:0xffb43c,transparent:true,depthWrite:false,fog:false}));
+  // Give the focus cell a crisp gold rim at microscope scale. Measure
+  // its width in pixels so the rim stays finer than the actual cell.
+  const rim={value:0};
+  skin.material.onBeforeCompile=shader=>{
+    shader.uniforms.rim=rim;
+    shader.vertexShader="varying vec2 faceUV;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\nfaceUV=uv;");
+    shader.fragmentShader="uniform float rim; varying vec2 faceUV;\n"+shader.fragmentShader.replace(
+      "#include <opaque_fragment>",`
+        vec2 border=min(faceUV,1.-faceUV)/max(fwidth(faceUV),vec2(.00001));
+        float stroke=rim*(1.-smoothstep(1.,2.,min(border.x,border.y)));
+        diffuseColor.a=mix(diffuseColor.a,1.,stroke);
+        #include <opaque_fragment>
+      `);
+  };
   const outline=new T.LineSegments(new T.EdgesGeometry(cube),
     new T.LineBasicMaterial({color:0xffd15d,transparent:true,depthWrite:false,fog:false}));
   // A subdued continuation through the body keeps the addressed cell
@@ -190,9 +205,10 @@ export function createCells(localToECEF) {
     skin.position.setScalar(.5);
     outline.position.copy(skin.position);
     center.copy(base).addScalar(side/2).applyMatrix4(inverse);
-    skin.material.opacity=.16*opacity;
+    rim.value=T.MathUtils.smoothstep(level,35,39);
+    skin.material.opacity=(.16+.16*rim.value)*opacity;
     outline.material.opacity=.96*opacity;
-    hidden.material.opacity=.38*opacity;
+    hidden.material.opacity=(.38+.2*rim.value)*opacity;
     material.opacity=opacity;
     group.visible=opacity>0;
     n=0;

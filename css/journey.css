@@ -51,7 +51,7 @@
   .hero-heading p { font-size:clamp(14px,3.8vw,18px); max-width:min(80%,345px) }
   #hero-framing { grid-row:2; inset:0 2.5% }
   .shade { background:linear-gradient(180deg,#01091cef 0%,#00102cb0 16%,transparent 36%,transparent 70%,#010a1ce8 97%) }
-  #focus-cell code { font-size:clamp(10px,3vw,14px) }
+  #focus-cell code { font-size:clamp(9px,2.95vw,14px); overflow-wrap:anywhere }
   #loading:not([hidden]) { left:50%; transform:translateX(-50%) }
 }
 @media (max-width:700px), (max-height:620px) {

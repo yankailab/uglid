@@ -9,7 +9,7 @@ const mix=(a,b,u)=>a+(b-a)*u;
 
 // Integrate a constant rate with linear acceleration and braking ramps.
 // Equal intervals in depth are equal ratios of the field of view.
-function travel(t,start,end,ramp) {
+export function travel(t,start,end,ramp) {
   const duration=end-start, u=clamp(t-start,0,duration);
   const tail=duration-u;
   const distance=u<ramp ? u*u/(2*ramp) : tail<ramp ?
