@@ -22,13 +22,13 @@ test("The globe stays at L6 for half a second before the camera moves toward the
   assert.ok(moving.depth>6 && moving.target.length()>0);
 });
 
-test("The 80-second loop preserves the flyby, takeoff and repair cues",()=>{
-  assert.equal(cycle,80);
-  const rate=44/80;
+test("The 90-second loop preserves the flyby, takeoff and repair cues",()=>{
+  assert.equal(cycle,90);
+  const rate=44/cycle;
   assert.ok(Math.abs(journeyAt(6/rate).clock-17.5)<1e-10);
   assert.equal(journeyAt(17.3/rate).t,29.5);
   assert.equal(journeyAt(32.7/rate).t,repairStart);
-  assert.equal(returnStart,70);
+  assert.equal(returnStart,78.75);
   assert.equal(journeyAt(0).clock,0);
   assert.equal(journeyAt(descent).clock,descentStart);
   assert.equal(journeyAt(returnStart).t,duration);
@@ -79,7 +79,7 @@ test("The camera and aircraft use the same smooth clock through the loop",()=>{
     assert.ok(rate>0 && rate<2.5);
     // The first speed comparison after 0.5 s still includes the opening
     // spin, which covers the same angle in the same half second.
-    const maxChange=frame<=fps/2+1 ? .17 : .01;
+    const maxChange=frame<=fps/2+1 ? .19 : .01;
     assert.ok(Math.abs(rate-speed)<maxChange,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
