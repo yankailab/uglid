@@ -1,4 +1,4 @@
-import { drawLogo, drawFin, finU } from "../branding.js";
+import { bellyPaint, drawHull, drawLogo, drawFin, finPaint, finU } from "../branding.js";
 import * as T from "../vendor/three/three.module.min.js";
 import { addWindshield, glazing } from "./windshield.js";
 
@@ -109,17 +109,7 @@ function shape(c,colour,...points) {
 
 function hullMap(side) {
   return painted(4096,512,[-33.4,0,66.8,Math.PI*2.98],c=>{
-    c.fillStyle="#f5f8fc";
-    c.fillRect(-34,0,68,10);
-    // Sweep the three tail colours continuously across the cylinder.
-    for (const [edge,colour] of [[20.8,"#38c9ed"],[21.45,"#008bc8"],[23,"#073765"]]) {
-      c.beginPath();
-      c.moveTo(edge,0);
-      c.bezierCurveTo(edge-.7,4.7,edge-8,7.6,edge-17,9.5);
-      c.lineTo(34,9.5); c.lineTo(34,0);
-      c.fillStyle=colour;
-      c.fill();
-    }
+    drawHull(c);
     for (const station of [-31.85,-26.32,-18.2,-10.1,6.82,16.3,22.25,28]) {
       c.fillStyle="#24384d30";
       c.fillRect(station,0,.021,10);
@@ -142,7 +132,7 @@ function hullMap(side) {
       c.beginPath();
       c.roundRect(x-.565,3.52,1.13,2.15,.22);
       c.lineWidth=.041;
-      c.strokeStyle=x>18?"#bce3f3":"#6f8395";
+      c.strokeStyle="#6f8395";
       c.stroke();
       c.fillStyle="#142739";
       c.beginPath();
@@ -169,7 +159,7 @@ function hullMap(side) {
     drawLogo(c,"black",-19.16*side-4.8,1.56,9.6);
     c.restore();
     lettering(-28.34,4.96,.53,1.8,"A350","#113957");
-    lettering(22.39,4.1,.54,3.15,"A350-900","#e2f5ff");
+    lettering(22.39,4.1,.54,3.15,"A350-900","#113957");
     c.fillStyle="#637081";
     c.fillRect(-27.1,8.7,2.5,.036);
     c.fillRect(-27.1,8.7,.03,.74);
@@ -300,7 +290,7 @@ export function createA350() {
   }
   addWindshield(profile,add);
   // Belly fairing, APU tail nozzle, and upper/lower aerials.
-  ellipsoid(-3.129,3.545,0,11.76,1.64,3.514,0xe0e6ed);
+  ellipsoid(-3.129,3.545,0,11.76,1.64,3.514,bellyPaint);
   ring([[31.82,.35],[31.99,.319],[31.99,.245],[31.78,.245],[31.78,0]],6.905,0,charcoal,"metal",18);
   for (const x of [-20,5,10.6]) {
     ellipsoid(x,8.65,0,.46,.185,.104,white);
@@ -329,7 +319,7 @@ export function createA350() {
     add(patch(rows,48,sample,!vertical && side===1),0xffffff,finish,map);
     const tip=stations.at(-1);
     const ends=Array.from({length:25},(_,i)=>i/48);
-    add(patch(ends,1,(t,v)=>sample(tip,v ? 1-t : t)),vertical?navy:steel);
+    add(patch(ends,1,(t,v)=>sample(tip,v ? 1-t : t)),vertical?finPaint:steel);
   }
   foil(fin,1,"Fin",rudder,true);
   for (const side of [-1,1]) {

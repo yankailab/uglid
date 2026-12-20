@@ -1,4 +1,4 @@
-import { drawLogo, drawFin, finU } from "../branding.js";
+import { bellyPaint, drawHull, drawLogo, drawFin, finPaint, finU } from "../branding.js";
 import * as T from "../vendor/three/three.module.min.js";
 import { glazing } from "../airport/windshield.js";
 
@@ -115,17 +115,7 @@ function shape(c,colour,...points) {
 
 function hullMap(side) {
   return painted(4096,512,[-31.405,0,62.81,Math.PI*2.885],c=>{
-    c.fillStyle="#f5f8fc";
-    c.fillRect(-34,0,68,10);
-    // Sweep the three tail colours continuously across the cylinder.
-    for (const [edge,colour] of [[17.9,"#38c9ed"],[18.62,"#008bc8"],[20.25,"#073765"]]) {
-      c.beginPath();
-      c.moveTo(edge,0);
-      c.bezierCurveTo(edge-.7,4.7,edge-8,7.6,edge-17,9.5);
-      c.lineTo(34,9.5); c.lineTo(34,0);
-      c.fillStyle=colour;
-      c.fill();
-    }
+    drawHull(c);
     for (const station of [-30.16,-26.1,-17.1,-9.6,6.23,14.8,21.2,27]) {
       c.fillStyle="#24384d30";
       c.fillRect(station,0,.021,10);
@@ -153,7 +143,7 @@ function hullMap(side) {
       c.beginPath();
       c.roundRect(x-.54,y-2.25,1.08,2.25,.22);
       c.lineWidth=.041;
-      c.strokeStyle=x>18?"#bce3f3":"#6f8395";
+      c.strokeStyle="#6f8395";
       c.stroke();
       c.fillStyle="#142739";
       c.beginPath();
@@ -181,10 +171,10 @@ function hullMap(side) {
     drawLogo(c,"black",-19.12*side-4.8,.88,9.6);
     c.restore();
     lettering(-27.73,4.69,.52,2.12,"787-9","#113957");
-    lettering(21.31,4,.72,3.35,"787-9","#e2f5ff");
+    lettering(21.31,4,.72,3.35,"787-9","#113957");
     for (const x of side<0?[-20.405,11.905]:[16.345]) {
       const w=side<0?2.71:1.02;
-      c.strokeStyle=x>15?"#a4d4ea":"#8299ac";
+      c.strokeStyle="#8299ac";
       c.lineWidth=.026;
       c.beginPath();
       const y=x<0?5.02:x<15?5.27:5.78;
@@ -374,7 +364,7 @@ export function create787() {
     }
     add(new T.SphereGeometry(.024,10,6).translate(...project(-30.13,.145,.034).toArray()),steel,"metal");
   }
-  ellipsoid(-3.2,3.04,0,10.8,1.49,3.53,0xe4ebf2);
+  ellipsoid(-3.2,3.04,0,10.8,1.49,3.53,bellyPaint);
   ring([[30.48,.31],[30.595,.286],[30.595,.232],[30.43,.22],[30.43,0]],6.25,0,charcoal,"metal",20);
   for (const x of [-16,11]) ellipsoid(x,7.96+x*.011,0,.35,.16,.08,white);
   ellipsoid(7.5,8.03,0,1.26,.29,.56,white);
@@ -396,7 +386,7 @@ export function create787() {
     add(patch(rows,48,sample,!vertical && side===1),0xffffff,finish,map);
     const tip=stations.at(-1);
     const ends=Array.from({length:25},(_,i)=>i/48);
-    add(patch(ends,1,(t,v)=>sample(tip,v ? 1-t : t)),vertical?navy:steel);
+    add(patch(ends,1,(t,v)=>sample(tip,v ? 1-t : t)),vertical?finPaint:steel);
   }
   foil(fin,1,"Fin",rudder,true);
   for (const side of [-1,1]) {

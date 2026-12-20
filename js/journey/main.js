@@ -27,7 +27,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 const drawSpace=createSpace(renderer);
-let orbit=initialOrbit(), pending, startLon, startLat, screen, ground, loading;
+let orbit=initialOrbit(), pending, startLon, startLat, screen, ground;
 let last, elapsed=0, previousLevel;
 
 // The homepage scrolls past the journey. Keep its clock running but
@@ -39,12 +39,12 @@ new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(scen
 function refresh() {
   loadOrbit().then(next=>{
     if (next.epoch!==orbit.epoch || next.source!==orbit.source || next.provider!==orbit.provider) {
-      if (elapsed<2.5) {
+      if (journeyAt(elapsed).clock<5.5) {
         // Keep the original meridian once the approach has begun unless
         // we are switching from an old replay to a different pass.
         const replay=orbit.staleAt(Date.now());
         orbit=next;
-        if (elapsed<1 || replay) align();
+        if (elapsed<.25 || replay) align();
       } else pending=next;
     }
   });
@@ -57,7 +57,7 @@ function align(wall=Date.now()) {
   startLon=lon+Math.atan2(Math.sin(startLon-lon),Math.cos(startLon-lon));
 }
 function prepare() {
-  loading ??= import("./ground.js").then(module=>module.createGround()).then(world=>{
+  import("./ground.js").then(module=>module.createGround()).then(world=>{
     ground=world;
     world.prepare(renderer);
     $("loading").hidden=true;
@@ -117,7 +117,6 @@ function loop(now) {
   const dt=last===undefined?0:Math.min((now-last)/1000,.15);
   last=now;
   if (document.hidden || !screen) return;
-  if (!loading && elapsed>.35) prepare();
   const before=elapsed;
   elapsed+=dt;
   if (!ground && elapsed>=descent) {
@@ -150,7 +149,7 @@ function loop(now) {
     const pose=approach ? flyby(clock,new T.Vector3(...state.xyz),new T.Vector3(...state.velocity),startLon,startLat)
       : homeward(out,depth,startLon,startLat);
     depth=pose.depth;
-    const u=blend(clock,2.4,6.5)*(1-(pose.framing??0)),frame={};
+    const u=blend(clock,0,4.75)*(1-(pose.framing??0)),frame={};
     for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
     if (!u) frame.heading=opening.heading;
     ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose},terrain));
@@ -168,3 +167,4 @@ const observer=new ResizeObserver(resize);
 for (const element of [scene,framing,heading]) observer.observe(element);
 resize();
 requestAnimationFrame(loop);
+prepare();
