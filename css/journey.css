@@ -15,17 +15,17 @@
   display:grid; align-items:center; grid-row:2; text-align:left; margin:0 auto; z-index:1; pointer-events:none;
 }
 .chapter :is(h1,h2) { font-weight:650; letter-spacing:-.055em; line-height:1.06; margin-bottom:12px; text-wrap:balance }
-.chapter .wordmark { width:min(5.3em,100%); margin:0 0 .19em -.19em }
-.chapter h2 span { color:var(--sky); letter-spacing:-.04em }
+.chapter :is(h1,h2) span { color:var(--sky); letter-spacing:-.04em }
+.chapter h1 span { display:block }
 .hero-heading p { font-weight:500; line-height:1.4; text-wrap:balance; color:#e6f1ff }
 .chapter {
   grid-area:1/1;
   visibility:hidden; opacity:0;
-  transition:opacity .32s ease-in, visibility 0s .32s;
+  transition:opacity .2s ease-in, visibility 0s .2s;
 }
 .chapter.active {
   visibility:visible; opacity:1;
-  transition:opacity .45s ease-out .32s, visibility 0s .32s;
+  transition:opacity .3s ease-out .2s, visibility 0s .2s;
 }
 @media (prefers-reduced-motion:reduce) {
   .chapter,.chapter.active { transition:none }
@@ -87,7 +87,6 @@
   #hero { grid-template-rows:auto 1fr auto; min-height:500px }
   .hero-heading { grid-row:1; margin:clamp(22px,5svh,60px) auto 0 }
   .hero-heading > * { max-width: min(91%,440px) }
-  .chapter .wordmark { width:min(7em,100%); margin:-.24em 0 .05em -.26em }
   .hero-heading :is(h1,h2) { font-size:clamp(26px,7vw,40px) }
   .hero-heading p { font-size:clamp(14px,3.8vw,18px); max-width:min(80%,345px) }
   #hero-framing { grid-row:2 }

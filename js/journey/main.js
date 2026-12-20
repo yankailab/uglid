@@ -3,9 +3,9 @@ import { initialOrbit, loadOrbit, orbitProvider } from "../orbit.js";
 import { cellSize, fromECEF } from "../uglid.js";
 import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
-import { cycle, returnStart, groundTime, pullback, homeward } from "./warp.js";
-import { descentStart, flyby, orbitDuration } from "./flyby.js";
-import { blend, itinerary, lon, localToECEF, origin, radians, repairStart } from "./route.js";
+import { cycle, descent, returnStart, journeyAt, pullback, homeward } from "./warp.js";
+import { flyby, orbitDuration } from "./flyby.js";
+import { blend, itinerary, lon, localToECEF, origin, radians } from "./route.js";
 
 const $=id=>document.getElementById(id);
 const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
@@ -13,9 +13,7 @@ const address=$("focus-cell").querySelector("code"), halo=$("hero-halo");
 const heading=document.querySelector(".hero-heading");
 const chapters=heading.querySelectorAll(".chapter");
 let chapter=0;
-function showChapter(t,out) {
-  const next=clock<descentStart || out>=3 ? 0 :
-    t<21 ? 1 : t<41.5 ? 2 : t<repairStart ? 3 : 4;
+function showChapter(next) {
   if (next===chapter) return;
   chapters[chapter].classList.remove("active");
   chapters[next].classList.add("active");
@@ -30,25 +28,23 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 const drawSpace=createSpace(renderer);
 let orbit=initialOrbit(), pending, startLon, startLat, screen, ground, loading;
-let last, clock=0, previousLevel;
+let last, elapsed=0, previousLevel;
 
 // The homepage scrolls past the journey. Keep its clock running but
 // spare the GPU while the reader is below the hero.
 let visible=true;
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(scene);
 
-// Let the initial request (including a timeout and a second feed) complete
-// during the approach. The camera, model and grid all use the same state.
-// Stage later refreshes for the return so a close-up never changes orbit.
+// Stage late replies for the return so a close-up never changes orbit.
 function refresh() {
   loadOrbit().then(next=>{
     if (next.epoch!==orbit.epoch || next.source!==orbit.source || next.provider!==orbit.provider) {
-      if (clock<6.5) {
+      if (elapsed<2.5) {
         // Keep the original meridian once the approach has begun unless
         // we are switching from an old replay to a different pass.
         const replay=orbit.staleAt(Date.now());
         orbit=next;
-        if (clock<2 || replay) align();
+        if (elapsed<1 || replay) align();
       } else pending=next;
     }
   });
@@ -121,23 +117,26 @@ function loop(now) {
   const dt=last===undefined?0:Math.min((now-last)/1000,.15);
   last=now;
   if (document.hidden || !screen) return;
-  if (clock>1) prepare();
-  const before=clock;
-  if (ground || clock<descentStart) clock+=dt;
-  else $("loading").hidden=false;
+  if (!loading && elapsed>.35) prepare();
+  const before=elapsed;
+  elapsed+=dt;
+  if (!ground && elapsed>=descent) {
+    elapsed=descent;
+    $("loading").hidden=false;
+  }
   // Aim the return at the next pass while still indoors, so applying
   // refreshed ISS elements cannot snap the camera when the loop wraps.
-  if (before<returnStart && clock>=returnStart) align(Date.now()+1000*(cycle-clock));
-  if (clock>=cycle) clock-=cycle;
+  if (before<returnStart && elapsed>=returnStart) align(Date.now()+1000*(cycle-elapsed));
+  if (elapsed>=cycle) elapsed-=cycle;
   if (!visible) return;
 
   const {w,h,ctx,opening,subject}=screen;
   ctx.clearRect(0,0,w,h);
   renderer.clear();
+  const {clock,t,out,chapter}=journeyAt(elapsed);
   const approach=clock<orbitDuration;
-  const t=groundTime(clock), out=clock-returnStart;
-  showChapter(t,out);
-  const tip=clock>=descentStart && ground?.update(t);
+  showChapter(chapter);
+  const tip=elapsed>=descent && ground?.update(t);
   const groundPose=tip ? out>=0 ? pullback(out,tip) : itinerary(t,tip) : null;
   const terrain=groundPose && groundPose.depth>8.6 ? {
     depth:groundPose.depth,

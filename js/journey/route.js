@@ -30,13 +30,13 @@ export function ray(yaw,elevation) {
 
 // C¹ monotone cubic segments. No overshoot into aircraft or structure on
 // approach, even when the incoming and outgoing legs have different lengths.
-export function interpolate(keys,t) {
+export function interpolate(keys,t,edgeSlope=0) {
   if (t<=keys[0][0]) return keys[0].slice(1);
   if (t>=keys.at(-1)[0]) return keys.at(-1).slice(1);
   const i=keys.findIndex(row=>row[0]>t)-1;
   const a=keys[i], b=keys[i+1], dt=b[0]-a[0], f=(t-a[0])/dt;
   function slope(k,j) {
-    if (!k || k+1===keys.length) return 0;
+    if (!k || k+1===keys.length) return edgeSlope;
     const prev=keys[k-1], cur=keys[k], next=keys[k+1];
     const x=(cur[j]-prev[j])/(cur[0]-prev[0]), y=(next[j]-cur[j])/(next[0]-cur[0]);
     return x*y<=0 ? 0 : 2*x*y/(x+y);
@@ -60,17 +60,11 @@ export function departure(t) {
 // aft, then pass to starboard of the fin and the port-side tail crane.
 const survey=[
   // seconds, x/y/z in metres, heading from +X (degrees)
-  [30,-148,13,9,-40],[38,-141,11.9,5.7,-26],
-  [41.5,-135.9,10.3,10.6,-12],[43,-133,9.1,9.3,-16],
-  [45,-125,9.3,14.5,-32],[47.2,-120.35,9.1,16.4,25],
-  [49.8,-122.8,9,9.8,87],[51.6,-119.6,9.5,5.2,34],
+  [30,-148,13,9,-40],[41.5,-135.9,10.3,10.6,-12],
+  [43,-133,9.1,9.3,-16],[47.2,-120.35,9.1,16.4,25],[49.8,-122.8,9,9.8,87],
   [53.8,-114.5,11.5,.8,31],[56,-108,9.4,-4.85,12],
-  [57.4,-100,8.8,-4.2,3],[59,-89,11.6,-5.7,0],
-  [60.7,-73,9.4,-4.7,-10],[62.6,-53,7,-.3,-10],
-  [64.5,-35,6,2,-15],[65.6,-27,5.8,5,-17],
-  [67,-20,5.29,6,-13],[68,-16.5,4.74,7.6,2],
-  [69.3,-13.6,6.2,6.2,38],[71.5,-12,8,4.8,53],
-  [78,-17,9,5.2,95],
+  [59,-89,11.6,-5.7,0],[62.6,-53,7,-.3,-10],[64.5,-35,6,2,-15],
+  [68,-16.5,4.74,7.6,2],[71.5,-12,8,4.8,53],[78,-17,9,5.2,95],
 ];
 export function droneFlight(t) {
   const [x,y,z,heading]=interpolate(survey,t);
@@ -83,29 +77,22 @@ const lens=[
   // north up until both projections have reached L15 together.
   [2.8,6,73,90],[8.5,7.76,73,90],[9.5,7.76,73,90],
   [10.35,8.6,73,90],[12.65,13.05,73,90],[14,15,73,90],
-  [17.9,depthAt(8300),20,60],[19,depthAt(6000),-7,52],
-  [21.5,depthAt(1490),-56,34],[23.8,depthAt(364),-78,17],
-  [26,depthAt(157),-89,9],[28,depthAt(113),-104,6],[29.5,depthAt(110),-109,4],
-  [31.2,depthAt(153),-97,12],[33.7,depthAt(116),-59,21],
-  [35.3,depthAt(77),-37,15],[36.6,depthAt(26),-34,13],
-  [38.7,28,-48,17],[41,28,-84,19],
+  [19,depthAt(6000),-7,52],[23.8,depthAt(364),-78,17],
+  [26,depthAt(157),-89,9],[29.5,depthAt(114),-109,4],
+  [33.7,depthAt(108),-59,21],
+  [36.6,depthAt(26),-34,13],[38.7,28,-48,17],
   // Keep the half-metre lattice throughout the scanner-to-drone
   // handoff, the wing survey, and the flight into Hangar 02.
-  [43,28,-104,23],[45,28,-108,29],[47.2,28,-71,34],
-  [49.8,28,-45,32],[51.6,28,-62,26],[53.8,28,-89,17],
-  [56,28,-126,19],[57.8,28,-123,14],[60,28,-96,-9],
-  [61.8,28,-83,-2],[64.5,28,-96,9],[66.5,28,-71,16],
-  [68,28,-62,15],[70.4,28,-53,13],
-  [repairStart+2,depthAt(5),-54,15],[repairStart+5,depthAt(1.14),-62,16],
-  [repairStart+7,depthAt(.38),-66,16],[repairStart+9.8,depthAt(.085),-67,16],
+  [45,28,-100,29],[49.8,28,-59,32],[53.8,28,-89,17],
+  [57.8,28,-109,14],[61.8,28,-86,-2],[66.5,28,-71,16],[70.4,28,-53,13],
+  [repairStart+5,depthAt(1.14),-62,16],[repairStart+7,depthAt(.38),-66,16],
   // The final turn seats the bolt at +10 s. After withdrawal the lens
   // resolves the socket corner, then holds at L40 before departure.
-  [repairStart+11.3,35,-66,17],[repairStart+14.5,39.25,-66,17],
-  [repairStart+15.5,40,-66,17],
+  [repairStart+11.3,35,-66,17],[repairStart+15.5,40,-66,17],
 ];
 const anchors=[
-  [14,0,0,0],[17.9,-1190,0,-730],[19,-970,0,-740],[22,-430,6,-600],
-  [29.4,-430,6,-90],[33.7,-121,6,0],[35,-123,6,2],
+  [14,0,0,0],[17.9,-1190,0,-730],[22,-430,6,-600],
+  [29.4,-430,6,-90],[33.7,-121,6,0],
   // World-space samples of C01's optical head during the fuselage scan.
   [37.3,-137.628,4.987,7.945],[37.7,-137.414,5.111,7.945],
   [38.4,-137.056,5.363,7.945],[39.5,-136.542,5.818,7.945],
