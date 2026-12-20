@@ -1,6 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { copy } from "../ui.js";
-import { setIcon } from "../view.js";
+import { copy, label, setIcon, setupPage, sheet, toggleFullScreen } from "../ui.js";
 import { controlCamera } from "../airport/camera.js";
 import { createWorld, separation } from "./world.js";
 
@@ -10,17 +9,10 @@ const views=[...document.querySelectorAll("[data-view]")];
 const distance=v=>v<1?Math.round(v*100)+" cm":v+" m";
 const count=v=>v.toLocaleString("en-US");
 const V=T.Vector3;
-function label(button,text) {
-  button.title=text;
-  button.setAttribute("aria-label",text);
-}
-function sheet(title) {
-  $("panel-title").textContent=title;
-  content.replaceChildren();
-  panel.showModal();
-  panel.scrollTop=0;
-  $("close").focus({preventScroll:true});
-}
+
+const handleEscape = setupPage("Aircraft MRO","about");
+document.addEventListener("keydown",handleEscape);
+
 function add(tag,text,cls) {
   const node=document.createElement(tag);
   if(cls) node.className=cls;
@@ -28,10 +20,6 @@ function add(tag,text,cls) {
   content.append(node);
   return node;
 }
-$("sources").onclick=()=>{
-  sheet("Aircraft MRO");
-  content.append($("about").content.cloneNode(true));
-};
 
 function setup() {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
@@ -159,12 +147,7 @@ function setup() {
   $("overhead").onclick=overhead;
   $("layers").onclick=()=>{showGrid=!showGrid; dirty=true};
   $("replay").onclick=replay;
-  $("full").onclick=()=>{
-    const on=document.body.classList.toggle("expanded");
-    label($("full"),on?"Exit full screen":"Full screen");
-    $("full").setAttribute("aria-expanded",on);
-    setIcon($("full"),on?"cross":"expand");
-  };
+  $("full").onclick=toggleFullScreen;
   document.addEventListener("keydown",e=>{
     if(panel.open||e.ctrlKey||e.altKey||e.metaKey) return;
     switch(e.key) {

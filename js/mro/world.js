@@ -42,7 +42,7 @@ export function createWorld() {
 
   function area(id,root,plane,machines,sim,period) {
     const overlays=createOverlays(root,sim,plane);
-    const state={id,root,plane,machines,sim,period,active:0,time:0,frame:sim.sample(0),snapshot:null};
+    const state={id,root,machines,sim,active:0,time:0,frame:sim.sample(0),snapshot:null};
     state.seek=t=>{
       state.time=t%period;
       state.frame=sim.sample(state.time);

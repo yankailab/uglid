@@ -1,7 +1,8 @@
 import { createGlobe } from "./globe.js";
 import { createHero } from "./hero.js";
-import { details } from "./ui.js";
-import { resizeCanvas, setIcon, watchStars } from "./view.js";
+import { details } from "./details.js";
+import { label, setIcon, setupPage, toggleFullScreen } from "./ui.js";
+import { resizeCanvas, watchStars } from "./view.js";
 
 const $ = id => document.getElementById(id);
 const globe = $("globe"), framing = $("framing"), heading = document.querySelector(".heading");
@@ -9,16 +10,15 @@ const views = document.querySelector(".destinations");
 const modes = {};
 let active, last, cells = true;
 
+const handleEscape = setupPage("Imagery & credits","credits");
+document.addEventListener("keydown",handleEscape);
+
 // One toolbar and animation clock. Allocate each camera on first use, then
 // keep the Earth selection and pan intact while only rendering the active view.
-function setTitle(button,title) {
-  button.title = title;
-  button.setAttribute("aria-label",title);
-}
 function motion(running,title,icon) {
   const button = $("orbit");
   button.setAttribute("aria-pressed",running);
-  setTitle(button,title);
+  label(button,title);
   setIcon(button,icon);
 }
 function resize() {
@@ -75,14 +75,9 @@ $("coarser").onclick = () => active.step(-1);
 $("layers").onclick = () => {
   cells = !cells;
   $("layers").setAttribute("aria-pressed",cells);
-  setTitle($("layers"),cells?"Hide all cells":"Show all cells");
+  label($("layers"),cells?"Hide all cells":"Show all cells");
 };
-$("full").onclick = () => {
-  const expanded = document.body.classList.toggle("expanded");
-  $("full").setAttribute("aria-expanded",expanded);
-  setTitle($("full"),expanded?"Exit full screen":"Full screen");
-  setIcon($("full"),expanded?"cross":"expand");
-};
+$("full").onclick = toggleFullScreen;
 document.addEventListener("keydown",event=>{
   if ($("panel").open || event.altKey || event.metaKey || event.ctrlKey || event.target.closest("input")) return;
   if (event.target.closest("button,a") && (event.key==="Enter" || event.key===" ")) return;

@@ -7,26 +7,11 @@ const white=0xd9e6eb, graphite=0x1a2d40, safety=0xffb717;
 const sides=[-1,1];
 
 // Both the guided flight and the free camera enter through the west end.
-// Replace the removable front wall with a permanent opening between parked
-// sliding doors. Keep the other walls and roof available for a cutaway.
+// The other walls and roof remain available for cutaways.
 export function openHall(parent) {
   const hall=createHall();
   hall.update({position:new T.Vector3(-70,6,0)});
   const interior=hall.group;
-  const floor=interior.children.find(o=>o.isMesh && o.geometry.parameters?.width===128);
-  for (const child of [...interior.children]) {
-    if (!child.visible || child.geometry?.parameters?.width===640) interior.remove(child);
-  }
-  // Crop the floor, preserving metre-scale markings on the original map.
-  floor.geometry.dispose();
-  floor.geometry=new T.PlaneGeometry(110,96);
-  // Match the apron depth bias so the lower surface never covers this
-  // floor at grazing angles as the camera approaches from the outside.
-  Object.assign(floor.material,{polygonOffset:true,polygonOffsetUnits:-2});
-  if (floor.material.map) {
-    floor.material.map.repeat.set(110/128,96/128);
-    floor.material.map.offset.set(9/128,16/128);
-  }
   const facade=new T.Group();
   facade.name="Open sliding doors and exterior skin";
   parent.add(interior,facade);

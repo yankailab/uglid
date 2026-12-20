@@ -19,7 +19,7 @@ function texture(ctx) {
   return map;
 }
 
-function pavement(group) {
+function pavement(group,doorX) {
   // A 32 m repeating block of poured slabs supplies both the foreground and
   // distant apron. Bake the striping into the central four blocks each way.
   let seed = 4504;
@@ -151,27 +151,30 @@ function pavement(group) {
     for (const x of [.21,2.11]) wash(x,5.32*s,1,1.25,"#010614ec");
   }
 
-  function floor(size,map,y) {
-    const plane = new T.Mesh(new T.PlaneGeometry(size,size),
+  function floor(width,depth,map,y,x=0) {
+    const plane = new T.Mesh(new T.PlaneGeometry(width,depth),
       new T.MeshStandardMaterial({map,roughness:.89}));
     plane.rotation.x = -Math.PI/2;
-    plane.position.y = y;
+    plane.position.set(x,y,0);
     plane.receiveShadow = true;
     group.add(plane);
   }
   const ramp = texture(tile);
   ramp.wrapS=ramp.wrapT=T.RepeatWrapping;
   ramp.repeat.set(24,24);
-  floor(768,ramp,-.04);
-  floor(128,texture(ctx),0);
+  floor(768,768,ramp,-.04);
+  // Trim the east edge for the door sill. Anchor the texture at the west
+  // edge so the tyre tracks stay under the wheels.
+  const width=doorX-1+64, map=texture(ctx);
+  map.repeat.x=width/128;
+  floor(width,128,map,0,width/2-64);
 }
 
-// One batch per material per structure. The hangars use local coordinates
-// with their doors facing +Z.
-export function createApron() {
+// One batch per material per structure. The hangar doors face +Z.
+export function createApron(doorX) {
   const group = new T.Group();
   group.name="Maintenance apron · 04";
-  pavement(group);
+  pavement(group,doorX);
   const steel=[],lights=[],round=[];
   const local = new T.Object3D(), frame = new T.Object3D();
   function origin(x=0,z=0,yaw=0) {
@@ -210,8 +213,8 @@ export function createApron() {
     return layer;
   }
 
-  function hangar(x,z,yaw,number) {
-    origin(x,z,yaw);
+  function northHangar() {
+    origin(-17,-70,0);
     box(0x334a61,0,11,-22,112,22,44);
     box(0x1c3041,0,9.2,.1,96,18.4,.8);
     box(0x1e3248,0,22.1,-21,114,.45,48);
@@ -258,17 +261,16 @@ export function createApron() {
     sign.font="bold 93px sans-serif";
     sign.textAlign="center";
     sign.fillText("M R O",186,98);
-    sign.fillText(number,442,98);
+    sign.fillText("03",442,98);
     const name = new T.Mesh(new T.PlaneGeometry(14.5,3.6),
       new T.MeshBasicMaterial({map:texture(sign)}));
-    name.position.set(number==="03"?29:-25,19.87,2.48);
+    name.position.set(29,19.87,2.48);
     name.applyMatrix4(frame.matrix);
-    const layer=build("Hangar "+number);
+    const layer=build("Hangar 03");
     layer.add(name);
     return layer;
   }
-  const north = hangar(-17,-70,0,"03");
-  const east = hangar(70,-7,-Math.PI/2,"04");
+  const north = northHangar();
 
   // Maintenance dollies parked in the peripheral staging lane.
   for (const [x,z] of carts) {
@@ -315,7 +317,6 @@ export function createApron() {
       return distance<near || y*(near-35)>height*(distance-35);
     }
     north.visible=clear(-z,65,24);
-    east.visible=clear(x,65,24);
     for (let i=0;i<towers.length;i++) {
       const [px,pz]=towers[i], radius=Math.hypot(px,pz);
       masts[i].visible=clear((x*px+z*pz)/radius,radius-3,21);

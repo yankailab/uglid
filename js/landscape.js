@@ -1,3 +1,4 @@
+import { label, setIcon, setupPage, sheet, toggleFullScreen } from "./ui.js";
 import { fromECEF, cellSize, ecefToWGS84, cellHierarchy } from "./uglid.js";
 import { places } from "./landscape/places.js";
 import { loadTerrain, provider } from "./landscape/terrain.js";
@@ -8,20 +9,7 @@ import { imagery, bridgeWater } from "./landscape/imagery.js";
 
 const $=id=>document.getElementById(id);
 const C=window.Cesium;
-function label(id,text) {
-  $(id).title=text;
-  $(id).setAttribute("aria-label",text);
-}
 function toggle(id,value) { $(id).setAttribute("aria-pressed",value) }
-function icon(id,name) {
-  $(id).querySelector("use").setAttribute("href","assets/images/icons.svg#"+name);
-}
-function sheet(title) {
-  $("panel-title").textContent=title;
-  $("content").replaceChildren();
-  $("panel").showModal();
-  $("panel").scrollTop=0;
-}
 function field(name,value) {
   const text=document.createElement("small"), button=document.createElement("button");
   text.textContent=name;
@@ -32,7 +20,7 @@ function field(name,value) {
   button.onclick=async()=>{
     try {
       await navigator.clipboard.writeText(value);
-      button.querySelector("use").setAttribute("href","assets/images/icons.svg#tick");
+      setIcon(button,"tick");
     } catch {
       const range=document.createRange();
       range.selectNodeContents(button.querySelector("code"));
@@ -56,18 +44,8 @@ function inspect(point,level) {
   field("Earth-fixed X, Y, Z · metres",point.map(n=>n.toFixed(3)).join(", "));
 }
 
-$("close").onclick=()=>$("panel").close();
-$("panel").onclick=e=>{ if (e.target===$("panel")) $("panel").close() };
-$("sources").onclick=$("credits").onclick=()=>{
-  sheet("Landscape explorer");
-  $("content").append($("about").content.cloneNode(true));
-};
-const menu=document.querySelector(".menu");
-document.addEventListener("click",event=>{
-  const open=menu.contains(event.target) && !$("nav").classList.contains("visible");
-  $("nav").classList.toggle("visible",open);
-  menu.setAttribute("aria-expanded",open);
-});
+const handleEscape = setupPage("Landscape explorer","about");
+$("credits").onclick=$("sources").onclick;
 
 async function start() {
   await loadTerrain();
@@ -100,8 +78,8 @@ async function start() {
     refresh();
   },active=>{
     toggle("orbit",active);
-    label("orbit",active ? "Pause orbit" : "Start orbit");
-    icon("orbit",active ? "pause" : "play");
+    label($("orbit"),active ? "Pause orbit" : "Start orbit");
+    setIcon($("orbit"),active ? "pause" : "play");
   });
 
   function refresh() {
@@ -117,10 +95,10 @@ async function start() {
     $("coarser").disabled=level<=17;
     $("finer").disabled=level>=27;
     toggle("layers",visible);
-    label("layers",visible?"Hide all cells":"Show all cells");
+    label($("layers"),visible?"Hide all cells":"Show all cells");
     $("terrain").disabled=!site.model || !visible;
     toggle("terrain",showTerrain || !site.model);
-    label("terrain",!site.model ? "Terrain landscape" : showTerrain?"Hide ground cells":"Show ground cells");
+    label($("terrain"),!site.model ? "Terrain landscape" : showTerrain?"Hide ground cells":"Show ground cells");
     scene.requestRender();
   }
 
@@ -177,20 +155,13 @@ async function start() {
   $("selected").onclick=()=>controls.focus(point,cellSize(level));
   $("address").onclick=()=>inspect(point,level);
   $("full").onclick=()=>{
-    const active=document.body.classList.toggle("expanded");
-    $("full").setAttribute("aria-expanded",active);
-    label("full",active?"Exit full screen":"Full screen");
-    icon("full",active?"cross":"expand");
+    toggleFullScreen();
     widget.resize();
     scene.requestRender();
   };
   document.addEventListener("keydown",e=>{
     if ($("panel").open || e.altKey || e.metaKey || e.ctrlKey) return;
-    if (e.key==="Escape") {
-      $("nav").classList.remove("visible");
-      menu.setAttribute("aria-expanded",false);
-      if (document.body.classList.contains("expanded")) $("full").click();
-    }
+    handleEscape(e);
     if (e.key==="Home") controls.reset(site);
     if (e.key==="ArrowUp" || e.key==="ArrowDown") {
       e.preventDefault();

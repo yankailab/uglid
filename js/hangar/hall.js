@@ -192,7 +192,7 @@ function structure(parent,metal,light,verticalSegments=1) {
   return {box,beam,finish};
 }
 
-function wall(width,n,door,metal,light,sign) {
+function wall(width,n,metal,light,sign) {
   const group=new T.Group();
   const {box,beam,finish}=structure(group,metal,light);
   const pitch=width/n;
@@ -204,7 +204,7 @@ function wall(width,n,door,metal,light,sign) {
     const x=z*pitch-width/2;
     // Index a handful of principal columns with their two I-beam flanges.
     // All other trim and secondary supports remain inexpensive scenery.
-    const primary=!door&&(side?[22,33].includes(Math.abs(x)):Math.abs(x)===24);
+    const primary=side?[22,33].includes(Math.abs(x)):Math.abs(x)===24;
     const column=primary?columns.box:box;
     column(shadow,x,14,.30,.36,28,.68);
     column(zinc,x,14,.68,.63,28,.12);
@@ -215,9 +215,9 @@ function wall(width,n,door,metal,light,sign) {
     const mid=x+pitch/2;
     for(let j=1;j<=11;j++) box(0x768b9c,x+j*pitch/12,14,.016,.083,28,.11);
     for(const y of [5,10,16,21,24,27]) box(iron,mid,y,.124,pitch,.15,.23);
-    // Clerestories and the translucent waist band in the sliding doors.
-    for(const y of (door?[6,19.6]:[19.6])) {
-      const h=y===6?2.15:3.55;
+    // Clerestory windows.
+    {
+      const y=19.6,h=3.55;
       box(navy,mid,y,.17,pitch-.62,h+.21,.26);
       for(let i=0;i<10;i++) {
         box([0xbddeed,0xd8eff8,0xc3e2f4,0xe1f4fc][(i+z*3)%4],
@@ -225,7 +225,7 @@ function wall(width,n,door,metal,light,sign) {
       }
       box(iron,mid,y,.35,pitch-.62,.075,.067);
     }
-    if(door||z<2||z>=n-2) {
+    if(z<2||z>=n-2) {
       for(const s of signs) beam(iron,.12,[x,13+s*4.3,.29],[x+pitch,13-s*4.3,.29]);
       box(shadow,mid,13,.36,.57,.57,.08);
     }
@@ -233,11 +233,6 @@ function wall(width,n,door,metal,light,sign) {
       box(iron,x,16.18,1,.15,.16,1.24);
       box(shadow,x,16.17,1.74,1.9,.43,.43);
       box(0xf8fcff,x,16.13,1.97,1.58,.22,.039,true);
-    }
-    if(door) {
-      box(iron,mid,1.8,.15,pitch-.6,3.6,.24);
-      box(yellow,mid,.37,.31,pitch-.8,.19,.08);
-      continue;
     }
     // Workshop bays below the windowed maintenance gallery.
     box(navy,mid,4.38,1.05,pitch-.1,8.76,2.07);
@@ -283,19 +278,17 @@ function wall(width,n,door,metal,light,sign) {
   }
   box(yellow,0,24.18,1.75,width,1.1,.59);
   for(const y of [23.68,24.69]) box(iron,0,y,1.75,width,.13,.87);
-  if(!door) {
-    for(const [i,tint] of [orange,zinc,shadow].entries()) box(tint,0,9.28+i*.23,.89,width,.168,.14);
-    const w=side?8:21, x=side?-16.5:0;
-    box(shadow,x,13.25,.84,w+.38,5.61,.42);
-    const plate=new T.Mesh(new T.PlaneGeometry(w,5.25),sign);
-    plate.position.set(x,13.25,1.061);
-    group.add(plate);
-    if(side) {
-      for(const s of signs) {
-        // Cross-braced steel frames above the service corridor.
-        beam(iron,.23,[11,13.75+3.66*s,.41],[22,13.75-3.66*s,.41]);
-        beam(iron,.23,[22,13.75+3.66*s,.41],[33,13.75-3.66*s,.41]);
-      }
+  for(const [i,tint] of [orange,zinc,shadow].entries()) box(tint,0,9.28+i*.23,.89,width,.168,.14);
+  const w=side?8:21, x=side?-16.5:0;
+  box(shadow,x,13.25,.84,w+.38,5.61,.42);
+  const plate=new T.Mesh(new T.PlaneGeometry(w,5.25),sign);
+  plate.position.set(x,13.25,1.061);
+  group.add(plate);
+  if(side) {
+    for(const s of signs) {
+      // Cross-braced steel frames above the service corridor.
+      beam(iron,.23,[11,13.75+3.66*s,.41],[22,13.75-3.66*s,.41]);
+      beam(iron,.23,[22,13.75+3.66*s,.41],[33,13.75-3.66*s,.41]);
     }
   }
   finish();
@@ -332,32 +325,32 @@ export function createHall() {
   const light=new T.MeshBasicMaterial({vertexColors:true});
   const sign=new T.MeshBasicMaterial({map:signMap(false)});
   const sideSign=new T.MeshBasicMaterial({map:signMap(true)});
-  const floor=new T.Mesh(new T.PlaneGeometry(128,128),new T.MeshStandardMaterial({
-    map:floorMap(),metalness:.08,roughness:.61
+  // Crop the floor to the hall, retaining the metre-scale markings. Match
+  // the apron depth bias at grazing angles through the open end.
+  const floor=new T.Mesh(new T.PlaneGeometry(110,96),new T.MeshStandardMaterial({
+    map:floorMap(),metalness:.08,roughness:.61,polygonOffset:true,polygonOffsetUnits:-2
   }));
+  if(floor.material.map) {
+    floor.material.map.repeat.set(110/128,96/128);
+    floor.material.map.offset.set(9/128,16/128);
+  }
   floor.rotation.x=-Math.PI/2;
   floor.receiveShadow=true;
   group.add(floor);
-  const apron=new T.Mesh(new T.PlaneGeometry(640,640),new T.MeshBasicMaterial({color:0x566e80}));
-  apron.rotation.x=-Math.PI/2;
-  apron.position.y=-.12;
-  group.add(apron);
 
   const walls=[],structural=new T.Group();
   structural.name="Runway columns";
   group.add(structural);
   for(const [x,z,width,n,rotation] of [[0,-48,110,10,0],[0,48,110,10,Math.PI],
-    [55,0,96,8,-Math.PI/2],[-55,0,96,8,Math.PI/2]]) {
-    const {group:w,supports}=wall(width,n,x<0,metal,light,x===0?sideSign:sign);
+    [55,0,96,8,-Math.PI/2]]) {
+    const {group:w,supports}=wall(width,n,metal,light,x===0?sideSign:sign);
     w.position.set(x,0,z);
     w.rotation.y=rotation;
     group.add(w);
-    if(supports.children.length) {
-      supports.position.copy(w.position);
-      supports.rotation.copy(w.rotation);
-      supports.name=x?"Rear columns":z>0?"Port columns":"Starboard columns";
-      structural.add(supports);
-    }
+    supports.position.copy(w.position);
+    supports.rotation.copy(w.rotation);
+    supports.name=x?"Rear columns":z>0?"Port columns":"Starboard columns";
+    structural.add(supports);
     walls.push({w,supports});
   }
   // The forty repeating ceiling bays use only two instanced draws.

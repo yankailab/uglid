@@ -3,16 +3,7 @@ import { createApron } from "../airport/apron.js";
 import { mount } from "../airport/machines.js";
 import { openHall } from "../hangar/open.js";
 
-// Trim the east edge of the apron by the width of the door sill. Keep
-// the texture's west edge anchored so tyre tracks stay under the wheels.
 function threshold(apron,doorX) {
-  const slab=apron.children.find(o=>o.geometry?.parameters?.width===128);
-  const width=doorX-1+64;
-  slab.geometry.dispose();
-  slab.geometry=new T.PlaneGeometry(width,128);
-  slab.position.x=width/2-64;
-  slab.material.map.repeat.x=width/128;
-
   // A flush sill continues the painted towing line across the door rails.
   mount(apron,"Hangar 02 • Sill and towing line "+doorX,({box})=>{
     box(doorX-.5,-.025,0,1,.05,96,0x566879);
@@ -30,10 +21,9 @@ export function createSite(scene,offset) {
   outdoor.name="Stand 04";
   indoor.name="Hangar 02";
   indoor.position.copy(offset);
-  const apron=createApron();
-  apron.remove(apron.getObjectByName("Hangar 04"));
-  const masts=apron.children.filter(o=>o.name==="Apron light");
   const entry=offset.x-55;
+  const apron=createApron(entry);
+  const masts=apron.children.filter(o=>o.name==="Apron light");
   threshold(apron,entry);
   scene.add(apron,outdoor,indoor);
   const hall=openHall(indoor);

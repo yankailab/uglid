@@ -9,7 +9,6 @@ import { createAirfield } from "./airfield.js";
 import { createCells } from "./cells.js";
 import { blend, clamp, departure, localToECEF, origin, rangeAt, ray, repairStart, tangent } from "./route.js";
 
-const V=T.Vector3;
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
 
 // A macro near plane on the drone pass loses centimetres of depth at

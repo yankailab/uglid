@@ -161,16 +161,6 @@ function loop(now) {
   indicators(depth,focus,station,replay,view,terrain && terrain.depth<22.6);
 }
 
-// Navigation is independent of the animation. The scene installs no
-// pointer, wheel, touch, scroll or keyboard controls.
-const menu=document.querySelector(".menu");
-function navigation(open) {
-  $("nav").classList.toggle("visible",open);
-  menu.setAttribute("aria-expanded",open);
-}
-document.addEventListener("click",e=>navigation(menu.contains(e.target) && !$("nav").classList.contains("visible")));
-document.querySelector("header").addEventListener("keydown",e=>{if (e.key==="Escape") navigation(false)});
-
 align();
 refresh();
 setInterval(refresh,7200000);

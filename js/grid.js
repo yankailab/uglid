@@ -83,7 +83,7 @@ export function clipAxis(origin,plus,frame,pad=0) {
   return {lo,hi,minus:at(lo),plus:at(hi)};
 }
 
-function colour(t,selected,weight=1) {
+function colour(t,selected,weight) {
   return selected
     ? `rgba(${38+186*t},${172+83*t},${222+33*t},${weight})`
     : `rgba(${39+148*t},${89+145*t},${132+123*t},${(.72+.28*t)*weight})`;

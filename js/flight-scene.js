@@ -292,8 +292,8 @@ export function createFlightScene(canvas) {
   });
 
   function draw(screen,state) {
-    const {ctx,w,h,frame,insetTop=16} = screen;
-    const {depth,angles,orbit,ms,xyz,velocity,showCells=true} = state;
+    const {ctx,w,h,frame,insetTop} = screen;
+    const {depth,angles,orbit,ms,xyz,velocity,showCells} = state;
     const position = new V(...xyz);
     const attitude = stationAttitude(xyz,velocity);
     const view = frameOrbit(screen,position,depth,angles);
