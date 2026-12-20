@@ -14,10 +14,6 @@ export const crown=.00480;
 const cadmium=0xe1bd69, lip=0xfbe2a1, shadow=0x50391e;
 export const seatRadius=.505*inch/2;
 
-// The seated driver has made eight full turns. At this angle the two
-// far socket walls meet just below the chamfer, visible from the camera.
-export const socketCorner=new T.Vector3(hex,-hex/Math.sqrt(3),-chamfer);
-
 // The grommet and head share a bearing cone. Truncating it leaves a fine
 // reveal at the outer edge of the head and clearance around the shank.
 export function grommet({profile},n) {

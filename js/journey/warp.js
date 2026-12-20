@@ -1,9 +1,9 @@
 import { airportEntry, descentStart, orbitDuration, travel, zoomStart } from "./flyby.js";
-import { blend, duration, interpolate, itinerary, lat, lon, origin, radians, repairStart, socketPoint } from "./route.js";
+import { blend, boltPoint, duration, interpolate, itinerary, lat, lon, origin, radians, repairStart } from "./route.js";
 
 const zoomEnd=6.75, ramp=.5;
 export const returnDuration=8.25;
-const playbackRate=.8;
+const playbackRate=.7;
 const descentCue=9, returnCue=38.5, returnRate=1.5;
 // The renderer uses real seconds for loading and predicting the next ISS pass.
 export const descent=descentCue/playbackRate, returnStart=returnCue/playbackRate;
@@ -16,11 +16,10 @@ const timing=[
   [0,-offset],[.5*playbackRate,zoomStart-offset], // keep the half-second opening
   [6,17.5-offset],[8.25,21-offset],             // L23 flyby
   [descentCue,descentStart-offset],[11,airportEntry],
-  [14,23],[17,29.5],                            // runway and rotation
-  [20,38],[22,41.5],                            // scanner
-  [27.1,60],[30.5,repairStart],                 // ease past the fin and into the hangar
-  [33.5,repairStart+7],[36,repairStart+11.45],  // seat stud, clear driver
-  [37.8,duration-1],[returnCue,duration],       // hold the L40 socket corner
+  [14,23],[17.3,29.5],                          // runway and rotation
+  [20.8,38],[22.9,41.5],                        // scanner
+  [28.8,60],[32.7,repairStart],                 // ease past the fin and into the hangar
+  [36,repairStart+7],[returnCue,duration],       // seat the stud and withdraw the driver
 ];
 
 export function journeyAt(seconds) {
@@ -44,7 +43,7 @@ export function pullback(seconds,tip) {
   // arm. Raise the view through the roof, then ease into north-up.
   const elevation=end.elevation+(overhead.elevation-end.elevation)*blend(depth,27,21.5);
   const yaw=end.yaw+(overhead.yaw-end.yaw)*blend(depth,24,14);
-  const target=socketPoint(tip).lerp(overhead.target,blend(depth,21,14));
+  const target=boltPoint(tip).lerp(overhead.target,blend(depth,21,14));
   return {depth,target,yaw,elevation};
 }
 
