@@ -9,9 +9,9 @@ import { create787 } from "../js/hangar/b787.js";
 import { createRepair } from "../js/journey/repair.js";
 import {
   boltPoint, departure, depthAt, duration, itinerary, lat, lon, localToECEF, origin,
-  radians, rangeAt, ray, repairStart, socketPoint, tangent
+  radians, rangeAt, ray, repairStart, tangent
 } from "../js/journey/route.js";
-import { cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
+import { wgs84ToECEF } from "../js/uglid.js";
 
 test("The airport frame meets the globe at HKIA with the same north, up and scale",()=>{
   const anchor=h=>new V(...wgs84ToECEF(22.29512647,113.90850329,h));
@@ -41,8 +41,8 @@ test("The camera traverses every level, clears the hangar door and reaches the b
     let last;
     const levels=new Set();
     let throughDoor=false;
-    for (let i=0;i<=fps*duration;i++) {
-      const t=i/fps;
+    for (let i=0;i<=Math.ceil(fps*duration);i++) {
+      const t=Math.min(i/fps,duration);
       repair.update(t-repairStart);
       const {target,depth,yaw,elevation,rangeScale=1}=itinerary(t,repair.tip);
       const range=rangeAt(depth)*rangeScale;
@@ -64,14 +64,14 @@ test("The camera traverses every level, clears the hangar door and reaches the b
       }
       if (t===0) assert.equal(depth,6);
       if (t===duration) {
-        assert.equal(depth,40);
-        assert.ok(range<.0014);
-        assert.deepEqual(target,socketPoint(repair.tip));
+        assert.equal(depth,34);
+        assert.ok(range>.08 && range<.09);
+        assert.deepEqual(target,boltPoint(repair.tip));
       }
       last={eye,target,depth,yaw,elevation};
     }
     assert.ok(throughDoor);
-    for(let level=6;level<=40;level++) assert.ok(levels.has(level),"Skipped L"+level);
+    for(let level=6;level<=34;level++) assert.ok(levels.has(level),"Skipped L"+level);
   }
 });
 
@@ -109,39 +109,19 @@ test("The wrist withdraws from the seated stud and clears the six socket corners
   }
 });
 
-test("The last zoom resolves the inside socket corner and holds its L40 cell",()=>{
+test("The last shot keeps the whole seated fastener in frame during withdrawal",()=>{
   const repair=createRepair();
-  repair.update(10);
-  repair.group.updateMatrixWorld(true);
   const bolt=repair.arm.getObjectByName("CA21037-4-8HS");
-  const corner=socketPoint(repair.tip);
-  // The inner flats meet 0.17 mm below the face at the foot of the bevel.
-  const half=.141*.0254/2;
-  const vertex=bolt.localToWorld(new V(half,-half/Math.sqrt(3),-.00017));
-  assert.ok(corner.distanceTo(vertex)<1e-10);
-  const id=fromECEF(...corner.clone().applyMatrix4(localToECEF).toArray(),40).id;
-  assert.equal(cellSize(40)*1000,.1220703125);
-  assert.equal(id,"UGLID1-L40-3444616416416576605012722144136244033235");
-  let previous=0;
-  for (let t=repairStart+10;t<=duration;t+=1/30) {
+  for (let i=0;i<=60;i++) {
+    const t=repairStart+10+(duration-repairStart-10)*i/60;
     repair.update(t-repairStart);
-    repair.group.updateMatrixWorld(true);
-    const {target,depth,yaw,elevation,focus}=itinerary(t,repair.tip);
-    assert.ok(depth>=previous && depth<=40);
-    previous=depth;
-    if (t>=duration-1) assert.equal(depth,40);
-    if (t<=repairStart+10.85) {
-      assert.deepEqual(focus,boltPoint(repair.tip));
-      continue;
-    }
-    assert.deepEqual(focus??target,corner);
-    if (depth<36) continue;
-    assert.deepEqual(target,corner);
-    const direction=ray(yaw,elevation);
-    const eye=target.clone().addScaledVector(direction,rangeAt(depth));
-    const [hit]=new Raycaster(eye,direction.negate()).intersectObject(repair.group);
-    assert.equal(hit?.object===bolt,true);
-    assert.ok(hit.point.distanceTo(corner)<1e-8);
+    const {target,depth,focus}=itinerary(t,repair.tip);
+    assert.deepEqual(focus??target,boltPoint(repair.tip));
+    assert.ok(depth<=34);
+    const centre=bolt.getWorldPosition(new V());
+    // Include both the off-axis framing and the radius of the grommet.
+    const extent=target.distanceTo(centre)+.505*.0254/2;
+    assert.ok(extent<(rangeAt(depth)-extent)*tangent);
   }
 });
 

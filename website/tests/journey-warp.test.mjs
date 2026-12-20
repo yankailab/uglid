@@ -4,7 +4,7 @@ import { Vector3 as V } from "../js/vendor/three/three.module.min.js";
 import { cellSize } from "../js/uglid.js";
 import { airportEntry, descentStart, flyby, orbitDuration } from "../js/journey/flyby.js";
 import { createRepair } from "../js/journey/repair.js";
-import { duration, itinerary, lat, lon, origin, radians, rangeAt, ray, repairStart } from "../js/journey/route.js";
+import { driverClear, duration, itinerary, lat, lon, origin, radians, rangeAt, ray, repairStart } from "../js/journey/route.js";
 import { cycle, descent, homeward, journeyAt, pullback, returnDuration, returnStart } from "../js/journey/warp.js";
 
 const repair=createRepair();
@@ -22,18 +22,18 @@ test("The globe stays at L6 for half a second before the camera moves toward the
   assert.ok(moving.depth>6 && moving.target.length()>0);
 });
 
-test("The 44-second journey plays at 0.8× through the flyby, takeoff and repair",()=>{
-  assert.equal(cycle,55);
-  assert.equal(journeyAt(6/.8).clock,17.5);
-  assert.equal(journeyAt(17/.8).t,29.5);
-  assert.equal(journeyAt(30.5/.8).t,repairStart);
-  assert.equal(returnStart,38.5/.8);
+test("The 44-second journey plays at 0.7× overall with more time for takeoff through repair",()=>{
+  assert.equal(cycle,44/.7);
+  assert.ok(Math.abs(journeyAt(6/.7).clock-17.5)<1e-10);
+  assert.equal(journeyAt(17.3/.7).t,29.5);
+  assert.equal(journeyAt(32.7/.7).t,repairStart);
+  assert.equal(returnStart,38.5/.7);
   assert.equal(journeyAt(0).clock,0);
   assert.equal(journeyAt(descent).clock,descentStart);
   assert.equal(journeyAt(returnStart).t,duration);
   assert.equal(journeyAt(cycle).out,returnDuration);
   const fps=60, order=[], lengths=[0,0,0,0,0];
-  let station=0, takeoff=0, airborne=0, scanner=0, drive=0, retract=0, corner=0;
+  let station=0, takeoff=0, airborne=0, scanner=0, drive=0, retract=0;
   for(let frame=0;frame<fps*cycle;frame++) {
     const {clock,t,out,chapter}=journeyAt(frame/fps);
     if (order.at(-1)!==chapter) order.push(chapter);
@@ -49,15 +49,15 @@ test("The 44-second journey plays at 0.8× through the flyby, takeoff and repair
     if (t>=38.7 && t<=41.5) scanner++;
     if (t>=38.7 && t<=70.4) assert.equal(cellSize(Math.round(depth)),.5);
     if (t>=repairStart+7 && t<=repairStart+10) drive++;
-    if (t>repairStart+10 && t<=repairStart+11.45) retract++;
-    if (depth===40) corner++;
+    if (t>repairStart+10) retract++;
   }
   assert.deepEqual(order,[0,1,2,3,4,0]);
   assert.ok(lengths.every(n=>n>=4*fps));
-  assert.ok(station>=2.2*fps);
-  assert.ok(takeoff>=2.95*fps && airborne>=fps);
-  assert.ok(scanner>=1.5*fps);
-  assert.ok(drive>=1.7*fps && retract>=.65*fps && corner>=.6*fps);
+  assert.ok(station>=3.2*fps);
+  assert.ok(takeoff>=4.7*fps && airborne>=1.8*fps);
+  assert.ok(scanner>=2.4*fps);
+  assert.ok(lengths[3]>=13.9*fps);
+  assert.ok(drive>=2.7*fps && retract>=.8*fps);
 });
 
 test("The camera and aircraft use the same smooth clock through the loop",()=>{
@@ -67,14 +67,14 @@ test("The camera and aircraft use the same smooth clock through the loop",()=>{
   for(let frame=1;frame<=fps*cycle;frame++) {
     const current=journeyAt(frame/fps);
     const rate=(current.t-previous.t)*fps;
-    assert.ok(rate>0 && rate<3.3);
+    assert.ok(rate>0 && rate<2.5);
     // The opening spin still eases in over half a second. The zoom is slower.
-    const maxChange=frame<=fps/2 ? .1 : .06;
+    const maxChange=frame<=fps/2 ? .12 : .03;
     assert.ok(Math.abs(rate-speed)<maxChange,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
       const delta=itinerary(current.t).depth-itinerary(previous.t).depth;
-      assert.ok(delta>=0 && delta<3.2/fps,"Keep zooming forward from the runway to the socket");
+      assert.ok(delta>=0 && delta<3.2/fps,"Keep zooming forward from the runway to the fastener");
     }
     speed=rate;
     previous=current;
@@ -84,7 +84,11 @@ test("The camera and aircraft use the same smooth clock through the loop",()=>{
 test("The camera climbs straight from the bolt through the roof and every level to L6",()=>{
   const last=itinerary(duration,tip),overhead=itinerary(14);
   assert.deepEqual(pullback(0,tip),last);
-  assert.equal(last.depth,40);
+  assert.equal(last.depth,34);
+  assert.equal(duration,repairStart+driverClear);
+  assert.ok(journeyAt(returnStart-1/60).out<0);
+  assert.equal(journeyAt(returnStart).out,0);
+  assert.ok(pullback(journeyAt(returnStart+1/60).out,tip).depth<last.depth);
   assert.ok(returnDuration<9);
   const levels=new Set();
   let prev,roof=false;
@@ -112,9 +116,9 @@ test("The camera climbs straight from the bolt through the roof and every level 
     }
     if(prev) {
       const rate=(prev.depth-depth)*fps;
-      assert.ok(rate>=0 && rate<5.5);
-      if (depth<38 && depth>7.5) {
-        assert.ok(Math.abs(rate-5.44)<1e-9,"Single uninterrupted zoom through the arm, panel and hangar");
+      assert.ok(rate>=0 && rate<4.5);
+      if (depth<32.5 && depth>7.5) {
+        assert.ok(Math.abs(rate-4.48)<1e-9,"Single uninterrupted zoom through the arm, panel and hangar");
       }
       assert.ok(eye.distanceTo(prev.eye)<4.3*range/fps);
       assert.ok(eye.y>=prev.eye.y);
@@ -125,7 +129,7 @@ test("The camera climbs straight from the bolt through the roof and every level 
     prev={depth,eye,yaw,elevation};
   }
   assert.ok(roof);
-  assert.deepEqual([...levels],Array.from({length:35},(_,i)=>40-i));
+  assert.deepEqual([...levels],Array.from({length:29},(_,i)=>34-i));
 });
 
 test("The warp leaves the airport projection aligned and rejoins the next flyby at matching spin",()=>{
