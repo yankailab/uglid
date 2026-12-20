@@ -3,28 +3,31 @@ import { blend, duration, interpolate, itinerary, lat, lon, origin, radians, rep
 
 const zoomEnd=6.75, ramp=.5;
 export const returnDuration=8.25;
-export const descent=9, returnStart=38.5;
-const returnRate=1.5;
-export const cycle=returnStart+returnDuration/returnRate;
+const playbackRate=.8;
+const descentCue=9, returnCue=38.5, returnRate=1.5;
+// The renderer uses real seconds for loading and predicting the next ISS pass.
+export const descent=descentCue/playbackRate, returnStart=returnCue/playbackRate;
+export const cycle=(returnCue+returnDuration/returnRate)/playbackRate;
 
-// Playback seconds → airport simulation seconds. One continuous clock keeps
+// Timeline seconds → airport simulation seconds. One continuous clock keeps
 // the lens, moving subjects and their cells together. The ISS uses wall time.
 const offset=orbitDuration-airportEntry;
 const timing=[
-  [0,-offset],[.5,zoomStart-offset],           // half a second at globe scale
+  [0,-offset],[.5*playbackRate,zoomStart-offset], // keep the half-second opening
   [6,17.5-offset],[8.25,21-offset],             // L23 flyby
-  [descent,descentStart-offset],[11,airportEntry],
+  [descentCue,descentStart-offset],[11,airportEntry],
   [14,23],[17,29.5],                            // runway and rotation
   [20,38],[22,41.5],                            // scanner
   [27.1,60],[30.5,repairStart],                 // ease past the fin and into the hangar
   [33.5,repairStart+7],[36,repairStart+11.45],  // seat stud, clear driver
-  [37.8,duration-1],[returnStart,duration],     // hold the L40 socket corner
+  [37.8,duration-1],[returnCue,duration],       // hold the L40 socket corner
 ];
 
 export function journeyAt(seconds) {
   // Match the globe's spin across the loop and keep the pullback linear.
-  const t=seconds<returnStart ? interpolate(timing,seconds,returnRate)[0]
-    : duration+(seconds-returnStart)*returnRate;
+  const time=seconds*playbackRate;
+  const t=time<returnCue ? interpolate(timing,time,returnRate)[0]
+    : duration+(time-returnCue)*returnRate;
   const clock=t+offset, out=t-duration;
   const chapter=clock<descentStart || out>=3 ? 0 :
     t<21 ? 1 : t<41.5 ? 2 : t<repairStart ? 3 : 4;
