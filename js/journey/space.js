@@ -7,7 +7,7 @@ import { drawAxes, rootAxes } from "../grid.js";
 import { drawSurfaceGrid } from "../surface-grid.js";
 import { equator, pole } from "../occlusion.js";
 import { cellSize } from "../uglid.js";
-import { descentStart, horizon, orbitDuration, orbitView } from "./flyby.js";
+import { descentStart, horizon, orbitDuration, orbitView, zoomStart } from "./flyby.js";
 import { origin, blend } from "./route.js";
 
 const V=T.Vector3;
@@ -125,9 +125,9 @@ export function createSpace(renderer) {
     const attitude=stationAttitude(xyz,velocity);
     const display=stationDisplay(view,position,attitude,half??new V(30,54.5,35),depth);
     const span=109*display.factor*scale;
-    if (clock<4 || arrival>0) {
+    if (clock<5 || arrival>0) {
       const p=project(view,display.point), held=frameStation(view,display,span,0);
-      const release=arrival>0?1-arrival:blend(clock,0,4);
+      const release=arrival>0?1-arrival:blend(clock,zoomStart,5);
       center.x+=(p.x-held.x)*release;
       center.y+=(p.y-held.y)*release;
     }

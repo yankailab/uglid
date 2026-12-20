@@ -2,7 +2,7 @@ import { Vector3 as V } from "../vendor/three/three.module.min.js";
 import { frameOrbit, stationAttitude } from "../flight-scene.js";
 import { blend, clamp, itinerary, lat, lon, origin, radians, rangeAt, tangent } from "./route.js";
 
-export const orbitDuration=27, airportEntry=14;
+export const zoomStart=1, orbitDuration=27, airportEntry=14;
 export const descentStart=orbitDuration-(airportEntry-9.5);
 const north=new V(-Math.cos(lon)*Math.sin(lat),-Math.sin(lon)*Math.sin(lat),Math.cos(lat));
 const mix=(a,b,u)=>a+(b-a)*u;
@@ -18,14 +18,14 @@ export function travel(t,start,end,ramp) {
 }
 
 function lens(t) {
-  if (t<21) return mix(6,23,travel(t,0,17.5,3));
+  if (t<21) return mix(6,23,travel(t,zoomStart,17.5,3));
   return mix(23,15,travel(t,21,orbitDuration,1));
 }
 
 // Distances in units of the short screen dimension. The station leaves
 // screen right as the camera passes, leaving the airport in the centre of the frame.
 function aim(t,position,depth,angles) {
-  if (t<4) return position.clone().multiplyScalar(blend(t,0,4));
+  if (t<5.5) return position.clone().multiplyScalar(blend(t,zoomStart,5.5));
   if (t<=17.5) return position.clone();
   if (t>=orbitDuration) return origin.clone();
 
@@ -54,9 +54,9 @@ export function orbitView(screen,{depth,target,lon,lat}) {
 // Turn the horizon towards Hong Kong while passing the station, then
 // magnify the terrain as the foreground pulls back. Both meet at L15.
 export function horizon(view,t,depth) {
-  if (t<=1.6 || t>=orbitDuration) return view;
+  if (t<=3.8 || t>=orbitDuration) return view;
   const span=Math.min(view.frame.w,view.frame.h);
-  const altitude=blend(t,1.6,7.6);
+  const altitude=blend(t,3.8,9);
   const turn=blend(t,18.5,descentStart);
   const d=depth-7;
   const farDepth=t>=descentStart ? itinerary(airportEntry+t-orbitDuration).depth
@@ -93,7 +93,7 @@ export function flyby(seconds,position,velocity,startLon,startLat) {
   const reference=startLon+53*radians;
   const delta=Math.atan2(eye.y,eye.x)-reference;
   const stationLon=reference+Math.atan2(Math.sin(delta),Math.cos(delta));
-  const follow=blend(t,0,10.4), land=blend(t,descentStart,orbitDuration);
+  const follow=blend(t,zoomStart,11.4), land=blend(t,descentStart,orbitDuration);
   const heading=mix(startLon-1.5*radians*t,stationLon,follow);
   const tilt=mix(startLat,Math.asin(eye.z),follow);
   const angles={lon:mix(heading,lon,land),lat:mix(tilt,lat,land)};
