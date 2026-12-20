@@ -1,7 +1,7 @@
 import { createFlightScene } from "./flight-scene.js";
 import { initialOrbit, loadOrbit, orbitProvider } from "./orbit.js";
 import { cellSize, ecefToWGS84, fromECEF } from "./uglid.js";
-import { splitAt } from "./view.js";
+import { orbitHalo, splitAt } from "./view.js";
 
 const $ = id => document.getElementById(id);
 const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
@@ -13,7 +13,7 @@ export function spinLongitude(lon,elapsedMs) {
   return lon - elapsedMs * rad * .0015;
 }
 
-export function createHero(showDetails,motion) {
+export function createTracker(showDetails,motion) {
   let orbit = initialOrbit(), paused;
   function refresh() {
     loadOrbit().then(next=>{
@@ -28,7 +28,9 @@ export function createHero(showDetails,motion) {
   const label = $("iss-label"), code = $("address").querySelector("code");
   const plus = $("finer"), minus = $("coarser");
   const resolution = $("resolution"), selection = $("selected").querySelector("span");
-  const drawFlight = createFlightScene($("hero-planet"));
+  let dirty = true, previousCells;
+  function invalidate() { dirty = true }
+  const drawFlight = createFlightScene($("hero-planet"),invalidate);
   const angles = {panX:0,panY:0};
   const fingers = new Map();
   let depth = 6, target = 6;
@@ -41,6 +43,7 @@ export function createHero(showDetails,motion) {
     angles.lon = Math.atan2(y,x)-53*rad;
     angles.lat = (z<0?-21:21)*rad;
     angles.panX = angles.panY = 0;
+    invalidate();
     zoom(level);
   }
   function resize(view) {
@@ -50,14 +53,8 @@ export function createHero(showDetails,motion) {
   }
 
   function indicators({view,icon,span},address,replay) {
-    const {level,frame,center,planetRadius} = view;
-    const short = Math.min(frame.w,frame.h);
-    halo.hidden = planetRadius>short*2;
-    if (!halo.hidden) {
-      halo.style.left = center.x+"px";
-      halo.style.top = center.y+"px";
-      halo.style.width = halo.style.height = 2*planetRadius+"px";
-    }
+    const {level,frame} = view;
+    orbitHalo(halo,view);
     if (previousLevel!==level) {
       resolution.firstElementChild.textContent = "L"+level;
       resolution.lastElementChild.textContent = cellSize(level).toLocaleString("en-US")+" m/side";
@@ -93,6 +90,11 @@ export function createHero(showDetails,motion) {
   function tick(dt,showCells) {
     if (!paused) angles.lon = spinLongitude(angles.lon,dt);
     if (!screen) return;
+    // Once a paused zoom settles there is no new orbit, mesh or overlay to
+    // render until the user moves the camera or an asset finishes loading.
+    if (paused && depth===target && !dirty && previousCells===showCells) return;
+    dirty = false;
+    previousCells = showCells;
     const step = dt*.013;
     depth += clamp((target-depth)*(1-Math.exp(-dt/142)),-step,step);
     if (Math.abs(target-depth)<.001) depth = target;
@@ -103,7 +105,7 @@ export function createHero(showDetails,motion) {
     const level = result.view.level, replay = elements.staleAt(now);
     const source = replay ? "Orbit replay" : elements.source === "cache" ? "Cached orbit estimate"
       : elements.source === "snapshot" ? "Saved orbit estimate" : "Orbit estimate";
-    sample = {time:now,orbit:elements,ms,source,provider:orbitProvider(elements),epoch:elements.epoch,xyz,level,speed,cells:result.cells};
+    sample = {time:now,orbit:elements,ms,source,provider:orbitProvider(elements),epoch:elements.epoch,xyz,level,speed,getCells:result.getCells};
     indicators(result,fromECEF(...xyz,level).id,replay);
   }
 
@@ -111,7 +113,7 @@ export function createHero(showDetails,motion) {
   function showAddress() {
     if (!sample) return;
     const {xyz,level} = sample;
-    showDetails(splitAt(xyz,level),xyz,ecefToWGS84(...xyz),sample);
+    showDetails(splitAt(xyz,level),xyz,ecefToWGS84(...xyz),{...sample,cells:sample.getCells()});
   }
   label.onclick = event => { if (!event.detail || !moved) showAddress() };
 
@@ -135,11 +137,13 @@ export function createHero(showDetails,motion) {
 
   function pan(dx,dy) {
     const {w,h} = screen.frame;
+    invalidate();
     angles.panX = clamp(angles.panX+dx,-w*.24,w*.24);
     angles.panY = clamp(angles.panY+dy,-h*.24,h*.24);
   }
   function rotate(dx,dy) {
     const distance = .4*Math.min(screen.frame.w,screen.frame.h);
+    invalidate();
     angles.lon -= dx/distance;
     angles.lat = clamp(angles.lat+dy/distance,-1.54,1.54);
   }

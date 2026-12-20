@@ -36,7 +36,7 @@ export function prepareBatches(model) {
 // Triangles confined to one cell (or two face neighbours) only touch the
 // cells of their vertices. Send the rest to the exact triangle / cell test.
 export function surfaceReader(localToECEF) {
-  const transform=new T.Matrix4(), instance=new T.Matrix4();
+  const transform=new T.Matrix4(), parent=new T.Matrix4();
   const point=new V(), bounds=new T.Box3(), sphere=new T.Sphere();
   let vertices=new Float64Array(0), triangles=new Float64Array(0);
   // Stamp per object instead of clearing the whole scratch volume for each
@@ -59,8 +59,8 @@ export function surfaceReader(localToECEF) {
     }
     // The whole run either fits one cell or touches only cells already
     // marked on this object. Otherwise run the original exact tests.
-    function covered(box) {
-      const {min,max}=bounds.copy(box).applyMatrix4(transform);
+    function covered() {
+      const {min,max}=bounds;
       const a=Math.floor(min.x/side)-ax,b=Math.floor(min.y/side)-ay,c=Math.floor(min.z/side)-az;
       const u=Math.floor(max.x/side)-ax,v=Math.floor(max.y/side)-ay,w=Math.floor(max.z/side)-az;
       if (a===u && b===v && c===w) { mark(a,b,c); return true }
@@ -78,15 +78,7 @@ export function surfaceReader(localToECEF) {
       if (!bounds.intersectsSphere(sphere)) return;
       const {start,count}=geometry.drawRange;
       const end=Math.min(start+count,index?.count??p.count);
-      if (end-start<3) return;
-      // On approach an entire aircraft can fit inside one cell. Test
-      // the transformed bounds before walking thousands of triangles.
-      const {min,max}=bounds;
-      const bx=Math.floor(min.x/side), by=Math.floor(min.y/side), bz=Math.floor(min.z/side);
-      if (bx===Math.floor(max.x/side) && by===Math.floor(max.y/side) && bz===Math.floor(max.z/side)) {
-        mark(bx-ax,by-ay,bz-az);
-        return;
-      }
+      if (end-start<3 || covered()) return;
       if (vertices.length<p.count*6) vertices=new Float64Array(p.count*6);
       function project(lo,hi) {
         for (let i=lo; i<=hi; i++) {
@@ -103,7 +95,8 @@ export function surfaceReader(localToECEF) {
       for (let i=start;i+2<end;i+=3) {
         if (parts && i%batchSize===0) {
           const {box,lo,hi}=parts[i/batchSize];
-          if (covered(box)) { i+=batchSize-3; continue }
+          bounds.copy(box).applyMatrix4(transform);
+          if (covered()) { i+=batchSize-3; continue }
           project(lo,hi);
         }
         const a=(index?index.getX(i):i)*6, b=(index?index.getX(i+1):i+1)*6, c=(index?index.getX(i+2):i+2)*6;
@@ -140,9 +133,10 @@ export function surfaceReader(localToECEF) {
       if (!child.isMesh || child.material?.visible===false) return;
       transform.multiplyMatrices(localToECEF,child.matrixWorld);
       if (child.isInstancedMesh) {
+        parent.copy(transform);
         for (let i=0;i<child.count;i++) {
-          child.getMatrixAt(i,instance);
-          transform.multiplyMatrices(localToECEF,child.matrixWorld).multiply(instance);
+          child.getMatrixAt(i,transform);
+          transform.premultiply(parent);
           mesh(child.geometry);
         }
       } else mesh(child.geometry);
@@ -159,7 +153,7 @@ export function surfaceReader(localToECEF) {
 export function createCells(localToECEF) {
   const read=surfaceReader(localToECEF), stationary=new WeakMap();
   const inverse=localToECEF.clone().invert();
-  const group=new T.Group(), center=new V(), ecef=new V();
+  const group=new T.Group(), center=new V(), ecef=new V(), base=new V();
   group.name="UGLID occupancy";
   group.quaternion.setFromRotationMatrix(inverse);
   const material=new T.LineBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,fog:false});
@@ -171,21 +165,6 @@ export function createCells(localToECEF) {
 
   const cube=new T.BoxGeometry();
   const skin=new T.Mesh(cube,new T.MeshBasicMaterial({color:0xffb43c,transparent:true,depthWrite:false,fog:false}));
-  // Give the focus cell a crisp gold rim at microscope scale. Measure
-  // its width in pixels so the rim stays finer than the actual cell.
-  const rim={value:0};
-  skin.material.onBeforeCompile=shader=>{
-    shader.uniforms.rim=rim;
-    shader.vertexShader="varying vec2 faceUV;\n"+shader.vertexShader.replace(
-      "#include <begin_vertex>", "#include <begin_vertex>\nfaceUV=uv;");
-    shader.fragmentShader="uniform float rim; varying vec2 faceUV;\n"+shader.fragmentShader.replace(
-      "#include <opaque_fragment>",`
-        vec2 border=min(faceUV,1.-faceUV)/max(fwidth(faceUV),vec2(.00001));
-        float stroke=rim*(1.-smoothstep(1.,2.,min(border.x,border.y)));
-        diffuseColor.a=mix(diffuseColor.a,1.,stroke);
-        #include <opaque_fragment>
-      `);
-  };
   const outline=new T.LineSegments(new T.EdgesGeometry(cube),
     new T.LineBasicMaterial({color:0xffd15d,transparent:true,depthWrite:false,fog:false}));
   // A subdued continuation through the body keeps the addressed cell
@@ -193,16 +172,18 @@ export function createCells(localToECEF) {
   const hidden=new T.LineSegments(outline.geometry,
     new T.LineBasicMaterial({color:0xffc54e,transparent:true,depthWrite:false,depthFunc:T.GreaterDepth,fog:false}));
   outline.add(hidden);
+  skin.position.setScalar(.5);
+  outline.position.copy(skin.position);
   skin.renderOrder=3;
   outline.renderOrder=4;
   group.add(skin,outline);
 
   // A 64-cell window lets us use small, exact integer vertex positions
-  // all the way down to fractional millimetres. One mask per grid corner
-  // deduplicates the three outgoing edges even between differently colored parts.
-  const occupied=new Uint8Array(64**3), edges=new Uint8Array(64**3);
+  // all the way down to fractional millimetres. Each corner has a bit for
+  // each outgoing edge and a fourth for the cell anchored there.
+  const flags=new Uint8Array(64**3), occupied=1<<3;
   const tint=new T.Color();
-  let positions,colors,n=0;
+  let positions,colors,rgbaWords,n=0;
   function grow() {
     // Reserve the runway grid up front to avoid reallocating during takeoff.
     const capacity=Math.max(16384,2*n);
@@ -213,24 +194,28 @@ export function createCells(localToECEF) {
       geometry.dispose();
     }
     positions=next; colors=rgba;
+    // The four normalized color bytes of a vertex can be copied together.
+    rgbaWords=new Uint32Array(colors.array.buffer);
     geometry.setAttribute("position",positions);
     geometry.setAttribute("color",colors);
   }
   grow();
   function wire(key,x,y,z,alpha) {
+    const first=n;
     // Each axis owns four parallel edges.
     for (let axis=0;axis<3;axis++) {
       const step=directions[axis], mask=1<<axis;
       const p=directions[(axis+1)%3], q=directions[(axis+2)%3];
       for (let k=0;k<4;k++) {
         const offset=(k&1 ? p:0)+(k&2 ? q:0);
-        if (edges[key+offset]&mask) continue;
-        edges[key+offset]|=mask;
+        if (flags[key+offset]&mask) continue;
+        flags[key+offset]|=mask;
         if (n+2>positions.count) grow();
         for (let j=0;j<2;j++) {
           const v=offset+step*j;
           positions.setXYZ(n,x+(v>>12),y+((v>>6)&1),z+(v&1));
-          colors.setXYZW(n,tint.r,tint.g,tint.b,alpha);
+          if (n===first) colors.setXYZW(n,tint.r,tint.g,tint.b,alpha);
+          else rgbaWords[n]=rgbaWords[first];
           n++;
         }
       }
@@ -246,22 +231,20 @@ export function createCells(localToECEF) {
     const side=cellSize(level);
     radius=T.MathUtils.clamp(radius,2,28);
     ecef.copy(focus).applyMatrix4(localToECEF);
-    const base=ecef.clone().divideScalar(side).floor().multiplyScalar(side);
+    base.copy(ecef).divideScalar(side).floor().multiplyScalar(side);
     group.position.copy(base).applyMatrix4(inverse);
     group.scale.setScalar(side);
-    skin.position.setScalar(.5);
-    outline.position.copy(skin.position);
     center.copy(base).addScalar(side/2).applyMatrix4(inverse);
-    rim.value=T.MathUtils.smoothstep(level,35,39);
-    skin.material.opacity=(.16+.16*rim.value)*opacity;
+    skin.material.opacity=.16*opacity;
     outline.material.opacity=.96*opacity;
-    hidden.material.opacity=(.38+.2*rim.value)*opacity;
+    hidden.material.opacity=.38*opacity;
     material.opacity=opacity;
     group.visible=opacity>0;
     n=0;
     let count=group.visible ? 1 : 0;
-    occupied.fill(0); edges.fill(0);
-    occupied[origin]=1;
+    flags.fill(0);
+    flags[origin]=occupied;
+    const radiusSq=(radius*side)**2;
     for (const {object,samples,moving=false,color=0x36d5ff,opacity:strength=1} of targets) {
       if (!group.visible || !visible(object) || strength<=0) continue;
       let hits;
@@ -283,14 +266,14 @@ export function createCells(localToECEF) {
       tint.set(color);
       for (let i=0;i<hits.length;i+=3) {
         const dx=hits[i]-ecef.x, dy=hits[i+1]-ecef.y, dz=hits[i+2]-ecef.z;
-        const distance=Math.sqrt(dx*dx+dy*dy+dz*dz)/side;
-        if (distance>radius) continue;
+        const distanceSq=dx*dx+dy*dy+dz*dz;
+        if (distanceSq>radiusSq) continue;
         const x=(hits[i]-base.x)/side-.5, y=(hits[i+1]-base.y)/side-.5, z=(hits[i+2]-base.z)/side-.5;
         const key=origin+x*X+y*Y+z;
-        if (occupied[key]) continue;
-        occupied[key]=1;
+        if (flags[key]&occupied) continue;
+        flags[key]|=occupied;
         count++;
-        const fade=1-T.MathUtils.smoothstep(distance,.68*radius,radius);
+        const fade=1-T.MathUtils.smoothstep(Math.sqrt(distanceSq)/side,.68*radius,radius);
         wire(key,x,y,z,Math.min(1,.57*strength*fade));
       }
     }

@@ -1,5 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
-import { copy, label, setIcon, setupPage, sheet, toggleFullScreen } from "../ui.js";
+import { copyField, label, setIcon, setupPage, sheet, toggleFullScreen } from "../ui.js";
 import { controlCamera } from "../airport/camera.js";
 import { createWorld, separation } from "./world.js";
 
@@ -145,7 +145,12 @@ function setup() {
   $("selected").onclick=()=>focus(current,current.active);
   $("reset").onclick=()=>frame(view);
   $("overhead").onclick=overhead;
-  $("layers").onclick=()=>{showGrid=!showGrid; dirty=true};
+  $("layers").onclick=()=>{
+    showGrid=!showGrid;
+    label($("layers"),showGrid?"Hide all cells":"Show all cells");
+    $("layers").setAttribute("aria-pressed",showGrid);
+    dirty=true;
+  };
   $("replay").onclick=replay;
   $("full").onclick=toggleFullScreen;
   document.addEventListener("keydown",e=>{
@@ -177,7 +182,7 @@ function setup() {
         b.onclick=()=>{panel.close(); focus(area,i)};
       }
     }
-    add("button","Replay drone crossing","button primary").onclick=()=>{
+    add("button","Replay drone crossing","button").onclick=()=>{
       panel.close();
       stand.seek(2);
       changeLevel(27);
@@ -192,14 +197,7 @@ function setup() {
     const u=snapshot.units[active];
     sheet(u.id+" · "+u.zone);
     add("p",u.action+" · "+count(u.cells.size)+" occupied cells at L"+level+" ("+distance(sim.display.size)+" per side).");
-    add("small",current===hangar?"Under-deck LiDAR":u.base?"Scanner centre":"Drone centre");
-    const b=add("button","","copy");
-    const id=document.createElement("code");
-    id.textContent=u.code.id;
-    b.append(id,$("address").querySelector("svg").cloneNode(true));
-    setIcon(b,"copy");
-    b.title="Copy UGLID";
-    b.onclick=()=>copy(b,u.code.id);
+    copyField(current===hangar?"Under-deck LiDAR":u.base?"Scanner centre":"Drone centre",u.code.id,"UGLID");
     add("small","128-bit wire ID and row key · Hex");
     add("code",u.code.hex);
     const p=sim.display.center(sim.display.key(u.head)).add(current.root.position);
@@ -210,7 +208,7 @@ function setup() {
       add("p","The proposed move would overlap these L28 aircraft cells.");
       for(const key of sim.approach.conflict) add("code",sim.control.address(key).id).style.display="block";
     }
-    add("button","Follow "+u.name,"button primary").onclick=()=>{panel.close(); focus(current,active)};
+    add("button","Follow "+u.name,"button").onclick=()=>{panel.close(); focus(current,active)};
   };
 
   function notice(title,note,alarm=false) {
@@ -236,9 +234,13 @@ function setup() {
       });
       if(view==="overview"||area===current) {
         total+=units.length;
-        const occupied=new Set();
-        for(const u of units) for(const key of u.cells) occupied.add(key);
-        cells+=occupied.size;
+        // The L28 reservation map already counts unique occupied cells.
+        if(area.sim.display===area.sim.control) cells+=area.sim.live.size;
+        else {
+          const occupied=new Set();
+          for(const u of units) for(const key of u.cells) occupied.add(key);
+          cells+=occupied.size;
+        }
       }
     }
     const {snapshot,active,sim}=current, unit=snapshot.units[active];
@@ -248,8 +250,6 @@ function setup() {
     $("address").querySelector("code").textContent=unit.code.id;
     $("resolution").firstElementChild.textContent="L"+level;
     $("resolution").lastElementChild.textContent=distance(sim.display.size)+"/side";
-    label($("layers"),showGrid?"Hide all cells":"Show all cells");
-    $("layers").setAttribute("aria-pressed",showGrid);
     const {t,warning,withdrawing,lift}=snapshot;
     if(warning) {
       const text=current===stand?"Fuselage":"Wing";
@@ -268,8 +268,13 @@ function setup() {
   function placeTags() {
     const placed=[], small=width<=680;
     for(const area of areas) {
-      const near=camera.position.distanceTo(anchor.copy(area.frame.units[area.active].head).add(area.root.position))<39;
+      const visible=area.root.visible&&(view==="overview"||area===current);
+      const near=visible&&camera.position.distanceTo(anchor.copy(area.frame.units[area.active].head).add(area.root.position))<39;
       area.tags.forEach((tag,i)=>{
+        if(!visible||(near&&i!==area.active)) {
+          if(!tag.hidden) tag.hidden=true;
+          return;
+        }
         const unit=area.frame.units[i];
         anchor.copy(unit.head).add(area.root.position);
         const depth=camera.position.distanceTo(anchor);
@@ -281,9 +286,9 @@ function setup() {
         let top=y-stem-(small?22:28);
         while(placed.some(p=>Math.abs(x-p.x)<(small?44:58)&&Math.abs(top-p.top)<26)) top-=28;
         const overHud=top<(small?120:height*.16)||top>height-(width<=1220?144:92);
-        tag.hidden=!area.root.visible || (view!=="overview"&&area!==current) || (near&&i!==area.active) ||
-          Math.abs(anchor.z)>1||x<24||x>width-24||overHud||y>height;
-        if(!tag.hidden) {
+        const hidden=Math.abs(anchor.z)>1||x<24||x>width-24||overHud||y>height;
+        if(tag.hidden!==hidden) tag.hidden=hidden;
+        if(!hidden) {
           tag.style.transform="translate("+x+"px,"+Math.round(top)+"px) translateX(-50%)";
           tag.style.setProperty("--line-height",Math.max(4,y-top-(small?23:27))+"px");
           placed.push({x,top});

@@ -1,5 +1,3 @@
-import { createGlobe } from "./globe.js";
-import { createHero } from "./hero.js";
 import { details } from "./details.js";
 import { label, setIcon, setupPage, toggleFullScreen } from "./ui.js";
 import { resizeCanvas, watchStars } from "./view.js";
@@ -36,9 +34,17 @@ function resize() {
   const insetTop = Math.max(16,views.getBoundingClientRect().bottom-map.top+12);
   active.resize({w,h,frame,insetTop,ctx:resizeCanvas(active.canvas,w,h)});
 }
-function openView() {
+async function openView() {
   const iss = location.hash==="#iss";
   const mode = iss ? "iss" : "earth";
+  // Load the satellite propagator or imagery tools only on first use.
+  // While the module is loading the user can still switch back.
+  if (!modes[mode]) {
+    const create = iss ? (await import("./iss.js")).createTracker
+                       : (await import("./globe.js")).createGlobe;
+    if (iss!==(location.hash==="#iss")) return;
+    modes[mode] ??= create(details,motion);
+  }
   globe.dataset.mode = mode;
   $("map").hidden = iss;
   $("hero-scene").hidden = !iss;
@@ -48,12 +54,12 @@ function openView() {
   $("selected").title = iss ? "Focus on the International Space Station" : "Centre the selected point";
   $("reset").title = iss ? "Reset camera (Home)" : "Centre Earth on the selected point at L5";
   for (const button of views.children) button.setAttribute("aria-pressed",button.dataset.site===mode);
-  const create = iss ? createHero : createGlobe;
-  active = modes[mode] ??= create(details,motion);
+  active = modes[mode];
   last = 0;
   active.activate();
   resize();
 }
+while (!active) await openView();
 for (const button of views.children) {
   button.onclick = () => {
     const iss = button.dataset.site==="iss";
@@ -96,7 +102,6 @@ function loop(time) {
   if (!document.hidden) active.tick(dt,cells);
   requestAnimationFrame(loop);
 }
-openView();
 watchStars($("stars"));
 const observer = new ResizeObserver(resize);
 for (const element of [globe,framing,heading,views]) observer.observe(element);

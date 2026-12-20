@@ -59,7 +59,14 @@
 #content .unit span { color:var(--sky); font-weight:470; font-size:14px; text-align:right }
 #content .unit:hover { color:var(--sky) }
 #content strong { font-weight:600 }
-#content .button { margin-top:18px; width:100% }
+#content .button {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  margin-top:18px; width:100%; height:44px; padding:0 21px; border-radius:9px;
+  background:var(--brand); border:1px solid transparent; color:white; font-weight:700; box-shadow:0 5px 30px #008bc82b;
+}
+@media (hover:hover) {
+  #content .button:hover { background:#0079b3; border-color:#5ed0ff }
+}
 
 @media(max-width:1220px) {
   #telemetry,#replay { bottom:calc(var(--tools) + 58px) }

@@ -151,7 +151,7 @@ function segment(ctx,axis,a,b,from,to,width,dashed=false) {
   const lo = Math.max(axis.covered[0],from), hi = Math.min(axis.covered[1],to);
   const span = lo<hi ? [(lo-from)/(to-from),(hi-from)/(to-from)] : null;
   ctx.strokeStyle = depthStroke(ctx,a,b,span,buriedEdge,
-    (t,alpha)=>axis.color+Math.round(alpha*255).toString(16).padStart(2,"0"));
+    (_t,alpha)=>axis.color+Math.round(alpha*255).toString(16).padStart(2,"0"));
   ctx.lineWidth = width;
   ctx.setLineDash(dashed ? [4,5] : []);
   ctx.beginPath();

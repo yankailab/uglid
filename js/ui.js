@@ -57,7 +57,20 @@ export function toggleFullScreen() {
   setIcon(button,expanded ? "cross" : "expand");
 }
 
-export async function copy(button,value) {
+// The three explorers expose the same copyable UGLID and coordinate fields.
+export function copyField(title,value,name=title) {
+  const caption = document.createElement("small");
+  caption.textContent = title;
+  const button = document.createElement("button");
+  button.className = "copy";
+  button.innerHTML = '<code></code><svg aria-hidden="true"><use href="assets/images/icons.svg#copy"/></svg>';
+  button.querySelector("code").textContent = value;
+  label(button,"Copy " + name);
+  button.onclick = () => copy(button,value);
+  $("content").append(caption,button);
+}
+
+async function copy(button,value) {
   try {
     await navigator.clipboard.writeText(value);
     setIcon(button,"tick");

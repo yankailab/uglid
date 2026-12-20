@@ -80,7 +80,6 @@ export class Inspection {
     this.approach=checkApproach(this.control,this.aircraft);
     this.climb=0;
     this.climb=allocateCrossing(this);
-    this.staticCells=new Set(Array.from(this.aircraft,k=>this.control.address(k).id));
     this.live=new Map();
     this.pending=new Map();
     this.display=this.control;
@@ -120,27 +119,27 @@ export class Inspection {
     return {units,t,warning,withdrawing,lift};
   }
 
-  // The shared in-memory database uses canonical L28 UGLIDs. Display
-  // quantisation is independent, so a coarser view never changes a stop.
+  // Like the hangar, reserve cells using the control grid's exact L28
+  // integer keys. Only the addresses exposed by the UI need encoding.
   update(frame,level) {
-    if(level!==this.display.level) this.display=level===28?this.control:new StandGrid(level);
-    const {display,control,pending}=this;
+    const {control,aircraft,pending}=this;
+    const display=level===this.display.level?this.display:level===28?control:new StandGrid(level);
     // Reserve a complete fleet tick atomically. Any unexpected contact
     // leaves the previous safe positions and their reservations intact.
     pending.clear();
     for(const u of frame.units) {
       const keys=control.machine(u);
       u.collisionCells=keys.size;
-      for(const k of keys) {
-        const {id}=control.address(k);
-        if(this.staticCells.has(id)||pending.has(id)) return null;
-        pending.set(id,u.id);
+      for(const key of keys) {
+        if(aircraft.has(key)||pending.has(key)) return null;
+        pending.set(key,u.id);
       }
       u.cells=display===control?keys:display.machine(u);
       u.code=display.address(display.key(u.head));
     }
     this.pending=this.live;
     this.live=pending;
+    this.display=display;
     return frame;
   }
 }

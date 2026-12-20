@@ -110,7 +110,7 @@ function wingSurvey(machine,offset) {
 function scanLights(parent,count) {
   const geo=new T.BufferGeometry();
   const positions=new T.BufferAttribute(new Float32Array(count*18),3).setUsage(T.DynamicDrawUsage);
-  const colors=new T.BufferAttribute(new Float32Array(count*24),4);
+  const colors=new T.BufferAttribute(new Float32Array(count*24),4).setUsage(T.DynamicDrawUsage);
   geo.setAttribute("position",positions);
   geo.setAttribute("color",colors);
   const material=new T.MeshBasicMaterial({transparent:true,vertexColors:true,side:T.DoubleSide,
@@ -121,16 +121,19 @@ function scanLights(parent,count) {
   beams.frustumCulled=false;
   parent.add(beams);
   const a=new T.Vector3(), b=new T.Vector3(), start=new T.Vector3();
-  return (unit,i,time)=>{
+  const points=[start,a,b];
+  function sweep(unit,i,time) {
     const {head,target,base,id}=unit;
-    start.copy(head);
-    start.y+=!base?-.57:id==="S01"?0:.36;
     if (unit.emitter) start.copy(unit.emitter);
+    else {
+      start.copy(head);
+      start.y+=!base?-.57:id==="S01"?0:.36;
+    }
     const wing=id==="C02" || id==="C04";
     const axis=id==="C01"||id==="C03" ? "y" : id==="S01"||wing||id==="D02" ? "x" : "z";
     const width=id==="D01" ? 1.68 : id==="S01" ? .79 : 1.18;
     const center=Math.sin(time*3.8+i*2.4)*width;
-    for(const band of [0,1]) {
+    for(let band=0;band<2;band++) {
       const index=i*6+band*3;
       a.copy(target); b.copy(target);
       // The outer wing has substantial dihedral. Aim along its chord,
@@ -143,11 +146,15 @@ function scanLights(parent,count) {
       if(id==="S01") a.y=b.y=5.47;
       a[axis]+=band?center-.065:-width;
       b[axis]+=band?center+.065:width;
-      for(const [j,p] of [start,a,b].entries()) {
+      for(let j=0;j<points.length;j++) {
+        const p=points[j];
         positions.setXYZ(index+j,p.x,p.y,p.z);
         colors.setXYZW(index+j,.02,base?1:.74,base ? .61 : 1,(unit.intensity??1)*(band ? .96 : j ? .34 : .09));
       }
     }
+  }
+  return (units,time)=>{
+    for(let i=0;i<units.length;i++) sweep(units[i],i,time);
     positions.needsUpdate=colors.needsUpdate=true;
   };
 }
@@ -166,9 +173,10 @@ function dockingDecks(parent) {
   const decks=units.map(d=>d.group);
   parent.add(docks.fixed,cables,...decks);
   const mat=new T.Matrix4();
+  const motion={W:[10.75,2.15],F:[4,1.68],A:[4.55,1.95],T:[12.5,2.6]};
   function update(t) {
     units.forEach((d,i)=>{
-      const [offset,rise]={W:[10.75,2.15],F:[4,1.68],A:[4.55,1.95],T:[12.5,2.6]}[d.id[0]];
+      const [offset,rise]=motion[d.id[0]];
       d.pose(offset+rise*Math.cos(.295*t+i*1.79));
     });
     hooks.forEach(({d,hook},i)=>{
@@ -210,8 +218,8 @@ export function createMaintenance({a350,b787}) {
       if(u.id==="D02") survey(u,seconds);
       else if(u.base) machine.pose(u.base,u.head,t);
       else machine.pose(u.head,u.yaw,t);
-      scan(u,i,t);
     });
+    scan(units,t);
     shadow(units);
     docks.update(seconds);
   }

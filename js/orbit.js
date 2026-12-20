@@ -53,10 +53,10 @@ function fromTLE(data) {
   if (epoch.getUTCFullYear() !== year) return null;
 
   // TLE mantissas have an implied decimal point and signed one-digit exponent.
-  const exponent = field => /^[ +\-]\d{5}[+\-]\d$/.test(field) ?
+  const exponent = field => /^[ +-]\d{5}[+-]\d$/.test(field) ?
     Number(field[0] + "." + field.slice(1,6) + "e" + field.slice(6)) : NaN;
   const angle = field => /^ *\d{1,3}\.\d{4}$/.test(field) ? Number(field) : NaN;
-  if (!/^[ +\-]\.\d{8}$/.test(line1.slice(33,43)) || !/^\d{7}$/.test(line2.slice(26,33)) ||
+  if (!/^[ +-]\.\d{8}$/.test(line1.slice(33,43)) || !/^\d{7}$/.test(line2.slice(26,33)) ||
       !/^\d{2}\.\d{8}$/.test(line2.slice(52,63))) return null;
   return {
     OBJECT_ID:"1998-067A", NORAD_CAT_ID:25544,

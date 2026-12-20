@@ -1,7 +1,7 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { initialOrbit, loadOrbit, orbitProvider } from "../orbit.js";
 import { cellSize, fromECEF } from "../uglid.js";
-import { resizeCanvas, watchStars } from "../view.js";
+import { orbitHalo, resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
 import { cycle, descent, returnStart, journeyAt, pullback, homeward } from "./warp.js";
 import { flyby, orbitDuration, trackingStart, zoomStart } from "./flyby.js";
@@ -10,6 +10,7 @@ import { blend, itinerary, lon, localToECEF, origin, radians } from "./route.js"
 const $=id=>document.getElementById(id);
 const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
 const address=$("focus-cell").querySelector("code"), halo=$("hero-halo");
+const subjectLabel=$("subject"), creditLink=$("credits"), loading=$("loading");
 const heading=document.querySelector(".hero-heading");
 const chapters=heading.querySelectorAll(".chapter");
 let chapter=0;
@@ -59,11 +60,11 @@ function prepare() {
   import("./ground.js").then(module=>module.createGround()).then(world=>{
     ground=world;
     world.prepare(renderer);
-    $("loading").hidden=true;
+    loading.hidden=true;
   }).catch(error=>{
     console.error(error);
-    $("loading").textContent="Airport data unavailable. Reload to retry.";
-    $("loading").hidden=false;
+    loading.textContent="Airport data unavailable. Reload to retry.";
+    loading.hidden=false;
   });
 }
 
@@ -96,19 +97,16 @@ function indicators(depth,focus,station,replay,view,terrain) {
       : side.toLocaleString("en-US",{maximumFractionDigits:8})+" m/side";
     previousLevel=level;
   }
-  const id=fromECEF(...focus.toArray(),level).id;
+  const id=fromECEF(focus.x,focus.y,focus.z,level).id;
   if (address.textContent!==id) address.textContent=id;
   const subject=station ? replay?" · ISS replay":" · ISS" : "";
-  if ($("subject").textContent!==subject) $("subject").textContent=subject;
-  halo.hidden=!view || view.planetRadius>Math.min(view.frame.w,view.frame.h)*2;
-  if (!halo.hidden) {
-    halo.style.left=view.center.x+"px";
-    halo.style.top=view.center.y+"px";
-    halo.style.width=halo.style.height=2*view.planetRadius+"px";
-  }
+  if (subjectLabel.textContent!==subject) subjectLabel.textContent=subject;
+  orbitHalo(halo,view);
+  const hideCredits=!view && !terrain;
+  if (creditLink.hidden!==hideCredits) creditLink.hidden=hideCredits;
+  if (hideCredits) return;
   const credits=terrain?"EOX · Sentinel 2016 · Mapzen":"NASA · "+orbitProvider(orbit);
-  $("credits").hidden=!view && !terrain;
-  if ($("credits").textContent!==credits) $("credits").textContent=credits;
+  if (creditLink.textContent!==credits) creditLink.textContent=credits;
 }
 
 function loop(now) {
@@ -120,7 +118,7 @@ function loop(now) {
   elapsed+=dt;
   if (!ground && elapsed>=descent) {
     elapsed=descent;
-    $("loading").hidden=false;
+    if (loading.hidden) loading.hidden=false;
   }
   // Aim the return at the next pass while still indoors, so applying
   // refreshed ISS elements cannot snap the camera when the loop wraps.

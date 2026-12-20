@@ -1,32 +1,13 @@
 import { length } from "./view.js";
-import { copy, setIcon, sheet } from "./ui.js";
+import { copyField, sheet } from "./ui.js";
 import { fromECEF } from "./uglid.js";
 
 const content = document.getElementById("content");
 
-function el(tag, text, className) {
+function el(tag, text) {
   const item = document.createElement(tag);
   if (text !== undefined) item.textContent = text;
-  if (className) item.className = className;
   return item;
-}
-
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
-  const use = document.createElementNS(svg.namespaceURI,"use");
-  svg.append(use);
-  setIcon(svg,name);
-  svg.setAttribute("aria-hidden","true");
-  return svg;
-}
-
-function field(title,value) {
-  const button = el("button",undefined,"copy");
-  button.append(el("code",value),icon("copy"));
-  button.title = "Copy " + title;
-  button.setAttribute("aria-label",button.title);
-  button.onclick = () => copy(button,value);
-  content.append(el("small",title),button);
 }
 
 export function details({code,level,octant,parent},xyz,position,flight) {
@@ -38,8 +19,8 @@ export function details({code,level,octant,parent},xyz,position,flight) {
       el("small",flight.provider + " · Orbital elements dated " + utc(flight.epoch) + ". The address tracks the estimated centre of the station. Cell size does not indicate tracking accuracy."));
   }
   content.append(el("p","Level " + level + " · " + length(parent.size/2) + " per side"));
-  field("Canonical UGLID",code.id);
-  field("128-bit wire ID and row key · Hex",code.hex);
+  copyField("Canonical UGLID",code.id);
+  copyField("128-bit wire ID and row key · Hex",code.hex);
   if (flight?.cells.length) {
     const ids = flight.cells.map(p => fromECEF(...p,level).id).sort();
     const list = el("details");
@@ -63,8 +44,8 @@ export function details({code,level,octant,parent},xyz,position,flight) {
   }
   content.append(el("h3","Point and cell"),el("p","WGS 84 · " + position.lat.toFixed(9) +
     "°, " + position.lon.toFixed(9) + "° · " + Number(position.h.toFixed(6)) + " m"));
-  field("ECEF coordinates · X, Y, Z in metres",xyz.join(", "));
-  field("Grid indices · i, j, k",[code.i,code.j,code.k].join(", "));
-  field("Parent cell",parent.id);
+  copyField("ECEF coordinates · X, Y, Z in metres",xyz.join(", "));
+  copyField("Grid indices · i, j, k",[code.i,code.j,code.k].join(", "));
+  copyField("Parent cell",parent.id);
   content.append(el("h3","Morton digits"),table);
 }
