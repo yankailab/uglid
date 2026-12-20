@@ -24,11 +24,11 @@ test("The inspection holds half-metre cells while the airport clock keeps advanc
   assert.ok(hold>=3*60);
 });
 
-test("The seated bolt shot pulls back through the hangar opening and every level to L6",()=>{
-  const last=itinerary(duration,tip);
+test("The camera climbs straight from the bolt through the roof and every level to L6",()=>{
+  const last=itinerary(duration,tip),overhead=itinerary(14);
   assert.deepEqual(pullback(0,tip),last);
   const levels=new Set();
-  let prev,doorway=false;
+  let prev,roof=false;
   const fps=60;
   for(let frame=0;frame<=fps*returnDuration;frame++) {
     const t=frame/fps;
@@ -37,18 +37,27 @@ test("The seated bolt shot pulls back through the hangar opening and every level
     const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
     levels.add(Math.round(depth));
     assert.ok(eye.y>0);
-    if(t<=1.4) assert.ok(target.distanceTo(tip)<1e-9);
+    if(eye.y<=30) {
+      assert.equal(yaw,last.yaw);
+      assert.deepEqual(target,tip);
+      assert.ok(Math.abs(eye.x)<55 && Math.abs(eye.z)<48);
+    }
+    if(depth<=14) {
+      assert.ok(Math.abs(yaw-overhead.yaw)<1e-10);
+      assert.ok(Math.abs(elevation-overhead.elevation)<1e-10);
+      assert.ok(target.distanceTo(overhead.target)<1e-9);
+    }
     if(prev) {
       assert.ok(depth<=prev.depth && prev.depth-depth<4/fps);
       assert.ok(eye.distanceTo(prev.eye)<3*range/fps);
+      assert.ok(eye.y>=prev.eye.y);
+      assert.ok(Math.abs(yaw-prev.yaw)<1.25/fps);
+      assert.ok(Math.abs(elevation-prev.elevation)<1/fps);
+      if(prev.eye.y<=30 && eye.y>30) roof=true;
     }
-    if(Math.abs(eye.x+55)<1.25) {
-      assert.ok(eye.y<23 && Math.abs(eye.z)<35);
-      doorway=true;
-    }
-    prev={depth,eye};
+    prev={depth,eye,yaw,elevation};
   }
-  assert.ok(doorway);
+  assert.ok(roof);
   assert.deepEqual([...levels],Array.from({length:29},(_,i)=>34-i));
 });
 

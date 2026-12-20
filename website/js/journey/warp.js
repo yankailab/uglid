@@ -1,4 +1,3 @@
-import { Vector3 } from "../vendor/three/three.module.min.js";
 import { airportEntry, orbitDuration } from "./flyby.js";
 import { blend, depthAt, duration, interpolate, itinerary, lat, lon, origin, radians } from "./route.js";
 
@@ -13,32 +12,19 @@ export function groundTime(clock) {
   return elapsed-extra*blend(elapsed,35,44+extra);
 }
 
-// Use the installed fastener as the optical axis at first. Pull out along
-// the engine aisle and clear the hangar lintel before climbing. Interpolate
-// in octree levels so the field of view expands exponentially.
-const end=itinerary(duration);
-const withdrawal=[
-  // Seconds, depth, bearing, elevation, aim in the airport frame (metres).
-  [0,end.depth,end.yaw/radians,end.elevation/radians,-8.94,2.65,11.83],
-  [1,depthAt(.28),-66,15,-8.94,2.65,11.83],
-  [1.75,depthAt(1.42),-62,16,-8.94,2.65,11.89],
-  [2.55,depthAt(7),-54,14,-8.85,2.8,12.55],
-  [3.25,depthAt(24),-68,7,-14.5,4.6,6.9],
-  [3.8,depthAt(40),-72,8,-25.3,6,6],
-  [4.3,depthAt(76),-65,16,-54,7.5,4],
-  [4.95,depthAt(176),-46,30,-103,6,0],
-  [5.9,depthAt(1300),-18,49,-350,0,-320],
-  [6.7,depthAt(6500),22,68,-1220,0,-725],
-  [7.85,14,73,90,0,0,0],
-  [9.45,8.6,73,90,0,0,0],
-  [10.55,6.34,73,90,0,0,0],
-  [11.4,6,73,90,0,0,0],
-];
+// One continuous zoom from the seated bolt to the opening globe.
+// Only the lens has time keys. The viewing direction follows its scale.
+const end=itinerary(duration), overhead=itinerary(14);
+const zoom=[[0,end.depth],[1.25,depthAt(.38)],[9.45,8.6],[11.4,6]];
 
 export function pullback(seconds,tip) {
-  const [depth,yaw,elevation,x,y,z]=interpolate(withdrawal,seconds);
-  const target=new Vector3(x,y,z).lerp(tip,1-blend(seconds,1.4,2.5));
-  return {depth,target,yaw:yaw*radians,elevation:elevation*radians};
+  const [depth]=interpolate(zoom,seconds);
+  // Keep the bolt centred and climb straight through the roof. Only
+  // once above it, align with the north-up Hong Kong projection.
+  const elevation=end.elevation+(overhead.elevation-end.elevation)*blend(depth,29,22);
+  const yaw=end.yaw+(overhead.yaw-end.yaw)*blend(depth,24,14);
+  const target=tip.clone().lerp(overhead.target,blend(depth,21,14));
+  return {depth,target,yaw,elevation};
 }
 
 // Leave the Hong Kong projection only after the terrain and globe match.

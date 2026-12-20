@@ -8,7 +8,7 @@ import { create787 } from "../js/hangar/b787.js";
 import { createRepair } from "../js/journey/repair.js";
 import {
   departure, depthAt, duration, itinerary, lat, lon, localToECEF, origin,
-  radians, rangeAt, ray, tangent
+  radians, rangeAt, ray, repairStart, tangent
 } from "../js/journey/route.js";
 import { wgs84ToECEF } from "../js/uglid.js";
 
@@ -42,11 +42,12 @@ test("The camera traverses every level, clears the hangar door and reaches the b
     let throughDoor=false;
     for (let i=0;i<=fps*duration;i++) {
       const t=i/fps;
-      repair.update(Math.max(0,Math.min(10,t-54)));
+      repair.update(Math.max(0,Math.min(10,t-repairStart)));
       const {target,depth,yaw,elevation}=itinerary(t,repair.tip);
       const range=rangeAt(depth);
       const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
       levels.add(Math.round(depth));
+      if (t>=38.7 && t<=70.4) assert.equal(depth,28);
       assert.ok(Number.isFinite(eye.length()) && eye.y>0);
       if (i) {
         // Measure frame-to-frame motion in units of the current lens range,
@@ -115,6 +116,47 @@ test("The L28 inspection follows the moving scanner with an unobstructed view",(
     const [hit]=sightline.intersectObjects([a350,...stand.fleet]);
     assert.ok(hit && (hit.object===scanner || hit.object===scanner.parent));
   }
+});
+
+test("D02 stays in the L28 focus cell across both main wings and into Hangar 02",()=>{
+  const a350=createA350(), b787=create787();
+  const stand=createMaintenance({a350,b787});
+  const drone=stand.fleet.find(o=>o.name==="Drone 2");
+  const lens=drone.getObjectByName("drone camera");
+  const below=new Raycaster(new V(),new V(0,-1,0));
+  const wings=new Set();
+  let throughDoor=false;
+  for (let frame=0;frame<=125;frame++) {
+    const t=43+frame/5;
+    stand.update(t);
+    stand.group.updateMatrixWorld();
+    const {target,depth,yaw,elevation}=itinerary(t);
+    assert.equal(depth,28);
+    const center=drone.getWorldPosition(new V());
+    assert.ok(target.distanceTo(center)<1e-8);
+    const direction=ray(yaw,elevation);
+    const eye=target.clone().addScaledVector(direction,rangeAt(depth));
+    const sightline=new Raycaster(eye,direction.negate(),0,rangeAt(depth));
+    const [first]=sightline.intersectObjects([...stand.fleet,a350,stand.indoor]);
+    assert.ok(first?.object.parent===drone,"The drone must remain visible at "+t);
+    const {intensity,emitter,target:aim}=stand.units.find(o=>o.id==="D02");
+    if(intensity>0) {
+      const axis=new V(0,-1,0).transformDirection(lens.matrixWorld);
+      const beam=new Raycaster(lens.getWorldPosition(new V()),axis,.3,.3+emitter.distanceTo(aim));
+      assert.ok(beam.intersectObject(t<60?a350:b787).length,"The active scanner must hit the aircraft at "+t);
+    }
+    if(t<54 && Math.abs(center.z)>9) {
+      below.ray.origin.copy(center);
+      if(below.intersectObject(a350)[0]?.object.name==="Wings") wings.add(Math.sign(center.z));
+    }
+    if(Math.abs(center.x+55)<1.2) {
+      assert.ok(Math.abs(center.z)<34 && center.y<21);
+      throughDoor=true;
+    }
+  }
+  assert.deepEqual([...wings],[1,-1]);
+  assert.ok(throughDoor);
+  assert.ok(stand.units.find(o=>o.id==="D02").intensity>0,"The drone resumes inspection at the 787");
 });
 
 test("The robot carries its fastener to the 787 nacelle and advances one pitch per turn",()=>{
