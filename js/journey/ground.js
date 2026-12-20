@@ -100,7 +100,7 @@ export async function createGround() {
       add(repair.arm,true,0x5fffe2,1.12);
       add(repair.fixed,false,0x46caff);
     }
-    if (level>=19 && level<=27 && mro.group.visible) {
+    if (level>=19 && level<=28 && mro.group.visible) {
       for (const object of mro.fleet) add(object,true,0x56ffcf,1.38);
       for (const deck of mro.decks) add(deck,true,0x58eed4,.88);
     }

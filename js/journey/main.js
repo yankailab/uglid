@@ -3,15 +3,15 @@ import { initialOrbit, loadOrbit } from "../orbit.js";
 import { cellSize, fromECEF } from "../uglid.js";
 import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
-import { airportEntry, flyby, orbitDuration } from "./flyby.js";
-import { blend, duration, itinerary, lat, lon, localToECEF, origin, radians } from "./route.js";
+import { cycle, returnStart, groundTime, pullback, homeward } from "./warp.js";
+import { flyby, orbitDuration } from "./flyby.js";
+import { blend, itinerary, lat, lon, localToECEF, origin, radians } from "./route.js";
 
 const $=id=>document.getElementById(id);
 const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
 const address=$("focus-cell").querySelector("code"), halo=$("hero-halo");
 const heading=document.querySelector(".hero-heading");
 const mix=(a,b,t)=>a+(b-a)*t;
-const cycle=orbitDuration+duration-airportEntry;
 const renderer=new T.WebGLRenderer({canvas:$("hero-planet"),alpha:true,antialias:true,powerPreference:"high-performance"});
 renderer.autoClear=false;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -19,7 +19,7 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFShadowMap;
 const drawSpace=createSpace(renderer);
 let orbit=initialOrbit(), pending, startLon, startLat, screen, ground, loading;
-let last, clock=0, lastShot, previousLevel;
+let last, clock=0, previousLevel;
 
 // Apply a new set of orbital elements at the start of a pass, where a
 // change of orbit cannot displace the station in a close-up.
@@ -31,9 +31,9 @@ function refresh() {
     }
   });
 }
-function align() {
+function align(wall=Date.now()) {
   if (pending) { orbit=pending; pending=null }
-  const [x,y,z]=orbit.at(orbit.time(Date.now())).xyz;
+  const [x,y,z]=orbit.at(orbit.time(wall)).xyz;
   startLon=Math.atan2(y,x)-53*radians;
   startLat=(z<0?-21:21)*radians;
   startLon=lon+Math.atan2(Math.sin(startLon-lon),Math.cos(startLon-lon));
@@ -97,25 +97,30 @@ function loop(now) {
   last=now;
   if (document.hidden || !screen) return;
   if (clock>1) prepare();
+  const before=clock;
   if (ground || clock<orbitDuration) clock+=dt;
   else $("loading").hidden=false;
-  if (clock>=cycle) { clock-=cycle; align() }
+  // Aim the return at the next pass while still indoors, so applying
+  // refreshed ISS elements cannot snap the camera when the loop wraps.
+  if (before<returnStart && clock>=returnStart) align(Date.now()+1000*(cycle-clock));
+  if (clock>=cycle) clock-=cycle;
 
   const {w,h,ctx,opening,subject}=screen;
   ctx.clearRect(0,0,w,h);
   renderer.clear();
   const approach=clock<orbitDuration;
-  const t=clock-orbitDuration+airportEntry;
-  const groundPose=approach?null:itinerary(t,ground?.update(t));
+  const t=groundTime(clock), out=clock-returnStart;
+  const tip=approach?null:ground?.update(t);
+  const groundPose=approach?null:out>=0?pullback(out,tip):itinerary(t,tip);
   let focus=origin, view, station, replay, depth=groundPose?.depth;
   if (approach || depth<12) {
     const wall=Date.now(),ms=orbit.time(wall);
     replay=orbit.staleAt(wall);
     const state=orbit.at(ms);
     const pose=approach ? flyby(clock,new T.Vector3(...state.xyz),new T.Vector3(...state.velocity),startLon,startLat)
-      : {depth,lat,lon,target:origin};
+      : out>=0 ? homeward(out,depth,startLon,startLat) : {depth,lat,lon,target:origin};
     depth=pose.depth;
-    const u=blend(clock,2.4,6.5),frame={};
+    const u=blend(clock,2.4,6.5)*(1-blend(out,9.5,12.5)),frame={};
     for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
     if (!u) frame.heading=opening.heading;
     ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose}));
@@ -124,21 +129,6 @@ function loop(now) {
     focus=ground.draw(renderer,screen,groundPose).applyMatrix4(localToECEF);
   }
   indicators(depth,focus,station,replay,view,!approach && depth>8.6 && depth<22.6);
-
-  // Freeze just the completed installation and dissolve it over the next
-  // opening. No second WebGL context or reverse motion of the tool.
-  if (clock>=cycle-.16 && !lastShot) {
-    lastShot=document.createElement("canvas");
-    lastShot.width=renderer.domElement.width;
-    lastShot.height=renderer.domElement.height;
-    lastShot.getContext("2d").drawImage(renderer.domElement,0,0);
-  }
-  if (lastShot && clock<2) {
-    ctx.globalAlpha=1-blend(clock,0,1.35);
-    ctx.drawImage(lastShot,0,0,w,h);
-    ctx.globalAlpha=1;
-    if (clock>=1.35) lastShot=null;
-  }
 }
 
 // Navigation is independent of the animation. The scene installs no
