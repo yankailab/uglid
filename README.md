@@ -6,7 +6,7 @@
 
 The homepage follows the grid from the International Space Station to a robotic repair at Hong Kong International Airport. Explore the [aircraft maintenance scene](https://yankailab.github.io/uglid/mro.html) or [landmarks and terrain](https://yankailab.github.io/uglid/landscape.html) at your own pace.
 
-Open [ISS mode](https://yankailab.github.io/uglid/globe.html#iss) to see which cells touch the station. Select the ISS address to inspect the 128-bit key and occupied cells at that instant. The position is an estimate based on CelesTrak orbital elements and satellite.js. The simplified NASA model shows an earlier configuration. [How tracking works](website/README.md#track-iss)
+Open [ISS mode](https://yankailab.github.io/uglid/globe.html#iss) to see which cells touch the station. Select the ISS address to inspect the 128-bit key and occupied cells at that instant. The globe uses satellite.js to estimate the station’s position from CelesTrak orbital elements, with [Where the ISS at?](https://wheretheiss.at/w/developer) as a fallback. The simplified NASA model shows an earlier configuration. [How tracking works](website/README.md#track-iss)
 
 [Earth mode](https://yankailab.github.io/uglid/globe.html) opens at **UGLID1-L5-16667** with a point in downtown Seattle selected. The globe rotates until you pause it or interact with the map. Click or tap Earth to select a point. At every split, the eight children fit together inside their parent cube. The blue cube contains the orange point. Near edges appear brighter than distant edges. Where Earth blocks the view, cells, numbers and axes fade. The orange point stays highlighted. The X, Y and Z axes span the L0 root and meet at Earth’s centre at every zoom level.
 

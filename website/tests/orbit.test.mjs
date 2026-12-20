@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fromECEF } from "../js/uglid.js";
+import { orbitProvider } from "../js/orbit.js";
 
 const hour = 3_600_000;
 const sample = Date.parse("2026-12-18T08:00:00Z");
@@ -10,6 +11,14 @@ const record = {
   ARG_OF_PERICENTER:139, MEAN_ANOMALY:220, BSTAR:.000073, MEAN_MOTION_DOT:.00004,
   MEAN_MOTION_DDOT:0
 };
+// Public Where the ISS at? response, epoch 2026-12-18 13:05:57.703200 UTC.
+const fallback = "https://api.wheretheiss.at/v1/satellites/25544/tles";
+const tle = {
+  id:"25544", header:"ISS (ZARYA)", tle_timestamp:1797599158,
+  line1:"1 25544U 98067A   26352.54580675  .00003744  00000+0  73773-4 0  9996",
+  line2:"2 25544  51.6317 107.6396 0006943 142.0852 218.0627 15.49916203600339"
+};
+const tleSample = Date.parse("2026-12-19T00:00:00Z");
 
 // Treat each module instance as a page load sharing the same browser storage.
 let page = 0;
@@ -73,6 +82,7 @@ test("Concurrent requests share a fetch, and the two-hour cache survives a page 
   const [first, second] = await Promise.all([load(),load()]);
   assert.equal(first,second);
   assert.equal(first.source,"celestrak");
+  assert.equal(orbitProvider(first),"CelesTrak");
   assert.equal(first.epoch, Date.parse("2026-12-18T06:00:00.123Z") + .456);
   const [url,options] = fetch.mock.calls[0].arguments;
   assert.equal(url,"https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON");
@@ -86,6 +96,97 @@ test("Concurrent requests share a fetch, and the two-hour cache survives a page 
   clock.now++;
   assert.equal((await next()).source,"celestrak");
   assert.equal(fetch.mock.callCount(),2);
+});
+
+test("A 403 uses the ISS TLE, preserves its precise epoch and shares the result across pages", async t => {
+  const {clock,fetch} = browser(t, url => url === fallback
+    ? Response.json(tle) : new Response("Forbidden", {status:403}));
+  clock.now = tleSample;
+  const load = await loadPage();
+  const [orbit,other] = await Promise.all([load(),load()]);
+  assert.equal(orbit,other);
+  assert.equal(fetch.mock.callCount(),2);
+  assert.equal(fetch.mock.calls[1].arguments[0],fallback);
+  assert.equal(orbit.source,"wheretheiss");
+  assert.equal(orbitProvider(orbit),"Where the ISS at?");
+  assert.equal(orbit.epoch,Date.parse("2026-12-18T13:05:57.703Z") + .2);
+  assert.equal(orbit.time(clock.now),clock.now);
+  // Independent Python sgp4.twoline2rv (WGS72) plus Vallado GMST rotation.
+  const {xyz,velocity} = orbit.at(clock.now);
+  const expected = [5869882.827,3099086.165,1462482.805];
+  const tangent = [-3407.946,3704.302,5774.089];
+  assert.ok(xyz.every((x,i) => Math.abs(x - expected[i]) < .05));
+  assert.ok(velocity.every((x,i) => Math.abs(x - tangent[i]) < .001));
+  const {initialOrbit,loadOrbit} = await import(`../js/orbit.js?page=${++page}`);
+  for (const cached of [initialOrbit(),await loadOrbit()]) {
+    assert.equal(cached.source,"cache");
+    assert.equal(orbitProvider(cached),orbitProvider(orbit));
+    assert.deepEqual(cached.at(clock.now),orbit.at(clock.now));
+  }
+  assert.equal(fetch.mock.callCount(),2);
+  clock.now += 2*hour;
+  fetch.mock.mockImplementationOnce(() => Response.json([{...record,EPOCH:"2026-12-19T01:00:00Z"}]));
+  assert.equal((await loadOrbit()).source,"celestrak");
+  assert.equal(fetch.mock.callCount(),3);
+});
+
+test("Network errors, bad primary data and expired primary elements all trigger failover", async t => {
+  const {clock,fetch,storage} = browser(t, () => Response.json(tle));
+  clock.now = Date.parse("2026-12-21T08:00:00Z");
+  for (const failure of [
+    () => Promise.reject(new Error("CORS")),
+    () => new Response("not JSON"),
+    () => Response.json([{...record,NORAD_CAT_ID:25545}]),
+    () => Response.json([record]) // 74 hours old, TLE still under 72 hours
+  ]) {
+    storage.clear();
+    fetch.mock.mockImplementationOnce(failure);
+    const orbit = await (await loadPage())();
+    assert.equal(orbit.source,"wheretheiss");
+    assert.equal(orbit.staleAt(clock.now),false);
+  }
+});
+
+test("Rejects wrong ISS identity, bad checksums, malformed fields, future and stale fallback elements", async t => {
+  let payload;
+  const {clock,storage} = browser(t, url => url === fallback
+    ? Response.json(payload) : new Response("Forbidden", {status:403}));
+  for (const [change,now] of [
+    [{id:"25545"}], [{line1:tle.line1.replace("98067A","98067B")}],
+    [{line2:tle.line2.replace("25544","25553")}],
+    [{line1:tle.line1.slice(0,-1)+"7"}], [{line2:tle.line2.slice(0,-1)+"0"}],
+    [{line2:tle.line2.replace("107.6396","1x7.6396")}],
+    [{line1:tle.line1.replace("26352","26343")}], // same checksum, older than the snapshot
+    [{},sample], [{},tleSample + 72*hour]
+  ]) {
+    storage.clear();
+    clock.now = now ?? tleSample;
+    payload = {...tle,...change};
+    const orbit = await (await loadPage())();
+    assert.equal(orbit.source,"snapshot");
+    assert.equal(orbit.staleAt(clock.now),clock.now > tleSample);
+  }
+});
+
+test("Neither feed can roll back a more recent cached orbit", async t => {
+  const {clock,fetch,storage} = browser(t, url => Response.json(url === fallback ? tle : [record]));
+  clock.now = tleSample;
+  const fresh = {...record,EPOCH:"2026-12-18T21:00:00Z"};
+  storage.set("uglid.iss.gp.v1",JSON.stringify({checked:clock.now-2*hour,record:fresh}));
+  const orbit = await (await loadPage())();
+  assert.equal(fetch.mock.callCount(),2);
+  assert.equal(orbit.source,"cache");
+  assert.equal(orbit.epoch,Date.parse(fresh.EPOCH));
+});
+
+test("A cached CelesTrak failure still permits a first request to the second provider", async t => {
+  const {clock,fetch,storage} = browser(t, () => Response.json(tle));
+  clock.now = tleSample;
+  storage.set("uglid.iss.gp.v1",JSON.stringify({checked:clock.now - hour,record:null}));
+  const orbit = await (await loadPage())();
+  assert.equal(orbit.source,"wheretheiss");
+  assert.equal(fetch.mock.callCount(),1);
+  assert.equal(fetch.mock.calls[0].arguments[0],fallback);
 });
 
 test("Invalid or stale responses do not replace a newer ISS record", async t => {
@@ -118,13 +219,13 @@ test("Blocked storage still permits propagation and reuse on the current page", 
   assert.equal(fetch.mock.callCount(), 1);
 });
 
-test("Rate limiting falls back to the snapshot without repeatedly hitting the server", async t => {
+test("Rate limiting by both sources uses the snapshot without repeatedly hitting either server", async t => {
   const {fetch} = browser(t, () => new Response("rate limited", {status:429}));
   const first = await loadPage();
   assert.equal((await first()).source, "snapshot");
   const next = await loadPage();
   assert.equal((await next()).source, "snapshot");
-  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test("Old elements run a labelled moving demo near their own epoch after a timeout", async t => {

@@ -75,11 +75,11 @@ test("The camera traverses every level, clears the hangar door and reaches the b
   }
 });
 
-test("The last zoom resolves the fastener bevel and holds its L40 cell after seating",()=>{
+test("The last zoom resolves the fastener rim and holds its L40 cell after seating",()=>{
   const repair=createRepair();
   repair.update(10);
   repair.group.updateMatrixWorld(true);
-  const bolt=repair.arm.getObjectByName("Fastener and jaws");
+  const bolt=repair.arm.getObjectByName("CA21037-4-8HS");
   const corner=boltPoint(repair.tip);
   const id=fromECEF(...corner.clone().applyMatrix4(localToECEF).toArray(),40).id;
   assert.equal(cellSize(40)*1000,.1220703125);
@@ -205,24 +205,33 @@ test("The apron and rear hangar glazing fit the drone frustum with depth to spar
   }
 });
 
-test("The robot carries its fastener to the 787 nacelle and advances one pitch per turn",()=>{
+test("The driver follows the pilot into the bore and advances two pitches per turn",()=>{
   const repair=createRepair(), plane=create787();
-  const fastener=repair.arm.getObjectByName("Fastener and jaws");
+  const fastener=repair.arm.getObjectByName("CA21037-4-8HS");
+  const bit=repair.arm.getObjectByName("Hex driver");
   const position=new V();
-  let startZ, startAngle;
+  repair.update(10);
+  const seated=fastener.getWorldPosition(new V());
+  const lead=2*.0254/28;
   for (let i=0;i<=100;i++) {
-    repair.update(i/10);
+    const time=i/10;
+    repair.update(time);
     fastener.getWorldPosition(position);
-    assert.ok(position.distanceTo(repair.tip)<1e-10);
-    if (i===70) { startZ=position.z; startAngle=fastener.rotation.z }
-    if (i>70) {
-      const turns=(startAngle-fastener.rotation.z)/(2*Math.PI);
-      assert.ok(Math.abs(startZ-position.z-turns*.00225)<1e-9);
+    assert.deepEqual(bit.getWorldPosition(new V()),position);
+    assert.equal(fastener.rotation.z,bit.rotation.z);
+    const turns=-fastener.rotation.z/(2*Math.PI);
+    const remaining=position.z-seated.z;
+    if (remaining>=8*lead) assert.ok(turns===0);
+    else assert.ok(Math.abs(remaining-(8-turns)*lead)<1e-9);
+    const {focus,depth,target}=itinerary(repairStart+time,repair.tip);
+    if (depth>=32) {
+      assert.deepEqual(focus??target,boltPoint(repair.tip));
+      assert.ok(Math.abs((focus??target).distanceTo(position)-.00472)<1e-9);
     }
   }
-  assert.ok(startZ-position.z>.02);
+  assert.equal(fastener.rotation.z,-16*Math.PI);
   plane.updateMatrixWorld(true);
-  const raycast=new Raycaster(position,new V(0,0,-1),0,.1);
-  const [hit]=raycast.intersectObject(plane);
-  assert.ok(hit && hit.point.distanceTo(repair.fixed.getWorldPosition(new V()))<.001);
+  const [hit]=new Raycaster(position,new V(0,0,-1),0,.1).intersectObject(plane);
+  const grip=position.z-hit.point.z;
+  assert.ok(grip>=.571*.0254 && grip<=.710*.0254);
 });

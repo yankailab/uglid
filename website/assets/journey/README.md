@@ -4,7 +4,15 @@ Earth imagery comes from NASA Earth Observatory, [Blue Marble](https://science.n
 
 [Three.js](../../js/vendor/three/LICENSE) renders an optimized [NASA / VTAD International Space Station model](https://science.nasa.gov/resource/international-space-station-3d-model/) in an illustrative attitude. The model represents an earlier configuration. It is enlarged at a distance for readability. Occupied cells are calculated at its actual scale. See the [meshoptimizer license](../../js/vendor/iss/meshoptimizer-LICENSE.txt).
 
-The station centre is estimated using [CelesTrak orbital elements](https://celestrak.org/NORAD/documentation/gp-data-formats.php) and [satellite.js](https://github.com/shashwatak/satellite-js) ([MIT license](../../js/vendor/satellite/LICENSE)). The dashed line shows the previous half orbit, the solid line the predicted next half. If the most recent available elements are more than 72 hours old, the journey shows an orbital replay near their epoch. The airport operations and robot repair are illustrative. The size of a UGLID cell describes address precision. Actual positional accuracy can vary.
+[satellite.js](https://github.com/shashwatak/satellite-js) ([MIT license](../../js/vendor/satellite/LICENSE)) estimates the station centre using [CelesTrak orbital elements](https://celestrak.org/NORAD/documentation/gp-data-formats.php) or, if necessary, [two-line elements from Where the ISS at?](https://wheretheiss.at/w/developer). The dashed line shows the previous half orbit, the solid line the predicted next half. If the most recent available elements are more than 72 hours old, the journey shows an orbital replay near their epoch. The airport operations and robot repair are illustrative. The size of a UGLID cell describes address precision. Actual positional accuracy can vary.
+
+# Nacelle panel fastener
+
+The robot installs a [Howmet Mark IV CA21037-4-8HS](https://www.howmet.com/wp-content/uploads/sites/3/2023/05/Tridair_Mark_IV.pdf#page=6) stud bolt. [Skybolt](https://store.skybolt.com/skyloc-et-studs-c1350.aspx) lists engine nacelles among the applications for its two-start structural studs and cross-references this part. The 787 panel in the animation is fictional. The exact hardware for a particular aircraft depends on its nacelle configuration and illustrated parts catalogue.
+
+The [model](../../js/journey/stud.js) follows Howmet’s positive hold-out drawing on page 38 and grommet dimensions on page 40. The 1.392 in (35.36 mm) stud has a 100° flush head, a 0.141 in internal hex drive, two retaining-ring slots and an unthreaded pilot. Its ¼–28 UNF thread has two starts, so the robot advances the stud 2/28 in (1.814 mm) per revolution after engagement. The -8 grip range of 0.571–0.710 in fits the illustrated panel stack.
+
+The finish represents cadmium-plated alloy steel. The spring, thread profile and tool are simplified for rendering. The hidden receptacle and retaining ring are omitted. This scene illustrates spatial resolution and does not provide aircraft maintenance instructions.
 
 # Pearl River Delta backdrop
 

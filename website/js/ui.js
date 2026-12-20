@@ -58,7 +58,7 @@ export function details({code,level,octant,parent},xyz,position,flight) {
     const utc = t => new Date(t).toISOString().replace("T"," ").replace("Z"," UTC");
     content.append(el("h3","ISS · NORAD 25544"),
       el("p",flight.source + " at " + utc(flight.ms)),
-      el("small","CelesTrak elements dated " + utc(flight.epoch) + ". The address tracks the estimated centre of the station. Cell size does not indicate tracking accuracy."));
+      el("small",flight.provider + " · Orbital elements dated " + utc(flight.epoch) + ". The address tracks the estimated centre of the station. Cell size does not indicate tracking accuracy."));
   }
   content.append(el("p","Level " + level + " · " + length(parent.size/2) + " per side"));
   field("Canonical UGLID",code.id);
