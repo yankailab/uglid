@@ -22,8 +22,12 @@ test("The globe stays at L6 for half a second before the camera moves toward the
   assert.ok(moving.depth>6 && moving.target.length()>0);
 });
 
-test("The 44-second loop preserves the ISS pass, A350 rotation and fastener close-up",()=>{
-  assert.equal(cycle,44);
+test("The 44-second journey plays at 0.8× through the flyby, takeoff and repair",()=>{
+  assert.equal(cycle,55);
+  assert.equal(journeyAt(6/.8).clock,17.5);
+  assert.equal(journeyAt(17/.8).t,29.5);
+  assert.equal(journeyAt(30.5/.8).t,repairStart);
+  assert.equal(returnStart,38.5/.8);
   assert.equal(journeyAt(0).clock,0);
   assert.equal(journeyAt(descent).clock,descentStart);
   assert.equal(journeyAt(returnStart).t,duration);
@@ -56,19 +60,21 @@ test("The 44-second loop preserves the ISS pass, A350 rotation and fastener clos
   assert.ok(drive>=1.7*fps && retract>=.65*fps && corner>=.6*fps);
 });
 
-test("The accelerated camera and aircraft use the same smooth clock through the loop",()=>{
+test("The camera and aircraft use the same smooth clock through the loop",()=>{
   const fps=60;
   let previous=journeyAt(0);
   let speed=(journeyAt(cycle).t-journeyAt(cycle-1/fps).t)*fps;
   for(let frame=1;frame<=fps*cycle;frame++) {
     const current=journeyAt(frame/fps);
     const rate=(current.t-previous.t)*fps;
-    assert.ok(rate>0 && rate<4.1);
-    assert.ok(Math.abs(rate-speed)<.08,"Speed jump at "+frame/fps);
+    assert.ok(rate>0 && rate<3.3);
+    // The opening spin still eases in over half a second. The zoom is slower.
+    const maxChange=frame<=fps/2 ? .1 : .06;
+    assert.ok(Math.abs(rate-speed)<maxChange,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
       const delta=itinerary(current.t).depth-itinerary(previous.t).depth;
-      assert.ok(delta>=0 && delta<4/fps,"Keep zooming forward from the runway to the socket");
+      assert.ok(delta>=0 && delta<3.2/fps,"Keep zooming forward from the runway to the socket");
     }
     speed=rate;
     previous=current;
