@@ -6,7 +6,7 @@ The [homepage](https://yankailab.github.io/uglid/) follows a continuous camera j
 
 The [flyby](js/journey/flyby.js) reaches L23 at the station. As the ISS recedes, Hong Kong fills the frame. The two views meet at L15. A [background worker](js/journey/terrain-cells.js) calculates terrain cells in advance while the browser prepares the airport textures. If workers are unavailable, the renderer calculates cells from the same triangles on demand.
 
-The [route](js/journey/route.js) follows the departing A350, then an inspection scanner. A drone crosses one wing and flies along the fuselage into the 787 hangar. The view widens during the flight while the grid stays at L28 (50 cm). The camera follows the robot to L34 at the fastener and returns to orbit.
+The [route](js/journey/route.js) follows the departing A350, then an inspection scanner. A drone crosses one wing and flies along the fuselage into the 787 hangar. The view widens during the flight while the grid stays at L28 (50 cm). After the robot seats the bolt, the camera closes in on its bevel at L40 (about 0.122 mm per side), then pulls straight back from the bolt and returns to orbit.
 
 ## Explore a split
 

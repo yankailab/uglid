@@ -65,7 +65,7 @@ function part(parent,name,build,material=finish) {
   geometry.setIndex(idx);
   const mesh=new T.Mesh(geometry,material);
   mesh.name=name;
-  mesh.castShadow=mesh.receiveShadow=material===finish;
+  mesh.castShadow=mesh.receiveShadow=material.isMeshStandardMaterial===true;
   parent.add(mesh);
   return mesh;
 }
@@ -265,6 +265,41 @@ function fastener({pin,box,collar,profile,radial,add}) {
   box(.0198,0,.014,.0018,.004,.006,orange);
 }
 
+// Resolve the fine tool marks on the washer and the milled hex flats
+// only at macro range. Anchor them to the part and filter each pitch
+// against the pixel footprint so the rotating bolt cannot shimmer.
+function machinedFinish() {
+  const metal=finish.clone();
+  metal.onBeforeCompile=shader=>{
+    shader.vertexShader="varying vec3 localMM;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\nlocalMM = position * 1000.;");
+    shader.fragmentShader=`
+      varying vec3 localMM;
+      float machining(float turns) {
+        float fade = 1. - smoothstep(.12, .45, fwidth(turns));
+        return fade * sin(6.2831853 * turns);
+      }
+    `+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      // The washer is turned concentrically. The flats carry parallel
+      // marks, with a narrow polished edge where the bevel meets them.
+      float r = length(localMM.xy);
+      float z = localMM.z;
+      float track = z < 2.001 ? r : z;
+      float grain = .08 * machining(track * 26.) + .06 * machining(track * 91.)
+                  + .04 * machining(track * 133.);
+      float detail = 1. - smoothstep(.008,.04,length(fwidth(localMM)));
+      vec2 p = abs(localMM.xy);
+      float edge = max(p.x, dot(p,vec2(.5,.8660254)));
+      float seam = z < 2.001 ? abs(edge - 11.25833) : z - 2.;
+      float contact = 1. - .68 * exp(-max(0.,seam) * 9.);
+      float polish = .28 * exp(-abs(z-2.6) * 62.);
+      outgoingLight *= mix(1.,contact * (.95 + grain + polish),detail);
+      #include <opaque_fragment>
+    `);
+  };
+  return metal;
+}
+
 export function createRepair() {
   const group=new T.Group(),fixed=new T.Group(),arm=new T.Group();
   group.name="Engine repair";
@@ -284,7 +319,7 @@ export function createRepair() {
   wrist.name="Repair tool";
   arm.add(wrist);
   part(wrist,"Spindle",spindle);
-  const bolt=part(wrist,"Fastener and jaws",fastener);
+  const bolt=part(wrist,"Fastener and jaws",fastener,machinedFinish());
   part(wrist,"Tool work lights",({collar})=>{
     collar(.158,.164,.0745,led);
     collar(.084,.087,.039,led);

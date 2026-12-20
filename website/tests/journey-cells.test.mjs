@@ -12,7 +12,7 @@ test("Journey wires remain Earth-fixed from the airport to a submillimetre tool"
   const grid=createCells(transform);
   const focus=new V(-8.94,2.65,11.8623);
   const anchor=focus.clone().applyMatrix4(transform);
-  for (const level of [14,21,27,33,38]) {
+  for (const level of [14,21,27,33,38,40]) {
     const {center}=grid.draw({level,focus});
     const id=fromECEF(...anchor.toArray(),level).id;
     const expected=new V(...cellHierarchy(id).at(-1).center);

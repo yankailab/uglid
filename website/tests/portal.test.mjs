@@ -64,7 +64,8 @@ test("The portal reuses the journey and links all three explorers with local sce
   const home=read("index.html");
   assert.ok(!existsSync(join(site,"hero.html")));
   assert.match(home,/id="hero-scene"/);
-  assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,4);
+  assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,5);
+  assert.match(home,/Submillimetre.*L40.*0\.122 mm/s);
   assert.match(home,/js\/portal\.js/);
   assert.match(read("js/portal.js"),/journey\/main\.js/);
   assert.doesNotMatch(home,/id="hero-tools"|js\/home\.js/);

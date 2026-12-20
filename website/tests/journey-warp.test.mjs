@@ -27,20 +27,26 @@ test("The inspection holds half-metre cells while the airport clock keeps advanc
 test("The camera climbs straight from the bolt through the roof and every level to L6",()=>{
   const last=itinerary(duration,tip),overhead=itinerary(14);
   assert.deepEqual(pullback(0,tip),last);
+  assert.equal(last.depth,40);
+  assert.ok(returnDuration<9);
   const levels=new Set();
   let prev,roof=false;
   const fps=60;
   for(let frame=0;frame<=fps*returnDuration;frame++) {
     const t=frame/fps;
-    const {target,depth,yaw,elevation}=pullback(t,tip);
+    const {target,depth,yaw,elevation,panel,focus}=pullback(t,tip);
+    assert.ok(!panel && !focus,"The incoming panel framing must not replay on return");
     const range=rangeAt(depth);
     const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
     levels.add(Math.round(depth));
     assert.ok(eye.y>0);
-    if(eye.y<=30) {
+    if (depth>=27) {
+      assert.equal(elevation,last.elevation);
       assert.equal(yaw,last.yaw);
-      assert.deepEqual(target,tip);
-      assert.ok(Math.abs(eye.x)<55 && Math.abs(eye.z)<48);
+      assert.deepEqual(target,last.target);
+    }
+    if (eye.y<=145) {
+      assert.ok(Math.abs(eye.x)<55 && Math.abs(eye.z)<48,"Stay inside the roof cutaway until it fades back");
     }
     if(depth<=14) {
       assert.ok(Math.abs(yaw-overhead.yaw)<1e-10);
@@ -48,17 +54,21 @@ test("The camera climbs straight from the bolt through the roof and every level 
       assert.ok(target.distanceTo(overhead.target)<1e-9);
     }
     if(prev) {
-      assert.ok(depth<=prev.depth && prev.depth-depth<4/fps);
-      assert.ok(eye.distanceTo(prev.eye)<3*range/fps);
+      const rate=(prev.depth-depth)*fps;
+      assert.ok(rate>=0 && rate<5.5);
+      if (depth<38 && depth>7.5) {
+        assert.ok(Math.abs(rate-5.44)<1e-9,"Single uninterrupted zoom through the arm, panel and hangar");
+      }
+      assert.ok(eye.distanceTo(prev.eye)<4.3*range/fps);
       assert.ok(eye.y>=prev.eye.y);
-      assert.ok(Math.abs(yaw-prev.yaw)<1.25/fps);
-      assert.ok(Math.abs(elevation-prev.elevation)<1/fps);
+      assert.ok(Math.abs(yaw-prev.yaw)<2/fps);
+      assert.ok(Math.abs(elevation-prev.elevation)<1.95/fps);
       if(prev.eye.y<=30 && eye.y>30) roof=true;
     }
     prev={depth,eye,yaw,elevation};
   }
   assert.ok(roof);
-  assert.deepEqual([...levels],Array.from({length:29},(_,i)=>34-i));
+  assert.deepEqual([...levels],Array.from({length:35},(_,i)=>40-i));
 });
 
 test("The warp leaves the airport projection aligned and rejoins the next flyby at matching spin",()=>{
@@ -66,13 +76,17 @@ test("The warp leaves the airport projection aligned and rejoins the next flyby 
     const startLon=lon+sign*(Math.PI-.1), startLat=sign*21*radians;
     const arrive=t=>homeward(t,pullback(t,tip).depth,startLon,startLat);
     const depart=t=>flyby(t,new V(6778000,0,0),new V(0,7600,0),startLon,startLat);
-    const handoff=arrive(9.45);
-    assert.ok(Math.abs(handoff.depth-8.6)<1e-10);
-    assert.equal(handoff.lon,lon);
-    assert.equal(handoff.lat,lat);
-    assert.deepEqual(handoff.target,origin);
+    for (let t=0;t<returnDuration;t+=1/120) {
+      const pose=arrive(t);
+      if (pose.depth<8.6) break;
+      assert.equal(pose.lon,lon);
+      assert.equal(pose.lat,lat);
+      assert.deepEqual(pose.target,origin);
+      assert.equal(pose.framing,0);
+    }
     const end=arrive(returnDuration),start=depart(0);
     assert.equal(end.arrival,1);
+    assert.equal(end.framing,1);
     assert.equal(end.depth,start.depth);
     assert.ok(end.target.distanceTo(start.target)<1e-9);
     const h=1e-5;

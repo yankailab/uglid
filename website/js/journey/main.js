@@ -5,7 +5,7 @@ import { resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
 import { cycle, returnStart, groundTime, pullback, homeward } from "./warp.js";
 import { descentStart, flyby, orbitDuration } from "./flyby.js";
-import { blend, itinerary, lat, lon, localToECEF, origin, radians } from "./route.js";
+import { blend, itinerary, lon, localToECEF, origin, radians, repairStart } from "./route.js";
 
 const $=id=>document.getElementById(id);
 const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
@@ -14,7 +14,8 @@ const heading=document.querySelector(".hero-heading");
 const chapters=heading.querySelectorAll(".chapter");
 let chapter=0;
 function showChapter(t,out) {
-  const next=clock<descentStart || out>=3 ? 0 : t<21 ? 1 : t<41.5 ? 2 : 3;
+  const next=clock<descentStart || out>=3 ? 0 :
+    t<21 ? 1 : t<41.5 ? 2 : t<repairStart ? 3 : 4;
   if (next===chapter) return;
   chapters[chapter].classList.remove("active");
   chapters[next].classList.add("active");
@@ -89,7 +90,9 @@ function indicators(depth,focus,station,replay,view,terrain) {
   const level=Math.round(depth);
   if (previousLevel!==level) {
     $("hero-level").textContent="L"+level;
-    $("hero-size").textContent=cellSize(level).toLocaleString("en-US",{maximumFractionDigits:8})+" m/side";
+    const side=cellSize(level);
+    $("hero-size").textContent=side<.001 ? (side*1000).toFixed(3)+" mm/side"
+      : side.toLocaleString("en-US",{maximumFractionDigits:8})+" m/side";
     previousLevel=level;
   }
   const id=fromECEF(...focus.toArray(),level).id;
@@ -140,9 +143,9 @@ function loop(now) {
     replay=orbit.staleAt(wall);
     const state=orbit.at(ms);
     const pose=approach ? flyby(clock,new T.Vector3(...state.xyz),new T.Vector3(...state.velocity),startLon,startLat)
-      : out>=0 ? homeward(out,depth,startLon,startLat) : {depth,lat,lon,target:origin};
+      : homeward(out,depth,startLon,startLat);
     depth=pose.depth;
-    const u=blend(clock,2.4,6.5)*(1-blend(out,9.5,12.5)),frame={};
+    const u=blend(clock,2.4,6.5)*(1-(pose.framing??0)),frame={};
     for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
     if (!u) frame.heading=opening.heading;
     ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose},terrain));

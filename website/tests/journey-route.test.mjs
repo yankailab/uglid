@@ -8,10 +8,10 @@ import { groundClipping } from "../js/journey/ground.js";
 import { create787 } from "../js/hangar/b787.js";
 import { createRepair } from "../js/journey/repair.js";
 import {
-  departure, depthAt, duration, itinerary, lat, lon, localToECEF, origin,
+  boltPoint, departure, depthAt, duration, itinerary, lat, lon, localToECEF, origin,
   radians, rangeAt, ray, repairStart, tangent
 } from "../js/journey/route.js";
-import { wgs84ToECEF } from "../js/uglid.js";
+import { cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
 
 test("The airport frame meets the globe at HKIA with the same north, up and scale",()=>{
   const anchor=h=>new V(...wgs84ToECEF(22.29512647,113.90850329,h));
@@ -32,7 +32,7 @@ test("The airport frame meets the globe at HKIA with the same north, up and scal
   const heading=Math.atan2(runway.dot(globe.right),runway.dot(globe.up))/radians;
   assert.ok(Math.abs(heading+107)<1e-9); // 253° true heading on 25L
   assert.ok(Math.abs(screen.h/(2*tangent*rangeAt(14))-globe.scale)<1e-12);
-  for(let d=6;d<=38;d+=.25) assert.ok(Math.abs(depthAt(rangeAt(d))-d)<1e-12);
+  for(let d=6;d<=40;d+=.25) assert.ok(Math.abs(depthAt(rangeAt(d))-d)<1e-12);
 });
 
 test("The camera traverses every level, clears the hangar door and reaches the bolt without jumps",()=>{
@@ -64,13 +64,39 @@ test("The camera traverses every level, clears the hangar door and reaches the b
       }
       if (t===0) assert.equal(depth,6);
       if (t===duration) {
-        assert.ok(range<.1);
-        assert.ok(target.distanceTo(repair.tip)<1e-6);
+        assert.equal(depth,40);
+        assert.ok(range<.0014);
+        assert.deepEqual(target,boltPoint(repair.tip));
       }
       last={eye,target,depth,yaw,elevation};
     }
     assert.ok(throughDoor);
-    for(let level=6;level<=34;level++) assert.ok(levels.has(level),"Skipped L"+level);
+    for(let level=6;level<=40;level++) assert.ok(levels.has(level),"Skipped L"+level);
+  }
+});
+
+test("The last zoom resolves the fastener bevel and holds its L40 cell after seating",()=>{
+  const repair=createRepair();
+  repair.update(10);
+  repair.group.updateMatrixWorld(true);
+  const bolt=repair.arm.getObjectByName("Fastener and jaws");
+  const corner=boltPoint(repair.tip);
+  const id=fromECEF(...corner.clone().applyMatrix4(localToECEF).toArray(),40).id;
+  assert.equal(cellSize(40)*1000,.1220703125);
+  assert.equal(id,"UGLID1-L40-3444616416416576605012722144136245216600");
+  let previous=0;
+  for (let t=repairStart+10;t<=duration;t+=1/30) {
+    const {target,depth,yaw,elevation,focus}=itinerary(t,repair.tip);
+    assert.ok(depth>=previous && depth<=40);
+    previous=depth;
+    if (t>=duration-1) assert.equal(depth,40);
+    if (depth<36) continue;
+    assert.deepEqual(focus??target,corner);
+    const direction=ray(yaw,elevation);
+    const eye=target.clone().addScaledVector(direction,rangeAt(depth));
+    const [hit]=new Raycaster(eye,direction.negate()).intersectObject(repair.group);
+    assert.equal(hit?.object===bolt,true);
+    assert.ok(hit.point.distanceTo(corner)<1e-8);
   }
 });
 
