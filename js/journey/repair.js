@@ -290,7 +290,7 @@ export function createRepair() {
   wrist.name="Repair tool";
   arm.add(wrist);
   part(wrist,"Spindle",spindle);
-  const bolt=part(wrist,"CA21037-4-8HS",stud,machinedFinish());
+  const bolt=part(arm,"CA21037-4-8HS",stud,machinedFinish());
   const bit=part(wrist,"Hex driver",driver);
   part(wrist,"Tool work lights",({collar})=>{
     collar(.158,.164,.0745,led);
@@ -298,9 +298,7 @@ export function createRepair() {
   },illuminated);
   const tip=new V(), delta=new V();
   const ease=(t,lo,hi)=>T.MathUtils.smootherstep(t,lo,hi);
-  function update(seconds) {
-    const phase=((seconds%22)+22)%22;
-    const t=Math.min(phase,22-phase);
+  function update(t) {
     const approach=1-ease(t,0,3), spin=ease(t,7,10);
     const remaining=.0225*(1-spin);
     const z=datum+remaining+.60*approach+.165*(1-ease(t,2.6,6.85))+.035*(1-ease(t,5.6,7));
@@ -308,9 +306,13 @@ export function createRepair() {
     tip.copy(origin).add(wrist.position);
     wrist.position.add(axis);
     wrist.position.z+=coverDepth-datum;
+    bolt.position.copy(wrist.position);
     // Slide the pilot through the clearance bore before the two-start
     // thread engages the receptacle. Each turn advances two pitches.
     bit.rotation.z=bolt.rotation.z=-turn*Math.max(0,8-remaining/lead);
+    // Withdraw along the socket axis after seating. The stud and camera
+    // datum stay put while the entire wrist and its links move back.
+    wrist.position.z+=.016*ease(t,10,10.85);
     // Two-link inverse kinematics. Keep the upper elbow on the high side
     // of the line from the robot shoulder to the end of the spindle.
     delta.copy(wrist.position);
