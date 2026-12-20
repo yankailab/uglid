@@ -1,10 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { Box3, Group, Raycaster, Vector3 } from "../js/vendor/three/three.module.min.js";
 import { createOverlays } from "../js/airport/overlays.js";
 import { create787 } from "../js/hangar/b787.js";
@@ -16,29 +11,6 @@ import { assertContact } from "./contact.mjs";
 const plane=create787(), docks=createDocks(), hall=createHall();
 const sim=new Docking(plane,docks,hall.structural);
 const portWing=frame=>frame.units.find(u=>u.id==="W01");
-
-test("The standalone hangar build retains the airport header, styles and controls",t=>{
-  const root=mkdtempSync(join(tmpdir(),"uglid-hangar-"));
-  t.after(()=>rmSync(root,{recursive:true,force:true}));
-  execFileSync("bash",[fileURLToPath(new URL("../build.sh",import.meta.url)),root]);
-  const read=name=>readFileSync(join(root,name),"utf8");
-  const airport=read("airport.html"), hangar=read("hangar.html");
-  const header=html=>html.match(/<header>.*?<\/header>/s)[0];
-  assert.equal(header(hangar),header(airport));
-  for(const id of ["play","finer","coarser","resolution","layers","overhead","reset","full","replay","address"]) {
-    assert.ok(hangar.includes('id="'+id+'"'),id);
-  }
-  for(const style of ["css/site.css","css/airport.css"]) assert.ok(hangar.includes('href="'+style+'"'));
-  assert.match(hangar,/787-9/);
-  assert.match(hangar,/src="js\/hangar\.js"/);
-  for(const [,link] of hangar.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const target=new URL(link,"https://example.org/uglid/hangar.html");
-    if(target.hostname!=="example.org") continue;
-    assert.ok(target.pathname.startsWith("/uglid/"),link);
-    assert.ok(existsSync(join(root,target.pathname.slice("/uglid/".length))),link);
-  }
-  for(const page of ["index.html","airport.html","explorer.html"]) assert.doesNotMatch(read(page),/hangar\.html/);
-});
 
 test("The parked 787-9 has full-scale dimensions and a wing below each suspended deck",()=>{
   const box=new Box3().setFromObject(plane,true);

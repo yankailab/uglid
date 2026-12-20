@@ -108,4 +108,4 @@ website/build.sh "$output/uglid"
 python3 -m http.server 4173 --bind 127.0.0.1 --directory "$output"
 ```
 
-Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build includes the repository PDFs. Older `explorer/` and `explorer.html` bookmarks and homepage links ending in `#explorer`, `#street-scale` or `#guide-example` redirect to the corresponding view on `globe.html`. The [standalone explorer](../guide/UGLID_Voxel_Explorer_Draft_1.3.html) remains available offline.
+Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build includes the repository PDFs. Older `explorer/` bookmarks and homepage links ending in `#explorer`, `#street-scale` or `#guide-example` redirect to the corresponding view on `globe.html`. The [standalone explorer](../guide/UGLID_Voxel_Explorer_Draft_1.3.html) remains available offline.

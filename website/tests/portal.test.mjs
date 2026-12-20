@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
@@ -10,10 +10,29 @@ const root = mkdtempSync(join(tmpdir(),"uglid-portal-"));
 const site = join(root,"uglid");
 const read = file => readFileSync(join(site,file),"utf8");
 
-before(() => execFileSync("bash",[fileURLToPath(new URL("../build.sh",import.meta.url)),site]));
+const build = () => execFileSync("bash",[fileURLToPath(new URL("../build.sh",import.meta.url)),site]);
+before(build);
 after(() => rmSync(root,{recursive:true,force:true}));
 
-const pages = ["index.html","globe.html","airport.html","hangar.html","landscape.html","mro.html"];
+const pages = ["index.html","globe.html","landscape.html","mro.html"];
+
+test("Fresh and incremental builds exclude the retired standalone pages",()=>{
+  const retired=["airport.html","hangar.html","explorer.html","hero.html"];
+  for(const page of retired) {
+    assert.ok(!existsSync(join(site,page)),page);
+    writeFileSync(join(site,page),"stale");
+  }
+  build();
+  for(const page of retired) assert.ok(!existsSync(join(site,page)),page);
+});
+
+test("The MRO explorer includes both the airport stand and hangar controls",()=>{
+  const mro=read("mro.html");
+  for(const view of ["stand","hangar","overview"]) assert.ok(mro.includes('data-view="'+view+'"'),view);
+  for(const id of ["play","overhead","replay"]) assert.ok(mro.includes('id="'+id+'"'),id);
+  assert.match(mro,/src="js\/mro\/main\.js"/);
+  assert.match(mro,/href="css\/airport\.css"/);
+});
 
 test("Every page links to the three homepage sections in order and the GitHub repository",()=>{
   const home=read("index.html");
@@ -41,15 +60,13 @@ test("Earth and ISS share one globe and bookmarked guide examples survive the mo
   assert.match(globe,/id="depth"/);
   assert.match(globe,/id="hero-overlay"/);
   assert.match(globe,/js\/explorer\.js/);
-  for(const alias of ["explorer/index.html","explorer.html"]) {
-    assert.match(read(alias),/globe\.html" \+ location.search \+ location.hash/);
-  }
+  assert.match(read("explorer/index.html"),/globe\.html" \+ location.search \+ location.hash/);
 });
 
 test("All pages resolve their local links and assets under the GitHub Pages project path",()=>{
-  for (const page of [...pages,"explorer.html"]) {
+  for (const page of pages) {
     const html = read(page);
-    if(page!=="explorer.html") assert.match(html,/href="css\/site\.css"/);
+    assert.match(html,/href="css\/site\.css"/);
     for (const [,link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const url = new URL(link,"https://example.org/uglid/"+page);
       if (url.hostname!=="example.org") continue;
@@ -62,7 +79,6 @@ test("All pages resolve their local links and assets under the GitHub Pages proj
 
 test("The portal reuses the journey and links all three explorers with local scene previews",()=>{
   const home=read("index.html");
-  assert.ok(!existsSync(join(site,"hero.html")));
   assert.match(home,/id="hero-scene"/);
   assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,5);
   assert.match(home,/Submillimetre.*L40.*0\.122 mm/s);

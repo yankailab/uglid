@@ -66,7 +66,7 @@ export function createSite(scene,offset) {
     }
 
     // Keep the hall intact in the distance. When inspecting the 787,
-    // reveal it through the foreground wall and ceiling as in hangar.html.
+    // reveal it through the foreground wall and ceiling.
     hall.update(inside?local:exterior);
     const throughDoor=eye.y<21 && Math.abs(eye.z)<30;
     hall.facade.visible=!inside || throughDoor || (eye.x>-50 && Math.abs(eye.z)<43);
