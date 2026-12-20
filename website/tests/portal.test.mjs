@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, posix } from "node:path";
+import { dirname, join, posix } from "node:path";
 import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -19,15 +19,19 @@ const pages = ["index.html","globe.html","landscape.html","mro.html"];
 test("Fresh and incremental builds exclude retired pages, scripts, styles and logos",()=>{
   const retired=[
     "airport.html","hangar.html","explorer.html","hero.html",
-    "js/airport.js","js/hangar.js","js/home.js","css/airport.css","assets/images/mark.svg",
+    "js/airport.js","js/hangar.js","js/hero.js","js/home.js","css/airport.css","css/portal.css","css/explorer.css",
+    "assets/images/mark.svg","assets/logo/UGLID-logo-white.png","assets/logo/favicon.png",
+    "assets/logo/stacked/UGLID-stacked-black.svg","assets/logo/favicon-sizes/favicon-192x192.png",
   ];
   for(const file of retired) {
     assert.ok(!existsSync(join(site,file)),file);
+    mkdirSync(dirname(join(site,file)),{recursive:true});
     writeFileSync(join(site,file),"stale");
   }
   writeFileSync(join(site,"js/local.js"),"unrelated");
   build();
   assert.equal(read("js/local.js"),"unrelated");
+  assert.ok(!existsSync(join(site,"assets/logo/stacked")));
   rmSync(join(site,"js/local.js"));
   for(const file of retired) assert.ok(!existsSync(join(site,file)),file);
 });
@@ -134,6 +138,19 @@ test("All pages resolve their local links and assets under the GitHub Pages proj
     }
   }
   assert.ok(!existsSync(join(site,"tests")));
+});
+
+test("Documentation and published credit files link to existing local resources",()=>{
+  const files = ["../../README.md","../README.md"].map(path=>fileURLToPath(new URL(path,import.meta.url)));
+  for (const dir of ["iss","journey","landscape"]) files.push(join(site,"assets",dir,"README.md"));
+  for (const file of files) {
+    const markdown = readFileSync(file,"utf8");
+    for (const [,link] of markdown.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^(?:https?:|#)/.test(link)) continue;
+      const target = join(dirname(file),link.split("#")[0]);
+      assert.ok(existsSync(target),file+" has a missing link to "+link);
+    }
+  }
 });
 
 test("The portal reuses the journey and links all three explorers with local scene previews",()=>{

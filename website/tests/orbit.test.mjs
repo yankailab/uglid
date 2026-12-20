@@ -229,7 +229,7 @@ test("Rate limiting by both sources uses the snapshot without repeatedly hitting
 });
 
 test("Old elements run a labelled moving demo near their own epoch after a timeout", async t => {
-  const {clock, storage} = browser(t, (url,{signal}) => new Promise((resolve,reject) => {
+  const {clock, storage} = browser(t, (_url,{signal}) => new Promise((_resolve,reject) => {
     signal.addEventListener("abort",() => reject(signal.reason),{once:true});
   }));
   clock.now += 30*24*hour;

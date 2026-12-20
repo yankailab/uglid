@@ -1,4 +1,4 @@
-import { label, setIcon, setupPage, sheet, toggleFullScreen } from "./ui.js";
+import { copyField, label, setIcon, setupPage, sheet, toggleFullScreen } from "./ui.js";
 import { fromECEF, cellSize, ecefToWGS84, cellHierarchy } from "./uglid.js";
 import { places } from "./landscape/places.js";
 import { loadTerrain, provider } from "./landscape/terrain.js";
@@ -10,38 +10,18 @@ import { imagery, bridgeWater } from "./landscape/imagery.js";
 const $=id=>document.getElementById(id);
 const C=window.Cesium;
 function toggle(id,value) { $(id).setAttribute("aria-pressed",value) }
-function field(name,value) {
-  const text=document.createElement("small"), button=document.createElement("button");
-  text.textContent=name;
-  button.className="copy";
-  button.innerHTML='<code></code><svg><use href="assets/images/icons.svg#copy"/></svg>';
-  button.querySelector("code").textContent=value;
-  button.title="Copy "+name;
-  button.onclick=async()=>{
-    try {
-      await navigator.clipboard.writeText(value);
-      setIcon(button,"tick");
-    } catch {
-      const range=document.createRange();
-      range.selectNodeContents(button.querySelector("code"));
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-    }
-  };
-  $("content").append(text,button);
-}
 function inspect(point,level) {
   const {id,path,hex}=fromECEF(...point,level);
   const {lat,lon,h}=ecefToWGS84(...point);
   sheet("Selected UGLID cell");
   $("content").textContent="L"+level+" · "+cellSize(level)+" m per side";
-  field("Canonical UGLID",id);
-  field("128-bit wire ID and row key · Hex",hex);
-  field("Morton path",path);
-  field("Parent",cellHierarchy(id).at(-2).id);
-  field("Latitude, longitude · WGS 84",lat.toFixed(7)+"°, "+lon.toFixed(7)+"°");
-  field("Estimated ellipsoid height",h.toFixed(2)+" m");
-  field("Earth-fixed X, Y, Z · metres",point.map(n=>n.toFixed(3)).join(", "));
+  copyField("Canonical UGLID",id);
+  copyField("128-bit wire ID and row key · Hex",hex);
+  copyField("Morton path",path);
+  copyField("Parent",cellHierarchy(id).at(-2).id);
+  copyField("Latitude, longitude · WGS 84",lat.toFixed(7)+"°, "+lon.toFixed(7)+"°");
+  copyField("Estimated ellipsoid height",h.toFixed(2)+" m");
+  copyField("Earth-fixed X, Y, Z · metres",point.map(n=>n.toFixed(3)).join(", "));
 }
 
 const handleEscape = setupPage("Landscape explorer","about");
@@ -82,14 +62,20 @@ async function start() {
     setIcon($("orbit"),active ? "pause" : "play");
   });
 
-  function refresh() {
+  // A visibility toggle can reuse the Cesium primitives. All other changes
+  // invalidate them, including the Paris buildings loading while hidden.
+  let rendered;
+  function refresh(rebuild=true) {
+    if (rebuild) rendered=null;
+    const address=fromECEF(...point,level);
     const size=cellSize(level);
     grid.show=visible;
     if (visible) {
-      const {count,focus}=coverage(grid,{site,point,level,model,city,showTerrain});
+      rendered ??= coverage(grid,{site,point,address,model,city,showTerrain});
+      const {count,focus}=rendered;
       $("count").textContent=count.toLocaleString("en-US")+(focus ? " nearby cells" : " occupied cells");
     } else $("count").textContent="Grid hidden";
-    $("address").querySelector("code").textContent=fromECEF(...point,level).id;
+    $("address").querySelector("code").textContent=address.id;
     $("resolution").firstElementChild.textContent="L"+level;
     $("resolution").lastElementChild.textContent=size+" m/side";
     $("coarser").disabled=level<=17;
@@ -147,7 +133,7 @@ async function start() {
   }
   $("finer").onclick=()=>change(1);
   $("coarser").onclick=()=>change(-1);
-  $("layers").onclick=()=>{ visible=!visible; refresh() };
+  $("layers").onclick=()=>{ visible=!visible; refresh(false) };
   $("terrain").onclick=()=>{ showTerrain=!showTerrain; refresh() };
   $("orbit").onclick=controls.toggle;
   $("overhead").onclick=()=>controls.reset(site,true);

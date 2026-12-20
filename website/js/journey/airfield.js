@@ -465,15 +465,13 @@ function parkedTraffic(parent,gates,a350,b787) {
     jet.rotation.y=pi;
     const distant=template.clone();
     distant.scale.setScalar(scale);
-    if (model) {
-      const full=model.clone();
-      full.position.set(0,0,0);
-      full.rotation.set(0,0,0);
-      full.visible=false;
-      full.traverse(obj=>{ obj.castShadow=false });
-      jet.addLevel(full,0);
-    }
-    jet.addLevel(distant,model?460:0);
+    const full=model.clone();
+    full.position.set(0,0,0);
+    full.rotation.set(0,0,0);
+    full.visible=false;
+    full.traverse(obj=>{ obj.castShadow=false });
+    jet.addLevel(full,0);
+    jet.addLevel(distant,460);
     parent.add(jet);
     aircraft.push(jet);
   }
@@ -555,21 +553,20 @@ function serviceFleet(parent) {
   function update(seconds) {
     for(const {mesh,x,z,dx,dz,offset,rate} of routes) {
       const p=((offset+seconds*rate)%1+1)%1;
-      mesh.position.set(x+dx*p,0,z+dz*p);
       // Ease the short cross-apron runs around the bend instead of
       // teleporting through the service strip in front of the camera.
       if(dx) {
         const u=2*pi*p;
         mesh.position.set(x+dx*(.5-.48*Math.cos(u)),0,z+5*Math.sin(u));
         mesh.rotation.y=Math.atan2(-5*Math.cos(u),.48*dx*Math.sin(u));
-      }
+      } else mesh.position.set(x,0,z+dz*p);
     }
   }
   update(0);
   return {vehicles,update};
 }
 
-export function createAirfield({a350,b787}={}) {
+export function createAirfield({a350,b787}) {
   const group=new T.Group(),structures=new T.Group();
   group.name="Hong Kong International Airport";
   structures.name="Terminal, control towers and ramp buildings";

@@ -10,6 +10,9 @@ const up=new Vector3(Math.cos(lat*rad)*Math.cos(lon*rad),Math.cos(lat*rad)*Math.
 export const rotation=new Matrix4().makeBasis(east,up,east.clone().cross(up));
 const inverse=rotation.clone().transpose();
 const X=new Vector3(1,0,0), Y=new Vector3(0,1,0), Z=new Vector3(0,0,1);
+const gridAxes=axes=>axes.map(v=>v.clone().applyMatrix4(rotation));
+const aligned=gridAxes([X,Y,Z]);
+const projected=new Vector3();
 
 // Small signed offsets from the ECEF cell at the stand fit in 10 bits per
 // axis. These local array indices only apply within a single grid instance.
@@ -40,17 +43,17 @@ export class StandGrid {
     // Earth-fixed lattice, including the fractional offset of its origin.
     this.translation=translation.clone();
     this.origin=translation.clone().applyMatrix4(rotation).add(origin);
-    this.offset=this.origin.clone().divideScalar(this.size).floor();
-    this.shift=this.origin.clone().divideScalar(this.size).sub(this.offset);
+    this.shift=this.origin.clone().divideScalar(this.size);
+    this.shift.sub(this.shift.clone().floor());
     this.addresses=new Map();
   }
 
-  project(p) {
-    return p.clone().applyMatrix4(rotation).divideScalar(this.size).add(this.shift);
+  project(p,target=new Vector3()) {
+    return target.copy(p).applyMatrix4(rotation).divideScalar(this.size).add(this.shift);
   }
 
   key(p) {
-    const v=this.project(p).floor();
+    const v=this.project(p,projected).floor();
     return index(v.x,v.y,v.z);
   }
 
@@ -103,10 +106,13 @@ export class StandGrid {
 
   // Rasterize an oriented equipment envelope. The three grid axes and
   // three body axes reject disjoint cells. Corner contacts are conservative.
-  box(set,point,half,axes=[X,Y,Z]) {
+  box(set,point,half,axes) {
+    return this.fillBox(set,point,half,axes?gridAxes(axes):aligned);
+  }
+
+  fillBox(set,point,half,[a,b,d]) {
     const c=this.project(point);
-    const [a,b,d]=axes.map(v=>v.clone().applyMatrix4(rotation));
-    const [u,v,w]=half.map(h=>h/this.size);
+    const u=half[0]/this.size,v=half[1]/this.size,w=half[2]/this.size;
     const radius=k=>Math.abs(a[k])*u+Math.abs(b[k])*v+Math.abs(d[k])*w;
     const rx=radius("x"), ry=radius("y"), rz=radius("z");
     const extent=p=>(Math.abs(p.x)+Math.abs(p.y)+Math.abs(p.z))*.5;
@@ -143,16 +149,18 @@ export class StandGrid {
     const forward=head.clone().sub(pivot).normalize();
     const across=Y.clone().cross(forward).normalize();
     const horizontal=across.clone().cross(Y);
-    this.box(set,pivot.clone().addScaledVector(horizontal,-.57),[.81+margin,.59+margin,.75+margin],[across,Y,horizontal]);
+    const turret=gridAxes([across,Y,horizontal]);
+    this.fillBox(set,pivot.clone().addScaledVector(horizontal,-.57),[.81+margin,.59+margin,.75+margin],turret);
     // The basket spans 1.82 m across the rails and 1.22 m along the jib.
     // Include the scanner, floor fittings and corner lights in its bounds.
-    this.box(set,head,[.93+margin,.65+margin,.63+margin],[across,Y,horizontal]);
-    const axes=[across,forward.clone().cross(across),forward];
+    this.fillBox(set,head,[.93+margin,.65+margin,.63+margin],turret);
+    const axes=gridAxes([across,forward.clone().cross(across),forward]);
     // Short segments keep the candidate volume tight on steep booms.
     const length=pivot.distanceTo(head), steps=Math.ceil(length/2);
+    const mid=new Vector3(), half=[.57+margin,.62+margin,length/(2*steps)+margin];
     for(let i=0;i<steps;i++) {
-      const mid=pivot.clone().lerp(head,(i+.5)/steps);
-      this.box(set,mid,[.57+margin,.62+margin,length/(2*steps)+margin],axes);
+      mid.lerpVectors(pivot,head,(i+.5)/steps);
+      this.fillBox(set,mid,half,axes);
     }
     return set;
   }
@@ -161,12 +169,13 @@ export class StandGrid {
   // across several cells is tested against each candidate cube.
   aircraft(group) {
     const occupied=new Set(), tri=new Triangle(), cell=new Box3(), bounds=new Box3();
+    const vertexPosition=new Vector3();
     group.updateWorldMatrix(true,true);
     group.traverseVisible(mesh=>{
       if(!mesh.isMesh) return;
       const {attributes:{position},index:indices}=mesh.geometry;
       const vertices=Array.from({length:position.count},(_,i)=>
-        this.project(new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(this.translation)));
+        this.project(vertexPosition.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(this.translation)));
       const vertex=i=>vertices[indices?indices.getX(i):i];
       for(let t=0;t<(indices?.count??position.count);t+=3) {
         tri.set(vertex(t),vertex(t+1),vertex(t+2));

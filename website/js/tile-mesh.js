@@ -49,13 +49,13 @@ function build(tile) {
 }
 
 export function tileLayer(scene) {
-  let visible = [];
+  const visible = [];
+  const direction = new THREE.Vector3(), xyz = new THREE.Vector3();
   function draw(view,right,up) {
     const {tiles,center,planetRadius,w,h} = view;
-    const direction = new THREE.Vector3().crossVectors(right,up);
+    direction.crossVectors(right,up);
     for (const mesh of visible) mesh.visible = false;
-    visible = [];
-    const xyz = new THREE.Vector3();
+    visible.length = 0;
     const scale = planetRadius/6378137;
     for (const tile of tiles) {
       if (!tile.layer) {
@@ -66,6 +66,8 @@ export function tileLayer(scene) {
       mesh.visible = true;
       visible.push(mesh);
       mesh.material.uniforms.opacity.value = tile.opacity;
+      if (view.projection!==undefined && tile.layer.projection===view.projection) continue;
+      tile.layer.projection = view.projection;
       const p = mesh.geometry.attributes.position;
       // Project using doubles before reducing to clip-space floats. Directly
       // uploading million-metre ECEF offsets would make rooftops jitter.

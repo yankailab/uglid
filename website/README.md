@@ -6,46 +6,34 @@
 
 # Universal Geolocation ID portal
 
-The [homepage](https://yankailab.github.io/uglid/) follows a continuous camera journey from the International Space Station to an engine fastener at Hong Kong International Airport. The camera runs independently of scrolling. The [Explorers section](https://yankailab.github.io/uglid/#explorers) links to the [globe](globe.html), [aircraft maintenance](mro.html) and [landscape](landscape.html) scenes.
+The [homepage](https://yankailab.github.io/uglid/) introduces the grid, links to the Draft 1.3 specifications and illustrated guide, and opens three [interactive explorers](https://yankailab.github.io/uglid/#explorers). Each explorer lets you change the cell size, show or hide the grid, reset the camera and open the selected UGLID.
 
 ## Camera journey
 
-The [flyby](js/journey/flyby.js) reaches L23 at the station. As the ISS recedes, Hong Kong fills the frame. The two views meet at L15. A [background worker](js/journey/terrain-cells.js) calculates terrain cells in advance while the browser prepares the airport textures. If workers are unavailable, the renderer calculates cells from the same triangles on demand.
+The [90-second loop](js/journey/warp.js) holds the opening view for one second. The [flyby](js/journey/flyby.js) reaches L23 at the ISS and joins the descent to Hong Kong International Airport at L15. The first pass keeps its starting orbit once the camera begins moving. If fresher elements arrive later, the return flight lines up with the next pass.
 
-The [route](js/journey/route.js) follows the departing A350, then an inspection scanner. A drone crosses one wing and flies along the fuselage into the 787 hangar. The view widens during the flight while the grid stays at L28 (50 cm). The robot seats a [flush nacelle panel stud](assets/journey/README.md#nacelle-panel-fastener). At L34 the driver finishes retracting and the camera immediately pulls straight back to orbit.
+The [airport route](js/journey/route.js) follows an A350 taking off, an inspection scanner and a drone flying over one wing and into the 787 hangar. The grid stays at L28 (50 cm) during the drone flight. A robot seats a [flush panel stud](assets/journey/README.md#nacelle-panel-fastener). At L34 (7.8125 mm), the driver retracts and the camera returns directly to space. You can inspect the finest level, L40, in the globe explorer.
+
+The page scrolls independently of the camera. The renderer skips frames while the journey is offscreen. A [worker](js/journey/terrain-cells.js) prepares terrain cells during the approach. If workers are unavailable, the renderer computes the cells on demand using the same triangles.
 
 ## Explore a split
 
-Select **Earth** in the [globe explorer](globe.html) to pick a point. The initial view opens at **UGLID1-L5-16667**, with the pin in downtown Seattle (47.6062° N, 122.3321° W) at zero ellipsoidal height. Click or tap Earth to pick a new point.
+[Earth mode](https://yankailab.github.io/uglid/globe.html) opens at **UGLID1-L5-16667** in downtown Seattle (47.6062° N, 122.3321° W, zero ellipsoidal height). Click or tap the globe to select a new point. The selected child is blue and the pin is orange. Each number from 0 to 7 gives the XYZ Morton digit of a child.
 
-The point explorer starts rotating automatically. Use the pause button to stop it and the rotation button to start again. Picking a point, dragging or zooming stops rotation. The street and guide examples open still, as does the point explorer when your device requests reduced motion.
+- Drag to rotate at L1–L6 or pan from L7 onward. Shift-drag rotates at any level. The wheel zooms around the pointer and a pinch zooms around the midpoint of your fingers. Moving the camera preserves the selection. Picking a new point from L7 onward leaves the imagery stationary.
+- Select the coordinates to centre the point, or **Reset camera** to return to that point at L5. The inset globe also accepts picks. Switching to ISS and back preserves the Earth selection and zoom.
+- **Root split** shows all eight L1 children. Use the slider, the scale shortcuts or **Zoom** to follow the pin through L40. Zoom advances one level every two seconds. Pause and resume at any time. Reduced motion disables the initial rotation and steps between levels during playback.
+- Open [street scale](https://yankailab.github.io/uglid/globe.html#street-scale) at L20 (128 m) or follow the [guide example](https://yankailab.github.io/uglid/globe.html#guide-example) from L25 to L27 through children 3, 2 and 5. Open **Address & Morton path** to see the canonical address, hexadecimal key, grid indices, parent and bits behind each digit.
 
-Drag to rotate the globe at L1–L6. From L7 onward, drag with a mouse or one finger to pan. The grid and orange dot move with the imagery.
-
-Use the mouse wheel to zoom around the location under the pointer. On a touchscreen, spread or pinch two fingers around the location you want to inspect. It follows the midpoint between your fingers as they move. When you lift them, the view settles at the nearest octree level.
-
-Panning and zooming preserve the selected coordinates. From L7 onward, clicking or tapping the map updates the pin and grid while the imagery stays in place. Use the coordinates button to centre the selected cell at the current level.
-
-The X, Y and Z axes span the L0 root cube at every level. They meet at Earth’s centre and extend 67,108,864 m in each direction. The main view clips the axes at the edges of the viewing area. When the origin is offscreen, the small globe shows the axis directions. The arrows point along positive X (red), Y (green) and Z (blue), with dashed lines in the negative directions. Near edges are brighter than distant ones. The selected child has a cyan outline and blue faces. Cell faces, edges, numbers and axes fade where Earth blocks them. The orange pin stays highlighted even when it moves behind the globe.
-
-When the globe grows beyond the screen, an overview in the upper right shows the same orientation and point. Its rectangle tracks the visible area until that area becomes smaller than the marker. You can also pick a point on the overview. **Reset camera** returns to the selected point at L5. Switching to ISS and back preserves the Earth selection and zoom.
-
-- **Root split** shows all eight L1 children of the L0 root. The slider advances to L40, the deepest level in Draft 1.3.
-- **[L20 · 128 m](https://yankailab.github.io/uglid/globe.html#street-scale)** jumps to street scale. Try L20 through L22 to inspect city blocks and buildings where detailed surveys are available.
-- **Zoom** follows the selected point through the octree at two seconds per level. Pause and resume at any time. With reduced motion enabled, playback steps through the levels. The orange dot stays with the blue child. Each label is its XYZ Morton digit, from 0 to 7.
-- The [guide example](https://yankailab.github.io/uglid/globe.html#guide-example) starts at L25. Follow children 3, 2 and 5 as you zoom to L27.
-- Select the UGLID to open **Address & Morton path**. This shows the exact canonical address, hexadecimal wire ID, parent address, grid indices and the bits behind every digit.
-
-With the scene focused, use the arrow keys to rotate or pan, **+** or **−** to zoom, **Space** to toggle playback and **Enter** to open the address. Hold **Shift** while dragging or using the arrow keys to rotate the globe at any level. **Home** frames the root split, **End** goes to L40 and **Escape** closes an open dialog or exits the expanded view.
+With the scene focused, the arrow keys rotate or pan, **+** and **−** change levels, **Space** toggles playback and **Enter** opens the address. **Home** frames the root split, **End** goes to L40 and **Escape** closes the dialog or exits full screen.
 
 ## Track ISS
 
 [ISS mode](https://yankailab.github.io/uglid/globe.html#iss) opens a close-up of the International Space Station, NORAD 25544, at L23. Earth turns counterclockwise around +Z. The dashed arc traces the previous half orbit and the solid arc predicts the next half. The path stays open because Earth rotates between samples. The far arc dims behind Earth. The station stays visible, even on the far side.
 
-- Drag to orbit the globe. Use the right mouse button, Shift-drag or move two fingers together to pan. Scroll, pinch or use **+** and **−** to follow the ISS from L5 to L23. The toolbar shows the level and cell width in metres. At high zoom the small globe keeps the full orbit in view.
-- Select the UGLID to capture its estimated centre address, UTC time, orbital element epoch, 128-bit key and occupied cells. The station keeps moving while the address panel shows that sample.
-- Select **Reset camera** beside the full-screen button to centre Earth and restore the opening angle and zoom at L6. The ISS keeps moving. With the scene focused, **Home** does the same.
-- Use the arrow keys to rotate or **Shift** and the arrow keys to pan. **End** zooms to L23. **Enter** opens the address. **Escape** closes the dialog or exits full screen.
+Drag to orbit. Right-drag, Shift-drag or move two fingers together to pan. Scroll, pinch or use **+** and **−** to move between L5 and L23. **Reset camera** or **Home** restores the L6 overview. **End** returns to L23. **Space** or the pause button freezes the orbit while you inspect the grid.
+
+Select the UGLID or press **Enter** to capture the station’s estimated centre address, UTC time, orbital element epoch, 128-bit key and occupied cells. The dialog keeps the sample fixed even when tracking continues or the grid is hidden.
 
 [The surface grid](js/surface-grid.js) traverses the Earth-fixed octree from the root, keeping cells that intersect the WGS 84 ellipsoid. It skips the back and offscreen cells, combines shared edges and uses coarser cells where finer ones would crowd the horizon. The station’s bright cells always use the level shown on the toolbar.
 
@@ -57,9 +45,21 @@ While the requests are pending or if both feeds fail, tracking uses cached eleme
 
 [The simplified NASA model](assets/iss/README.md) is 97,260 bytes. The truss spans 109 m across the direction of flight, with local vertical pointing away from Earth. This pose is illustrative and the model depicts an earlier configuration. [The occupancy calculation](js/occupancy.js) tests the true-size mesh against half-open Earth-fixed cells in that pose. The L23 limit (16 m per side) keeps the full station visible and bounds the cost of testing intersections on phones.
 
-At a distance, a magnified version of the station fits inside its centre cell. Near a cell boundary it may shift slightly within that cell, with an orange dot marking the estimated centre if needed. The display adjustment never changes the trajectory, UGLID or occupied cells. Close up, the model appears at the calculated position and physical scale. Browsers without WebGL2 use a fixed rendering of the same model with the moving grid over it.
+At a distance the station is enlarged for visibility. The [shared orbital renderer](js/flight-scene.js) calculates the trajectory and occupancy at physical scale. The [homepage](js/journey/space.js) keeps the miniature anchored to the orbit during the opening splits. An orange dot marks the estimated centre when the model is offset. Close up the model appears at its calculated position and scale.
 
-## Geometry
+## Aircraft MRO
+
+In the [maintenance explorer](https://yankailab.github.io/uglid/mro.html), switch between the A350 stand, the 787 hangar and an overview of both. Drag to orbit, scroll or pinch to zoom, and Shift-drag, right-drag or use two fingers to pan. Choose a machine label or select a unit in the equipment list to follow its sensor. **Space** pauses both areas.
+
+**Replay near miss** shows crane C01 stopping short of the A350 fuselage or deck W01 stopping above the 787 wing. Only cells that would conflict on the proposed move turn red. The display spans L25–L29. The simulation keeps checking occupancy at L28 (50 cm) even with the grid hidden. The geometry and movement are illustrative and unsuitable for operational clearance.
+
+## Landscape
+
+The [Cesium explorer](https://yankailab.github.io/uglid/landscape.html) covers the Eiffel Tower, Golden Gate Bridge, Sydney Opera House and Mount Fuji. Tap a surface to select a gold cell, then choose **Selected cell** for a close-up. Use **+** and **−** to change levels between L17 and L27. The mountain button toggles ground coverage at built landmarks.
+
+Cyan cells intersect the models and blue cells sample nearby ground or water. At finer levels the grid covers a smaller area around the selection. The count includes only the displayed cells. See the [terrain, buildings and software credits](assets/landscape/README.md) for data sources and limitations.
+
+## Earth grid geometry
 
 [The grid](js/grid.js) uses the Earth-centred, Earth-fixed (ECEF) axis directions. The axes cross at ECEF (0, 0, 0). The eight children share 27 vertices and 54 edges. The renderer projects each vertex through the Three.js camera, then shades each edge from end to end according to its depth within the parent. Each edge gets a single gradient stroke.
 
@@ -67,7 +67,7 @@ At a distance, a magnified version of the station fits inside its centre cell. N
 
 [Point selection](js/pick.js) intersects an orthographic camera ray with the WGS 84 ellipsoid. Surface picks use zero ellipsoidal height. [The encoder](js/uglid.js) converts the point to ECEF metres and identifies the containing half-open cube. [The renderer](js/earth.js) subtracts the camera target before sending vertices to the GPU to retain precision down to L40. The surface shader uses the same ellipsoid intersection as point selection. It evaluates the visible portion of Earth in a screen-sized buffer. The deepest cell measures 0.1220703125 mm per side. The resolution of a screen pick depends on the zoom and display.
 
-## Satellite and aerial imagery
+## Earth mode imagery
 
 The map spans the full width of the page. The camera keeps the active split clear of the controls. [Tile selection](js/imagery.js) samples the visible ellipsoid, chooses a Web Mercator resolution and prioritizes the centre of the view. [Three.js](js/tile-mesh.js) projects subdivided tiles into the same Earth-centred frame as the cells. The Canvas fallback uses the same imagery and blends it per pixel.
 
@@ -88,7 +88,7 @@ The browser requests visible tiles from these providers over HTTPS, which reveal
 
 The site uses the original [SVG logos](assets/logo/) for the masthead and [3D decals](js/branding.js). The aircraft use black lettering on the light fuselage and the blue emblem on both sides of the tail. Hangar signs use white lettering. The [860 × 240 PNGs](assets/logo/web/) provide fallbacks without downloading the full-resolution artwork.
 
-[Three.js 0.185.1](https://www.npmjs.com/package/three/v/0.185.1) renders the WGS 84 ellipsoid and wireframes in a shared ECEF coordinate system. The two minified ES modules are served locally under the [MIT license](js/vendor/three/LICENSE), copyright © 2010–2026 three.js authors. Browsers without WebGL2 use a Canvas fallback with the same camera and cell bounds.
+[Three.js 0.185.1](https://www.npmjs.com/package/three/v/0.185.1) renders the WGS 84 ellipsoid and wireframes in a shared ECEF coordinate system. The two minified ES modules are served locally under the [MIT license](js/vendor/three/LICENSE), copyright © 2010–2026 three.js authors. The globe explorer provides Canvas fallbacks for Earth and the ISS. The homepage journey, aircraft maintenance and landscape scenes require WebGL 2.
 
 The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) terrain by Reto Stöckli, NASA GSFC, with [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) lights by Joshua Stevens using Suomi NPP VIIRS data. The maps have a fixed resolution. At fine scales a single texture pixel can cover the view, so [latitude and longitude lines](js/graticule.js) provide surface references. The illumination is illustrative.
 
@@ -98,12 +98,12 @@ The portal self-hosts [Geist Sans](https://www.npmjs.com/package/geist/v/1.10.0)
 
 | Page | Entry module | Styles |
 | --- | --- | --- |
-| [Homepage](index.html) | [portal.js](js/portal.js), [journey/main.js](js/journey/main.js) | [home.css](css/home.css), [journey.css](css/journey.css), [portal.css](css/portal.css) |
-| [Earth and ISS](globe.html) | [explorer.js](js/explorer.js) | [globe.css](css/globe.css), [explorer.css](css/explorer.css) |
+| [Homepage](index.html) | [portal.js](js/portal.js), [journey/main.js](js/journey/main.js) | [home.css](css/home.css), [journey.css](css/journey.css) |
+| [Earth and ISS](globe.html) | [explorer.js](js/explorer.js) | [globe.css](css/globe.css) |
 | [Aircraft MRO](mro.html) | [mro/main.js](js/mro/main.js) | [mro.css](css/mro.css) |
 | [Landscape](landscape.html) | [landscape.js](js/landscape.js) | [landscape.css](css/landscape.css) |
 
-All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for both the homepage journey and MRO. The [Earth controls](js/globe.js) and [ISS controls](js/hero.js) run inside [the globe explorer](js/explorer.js).
+All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for both the homepage journey and MRO. The [globe explorer](js/explorer.js) loads [Earth](js/globe.js) and [ISS tracking](js/iss.js) on first use and retains both cameras when switching modes.
 
 The [assets](assets/) directory holds the font, imagery, ISS model and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules and the terrain worker.
 
@@ -118,4 +118,6 @@ website/build.sh "$output/uglid"
 python3 -m http.server 4173 --bind 127.0.0.1 --directory "$output"
 ```
 
-Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build includes the repository PDFs. Older `explorer/` bookmarks and homepage links ending in `#explorer`, `#street-scale` or `#guide-example` redirect to the corresponding view on `globe.html`. The [standalone explorer](../guide/UGLID_Voxel_Explorer_Draft_1.3.html) remains available offline.
+Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build publishes the three Draft 1.3 specifications, illustrated guide, overview diagram and runtime assets. It leaves the full-size and stacked source artwork in the repository. Use a separate output directory. Rebuilding there clears known retired paths and preserves unrelated files.
+
+Older `explorer/` bookmarks and homepage links ending in `#explorer`, `#street-scale` or `#guide-example` redirect to the corresponding view on `globe.html`. The [standalone explorer](../guide/UGLID_Voxel_Explorer_Draft_1.3.html) remains available offline.

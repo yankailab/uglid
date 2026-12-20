@@ -12,10 +12,10 @@ export function decodeTerrain(place, buffer) {
   const {grid, extent, lon, lat} = place;
   if (buffer.byteLength !== 2*grid*grid) throw new Error("Invalid terrain grid");
   const data = new DataView(buffer);
-  const factor = (grid-1)/(2*extent);
+  const factor = (grid-1)/(2*extent), east = eastScale(lat);
   function value(i) { return data.getInt16(2*i,true)/8 }
   function sample(x,y) {
-    const col = (x-lon)*eastScale(lat)*factor+(grid-1)/2;
+    const col = (x-lon)*east*factor+(grid-1)/2;
     const row = (lat-y)*northScale*factor+(grid-1)/2;
     if (col<0 || row<0 || col>=grid-1 || row>=grid-1) return 0;
     const i = Math.floor(col), j = Math.floor(row);
@@ -66,7 +66,8 @@ export function provider(C) {
 // interval over high relief. Convert every vertex to ECEF before voxelizing.
 export function terrainPatch(lon,lat,radius) {
   const n = Math.min(128, Math.max(16,2*Math.ceil(radius/40)));
-  const rows = [];
+  const data = new Float64Array(18*n*n);
+  let previous, offset=0;
   const dx = radius / Math.max(1,eastScale(lat));
   for (let j=0;j<=n;j++) {
     const row = [];
@@ -75,12 +76,17 @@ export function terrainPatch(lon,lat,radius) {
       const x = lon + (2*i/n-1)*dx;
       row.push(wgs84ToECEF(y,x,elevation(x,y)));
     }
-    rows.push(row);
-  }
-  const data = new Float64Array(18*n*n);
-  for (let j=0;j<n;j++) for (let i=0;i<n;i++) {
-    const a=rows[j], b=rows[j+1];
-    data.set([...a[i],...a[i+1],...b[i],...b[i],...a[i+1],...b[i+1]],18*(j*n+i));
+    // Write one strip at a time. Only two rows of ECEF points are live.
+    if (previous) for (let i=0;i<n;i++) {
+      data.set(previous[i],offset);
+      data.set(previous[i+1],offset+3);
+      data.set(row[i],offset+6);
+      data.set(row[i],offset+9);
+      data.set(previous[i+1],offset+12);
+      data.set(row[i+1],offset+15);
+      offset+=18;
+    }
+    previous=row;
   }
   return data;
 }

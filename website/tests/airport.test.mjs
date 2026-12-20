@@ -200,6 +200,7 @@ test("The full cycle is clear at 10 Hz, including emergency hold and drone cross
     const frame=sim.sample(tick/10);
     assert.ok(sim.update(frame,27),"Conflict at tick "+tick);
     assert.equal(sim.live.size,frame.units.reduce((n,u)=>n+u.collisionCells,0));
+    for (const u of frame.units) assert.equal(sim.live.get(sim.control.key(u.head)),u.id);
     assert.ok(frame.units.every(u=>u.cells.has(sim.display.key(u.head))));
   }
   const hold=sim.sample(14), next=sim.sample(15);
@@ -230,5 +231,6 @@ test("Conflicting reservations cannot replace the last safe fleet snapshot",()=>
     lift.head.copy(lift.target);
     assert.equal(sim.update(raised,level),null);
     assert.deepEqual(before,sim.live);
+    assert.equal(sim.display.level,28);
   }
 });

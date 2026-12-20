@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bounds, location, mercator, plan, sources } from "../js/imagery.js";
 import { fromWGS84, wgs84ToECEF } from "../js/uglid.js";
+import { Scene, Vector3 } from "../js/vendor/three/three.module.min.js";
+import { tileLayer } from "../js/tile-mesh.js";
 import { defaultPoint } from "../js/globe.js";
 
 const frame = {x:935,y:388,w:866,h:685};
@@ -66,4 +68,25 @@ test("No network tiles at globe scale or beyond the imagery resolution", () => {
   assert.equal(plan({...view,planetRadius:1e14}),null);
   const {opacity} = plan({...view,planetRadius:3300});
   assert.ok(opacity>0 && opacity<1);
+});
+
+test("Tile fades update opacity without uploading unchanged geometry, and pans reproject it",()=>{
+  const scene = new Scene(), layer = tileLayer(scene);
+  const tile = {x:256,y:256,z:9,opacity:.25};
+  const camera = {...view,tiles:[tile],projection:1};
+  const draw = () => layer.draw(camera,new Vector3(0,1,0),new Vector3(0,0,1));
+  draw();
+  const mesh = scene.children[0], positions = mesh.geometry.attributes.position;
+  const {version} = positions, x = positions.getX(0);
+  tile.opacity = .75;
+  draw();
+  assert.equal(mesh.material.uniforms.opacity.value,.75);
+  assert.equal(positions.version,version);
+  camera.center = {...frame,x:frame.x+32};
+  camera.projection++;
+  draw();
+  assert.ok(positions.version>version);
+  assert.ok(Math.abs(positions.getX(0)-x-64/view.w)<1e-6);
+  layer.dispose(tile);
+  assert.equal(scene.children.length,0);
 });

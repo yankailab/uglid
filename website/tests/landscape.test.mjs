@@ -4,9 +4,39 @@ import { readFile } from "node:fs/promises";
 import { places } from "../js/landscape/places.js";
 import { decodeTerrain, terrainPatch } from "../js/landscape/terrain.js";
 import { makeMesh, localFrame } from "../js/landscape/mesh.js";
-import { landmarkCells } from "../js/landscape/render.js";
+import { landmarkCells, wireMesh } from "../js/landscape/render.js";
 import { voxelize } from "../js/landscape/voxel.js";
 import { fromECEF, wgs84ToECEF, cellSize } from "../js/uglid.js";
+
+test("Landscape layers share edges and preserve all twelve selected edges",()=>{
+  const highlight=[255,211,82,255], normal=[55,226,255,96];
+  const {positions,colors,count}=wireMesh([
+    {centers:[-8,8,-8],color:highlight},
+    {centers:Float64Array.of(-8,8,-8, 8,8,-8),color:normal},
+  ],16);
+  assert.equal(count,2);
+  assert.equal(positions.length,20*6);
+  assert.equal(colors.length,20*8);
+  const edges=new Set();
+  for (let i=0;i<20;i++) {
+    const [x,y,z,u,v,w]=positions.subarray(i*6,i*6+6);
+    assert.equal(Math.hypot(x-u,y-v,z-w),16);
+    const color=i<12 ? highlight : normal;
+    assert.deepEqual(Array.from(colors.subarray(i*8,i*8+8)),[...color,...color]);
+    if (i<12) assert.ok(x<=0 && u<=0);
+    edges.add([x,y,z,u,v,w].join(","));
+  }
+  assert.equal(edges.size,20);
+});
+
+test("A faraway selection cannot alias a nearby grid corner",()=>{
+  const {count,positions}=wireMesh([
+    {centers:[.5,.5,.5],color:[255,211,82,255]},
+    {centers:Float64Array.of(.5,1.5,.5, 65536.5,.5,.5),color:[55,226,255,96]},
+  ],1);
+  assert.equal(count,3);
+  assert.equal(positions.length,32*6);
+});
 
 test("Only full landmark grids are reused, by geometry and level",()=>{
   const mesh=new Float64Array([1,1,1, 31,1,1, 1,31,1]);

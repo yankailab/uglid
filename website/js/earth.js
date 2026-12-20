@@ -118,7 +118,7 @@ export function createWorld(canvas, fallback, invalidate) {
     return {x:(p.x+1)*width/2, y:(1-p.y)*height/2, z:p.z};
   }
 
-  let view;
+  let view, projection = 0;
   function beginPan() {
     return view && panFrom(target,right,up,view.planetRadius/equator);
   }
@@ -347,7 +347,11 @@ export function createWorld(canvas, fallback, invalidate) {
     const alpha = THREE.MathUtils.smoothstep(overflow,0,.24*short);
     const inset = alpha>0 ? {x:frame.x+frame.w/2-r-10,y:r+insetTop,r,alpha} : null;
     const detail = THREE.MathUtils.smoothstep(Math.log2(planetRadius/short),.5,4.2);
-    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail};
+    // New tile arrivals and fades repaint the same projection. Reuse both
+    // the requested tile footprint and each mesh's clip-space coordinates.
+    if (!view || view.w!==w || view.h!==h || view.frame!==frame || view.lat!==lat || view.lon!==lon ||
+        view.center.x!==center.x || view.center.y!==center.y || view.planetRadius!==planetRadius) projection++;
+    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail,projection};
 
     // Only the atmospheric halo is a CSS circle. Bound it to a few screen
     // widths while the surface itself remains an opaque viewport-sized layer.

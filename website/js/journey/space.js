@@ -1,6 +1,9 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { makeEarth, setSurface } from "../surface.js";
-import { stationAttitude, stationDisplay, frameStation, refinePath, project, eclipsed } from "../flight-scene.js";
+import {
+  createOrbitTrack, drawCells, drawPath, frameStation, project,
+  setStationCamera, shadowMap, stationAttitude, stationDisplay,
+} from "../flight-scene.js";
 import { createOccupancy } from "../occupancy.js";
 import { loadStation } from "../station.js";
 import { drawAxes, rootAxes } from "../grid.js";
@@ -11,93 +14,6 @@ import { descentStart, horizon, orbitDuration, orbitView, zoomStart } from "./fl
 import { origin, blend } from "./route.js";
 
 const V=T.Vector3;
-const {smoothstep}=T.MathUtils;
-
-// Unlike the interactive tracker, the homepage camera leaves the orbit.
-function drawPath(ctx,view,points) {
-  const {w,h,direction} = view;
-  const middle = (points.length-1)/2;
-  ctx.save();
-  ctx.lineJoin = ctx.lineCap = "round";
-  // Separate the front and muted far arcs, without closing the ground track.
-  for (const past of [true,false]) {
-    const paths = [new Path2D(),new Path2D()];
-    let previous, lastPath;
-    for (let i=past?0:middle; i<=(past?middle:points.length-1); i++) {
-      const point = new V(...points[i]);
-      const p = project(view,point);
-      if (previous && Math.max(previous.x,p.x)>0 && Math.min(previous.x,p.x)<w &&
-          Math.max(previous.y,p.y)>0 && Math.min(previous.y,p.y)<h) {
-        const path = paths[Number(eclipsed(direction,point))];
-        if (path!==lastPath) path.moveTo(previous.x,previous.y);
-        path.lineTo(p.x,p.y);
-        lastPath = path;
-      } else lastPath = null;
-      previous = p;
-    }
-    ctx.setLineDash(past?[6,6]:[]);
-    ctx.lineWidth = past?1.65:2.1;
-    ctx.strokeStyle = past?"#78d6ff":"#b2f4ff";
-    ctx.shadowColor = "#008bc8";
-    ctx.shadowBlur = 5;
-    const alpha=ctx.globalAlpha;
-    ctx.globalAlpha = alpha*.36;
-    ctx.stroke(paths[1]);
-    ctx.globalAlpha = alpha;
-    ctx.stroke(paths[0]);
-  }
-  ctx.restore();
-}
-
-// The highlighted cubes are ECEF-aligned even as the spacecraft turns.
-// Stroke each edge just once; more transparent strokes at high speed keep
-// individual panels visible as the station crosses hundreds of cells/s.
-function drawCells(ctx,view,cells,highlight=false) {
-  const {right,up,scale,level} = view;
-  const side = cellSize(level);
-  const corners = Array.from({length:8},(_,i)=>{
-    const v = new V(i&4?1:-1,i&2?1:-1,i&1?1:-1).multiplyScalar(side/2);
-    return {x:scale*v.dot(right),y:-scale*v.dot(up)};
-  });
-  const strength = ctx.globalAlpha * (highlight ? 1 : 1-.69*smoothstep(level,17,23));
-  ctx.save();
-  ctx.strokeStyle = highlight?"#ffd15d":"#68e5ff";
-  ctx.lineWidth = highlight?1.15:1.75;
-  ctx.fillStyle = highlight?"#ffb43c":"#008bc8";
-  const lines = new Path2D();
-  for (const cell of cells) {
-    const p = project(view,new V(...cell));
-    const points = corners.map(v=>({x:p.x+v.x,y:p.y+v.y}));
-    points.forEach(({x,y},i)=>{
-      for (const bit of [1,2,4]) if (!(i&bit)) {
-        const q = points[i|bit];
-        lines.moveTo(x,y); lines.lineTo(q.x,q.y);
-      }
-    });
-    ctx.globalAlpha = .13*strength;
-    for (const face of [[0,1,3,2],[0,4,5,1],[0,2,6,4]]) {
-      ctx.beginPath();
-      for (const i of face) ctx.lineTo(points[i].x,points[i].y);
-      ctx.fill();
-    }
-  }
-  ctx.globalAlpha = .92*strength;
-  ctx.stroke(lines);
-  ctx.restore();
-}
-
-function shadowMap() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  const shade = ctx.createRadialGradient(64,64,0,64,64,64);
-  shade.addColorStop(0,"#01091bf5");
-  shade.addColorStop(.48,"#01091bc9");
-  shade.addColorStop(1,"#01091b00");
-  ctx.fillStyle = shade;
-  ctx.fillRect(0,0,128,128);
-  return canvas;
-}
 
 // Size the miniature from continuous depth. At a level change the new
 // side is 1/sqrt(2) of the continuous side, so a radius of 31% fits
@@ -143,7 +59,8 @@ export function createSpace(renderer) {
   shade.renderOrder=1;
   planet.add(earth.surface,shade);
   station.add(new T.AmbientLight(0xdbeaff,1.75),light);
-  let model,half,occupied,track,trackTime,trackOrbit;
+  const orbitTrack=createOrbitTrack();
+  let model,half,occupied;
   loadStation().then(asset=>{
     occupied=createOccupancy(asset);
     half=new T.Box3().setFromObject(asset).getSize(new V()).multiplyScalar(.5);
@@ -156,7 +73,7 @@ export function createSpace(renderer) {
     const {depth,arrival=0}=pose;
     const position=new V(...xyz);
     const view=orbitView(screen,pose);
-    const {center,right,up,scale,direction,level}=view;
+    const {center,right,up,scale,level}=view;
     const landing=blend(clock,descentStart-2,descentStart);
     view.detail*=1-.84*landing;
     const attitude=stationAttitude(xyz,velocity);
@@ -180,17 +97,7 @@ export function createSpace(renderer) {
     const focus=stationFocus?position:clock>=descentStart?origin:surfaceFocus(background);
     setSurface(earth.surface,background);
 
-    // Render the truss in local metres even when the Earth spans millions
-    // of metres. Only the projected screen offset links the two scenes.
-    camera.position.copy(direction).multiplyScalar(256*display.factor);
-    camera.up.copy(up);
-    camera.lookAt(0,0,0);
-    camera.left=-icon.x/scale;
-    camera.right=(w-icon.x)/scale;
-    camera.top=icon.y/scale;
-    camera.bottom=(icon.y-h)/scale;
-    camera.far=512*display.factor;
-    camera.updateProjectionMatrix();
+    setStationCamera(camera,view,display,icon);
     shade.visible=visible;
     shade.material.opacity=reveal*(1-blend(depth,16,21));
     shade.scale.setScalar(234*display.factor);
@@ -223,12 +130,7 @@ export function createSpace(renderer) {
     }
     if (clock<orbitDuration || arrival>0) {
       ctx.globalAlpha=arrival || (1-.65*blend(depth,10,20))*(1-blend(clock,21,orbitDuration-1));
-      if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
-        track=orbit.trajectory(ms);
-        trackTime=ms;
-        trackOrbit=orbit;
-      }
-      drawPath(ctx,view,refinePath(track,orbit,trackTime,ms,xyz,depth));
+      drawPath(ctx,view,orbitTrack(orbit,ms,xyz,depth).points);
     }
     if (visible) {
       ctx.save();

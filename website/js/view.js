@@ -14,6 +14,17 @@ export function resizeCanvas(canvas, w, h) {
   return ctx;
 }
 
+// The atmospheric halo follows the orbital camera in both the homepage
+// journey and the ISS tracker. Hide it once Earth fills the view.
+export function orbitHalo(halo,view) {
+  const hidden = !view || view.planetRadius > 2*Math.min(view.frame.w,view.frame.h);
+  if (halo.hidden!==hidden) halo.hidden = hidden;
+  if (hidden) return;
+  halo.style.left = view.center.x+"px";
+  halo.style.top = view.center.y+"px";
+  halo.style.width = halo.style.height = 2*view.planetRadius+"px";
+}
+
 export function watchStars(canvas) {
   new ResizeObserver(() => drawStars(canvas)).observe(canvas);
 }

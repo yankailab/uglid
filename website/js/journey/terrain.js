@@ -2,9 +2,8 @@
 // coordinates and height field share one Web Mercator parameterisation.
 import * as T from "../vendor/three/three.module.min.js";
 import { wgs84ToECEF } from "../uglid.js";
+import { localToECEF, origin, radians } from "./route.js";
 
-const radians=Math.PI/180;
-const latitude=22.29512647, longitude=113.90850329;
 const folder=new URL("../../assets/journey/",import.meta.url);
 
 function axis(i) {
@@ -32,24 +31,20 @@ function patch(buffer) {
   const mesh=new T.PlaneGeometry(1,1,n-1,n-1);
   mesh.deleteAttribute("normal");
   const {position,uv}=mesh.attributes;
-  const base=new T.Vector3(...wgs84ToECEF(latitude,longitude,8));
-  const a=longitude*radians, b=latitude*radians, r=17*radians;
-  const east=new T.Vector3(-Math.sin(a),Math.cos(a),0);
-  const up=new T.Vector3(Math.cos(b)*Math.cos(a),Math.cos(b)*Math.sin(a),Math.sin(b));
-  const north=up.clone().cross(east);
+  // Invert the airport's orthonormal basis after subtracting its ECEF origin.
+  const toLocal=new T.Matrix3().setFromMatrix4(localToECEF).transpose();
+  const xs=Array.from({length:n},(_,i)=>tileCoordinate(i,6688,49));
   const delta=new T.Vector3();
   for (let j=0;j<n;j++) {
-    const y=tileCoordinate(j,3575,25);
+    const y=tileCoordinate(j,3575,25), row=j-border;
     const lat=Math.atan(Math.sinh(Math.PI*(1-y/4096)))/radians;
     for (let i=0;i<n;i++) {
-      const k=j*n+i, x=tileCoordinate(i,6688,49);
+      const k=j*n+i, x=xs[i], col=i-border;
       const lon=360*x/8192-180;
-      const row=j-border, col=i-border;
       const height=row>=0 && col>=0 && row<samples && col<samples
         ? data.getUint16(2*(row*samples+col),true)/10 : 0;
-      delta.fromArray(wgs84ToECEF(lat,lon,height)).sub(base);
-      const e=delta.dot(east), v=delta.dot(north);
-      position.setXYZ(k,e*Math.sin(r)-v*Math.cos(r),delta.dot(up),-e*Math.cos(r)-v*Math.sin(r));
+      delta.fromArray(wgs84ToECEF(lat,lon,height)).sub(origin).applyMatrix3(toLocal);
+      position.setXYZ(k,delta.x,delta.y,delta.z);
       uv.setXY(k,(x/32-206)/6,(115-y/32)/6);
     }
   }

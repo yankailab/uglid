@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "../js/vendor/three/three.module.min.js";
-import { spinLongitude } from "../js/hero.js";
+import { spinLongitude } from "../js/iss.js";
 import { cellSize } from "../js/uglid.js";
-import { eclipsed, frameOrbit, frameStation, project, refinePath, stationAttitude, stationDisplay } from "../js/flight-scene.js";
+import { createOrbitTrack, eclipsed, frameOrbit, frameStation, project, refinePath, stationAttitude, stationDisplay } from "../js/flight-scene.js";
 import { equator, pole } from "../js/occlusion.js";
 
 const xyz = [-3746129.575,2445939.912,-5122856.991];
@@ -93,6 +93,22 @@ test("Every enlarged station corner stays in the true cell, even near a split pl
       }
     }
   }
+});
+
+test("The orbit cache updates the station each frame and refreshes on a new pass or time jump",()=>{
+  const sample = createOrbitTrack();
+  const orbit = {
+    period:5580, at:xyz=>({xyz}),
+    trajectory:t=>Array.from({length:361},(_,i)=>t+(i-180)*15500),
+  };
+  const {track} = sample(orbit,0,0,6);
+  const next = sample(orbit,15000,15000,18);
+  assert.equal(next.track,track);
+  assert.equal(next.points[(next.points.length-1)/2],15000);
+  assert.notEqual(sample(orbit,15001,15001,18).track,track);
+  const rewind = sample(orbit,0,0,6);
+  assert.equal(rewind.track[180],0);
+  assert.notEqual(sample({...orbit},0,0,6).track,rewind.track);
 });
 
 test("Refinement preserves both ends of the open path and pins the junction to the current time", () => {

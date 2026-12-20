@@ -48,6 +48,28 @@ test("Long tapered faces cover interior cells and shared edges are emitted only 
   assert.equal(wire.geometry.drawRange.count,0);
 });
 
+test("Wire colors and opacity survive buffer growth partway through a cell",()=>{
+  const grid=createCells(new T.Matrix4()), focus=new V(.5,.5,.5);
+  // Leave a gap between cells so all 24 vertices belong to one target.
+  const targets=[0xff0000,0x00ff00].map((color,i)=>{
+    const hits=[];
+    for (let x=-9+i*10;x<i*10;x+=2) for (let y=-9;y<=9;y+=2) for (let z=-9;z<=9;z+=2) {
+      hits.push(x+.5,y+.5,z+.5);
+    }
+    return {object:new T.Group(),color,opacity:1-i*.5,samples:{focus,radius:28,hits}};
+  });
+  grid.draw({level:27,focus,targets,radius:28});
+  const {geometry}=grid.group.children.find(o=>o.geometry?.attributes.color);
+  assert.equal(geometry.drawRange.count,24000);
+  const colors=geometry.attributes.color.array;
+  for (let i=0;i<24000;i++) {
+    const first=i<12000;
+    assert.equal(colors[4*i],first?255:0);
+    assert.equal(colors[4*i+1],first?0:255);
+    assert.equal(colors[4*i+3],Math.round(255*.57*(first?1:.5)));
+  }
+});
+
 test("Moving and instanced meshes use their latest pose and disappear outside the focus",()=>{
   const grid=createCells(new T.Matrix4());
   const mesh=new T.InstancedMesh(new T.BoxGeometry(.25,.25,.25),new T.MeshBasicMaterial(),2);

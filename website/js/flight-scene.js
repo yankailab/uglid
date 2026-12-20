@@ -46,11 +46,10 @@ export function project({center,right,up,scale},point) {
 // An orthographic ray from the sample toward the camera is eclipsed if
 // its nearest forward point in ellipsoid space lies below the surface.
 export function eclipsed(direction,point) {
-  const a = point.clone(), ray = direction.clone();
-  a.z *= equator/pole;
-  ray.z *= equator/pole;
-  const t = -a.dot(ray)/ray.lengthSq();
-  return t>0 && a.addScaledVector(ray,t).lengthSq()<equator**2;
+  const {x,y} = point, {x:dx,y:dy} = direction;
+  const z = point.z*(equator/pole), dz = direction.z*(equator/pole);
+  const t = -(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz);
+  return t>0 && (x+t*dx)**2+(y+t*dy)**2+(z+t*dz)**2<equator**2;
 }
 
 const iconCamera = new T.Quaternion().setFromRotationMatrix(
@@ -131,44 +130,59 @@ export function refinePath(track,orbit,trackTime,ms,xyz,depth) {
   const mid = (track.length-1)/2;
   const step = orbit.period*1000/(track.length-1);
   const count = depth<8 ? 2 : 12;
-  const near = [xyz];
-  for (let i=1;i<count;i++) {
-    const t = (i/count)**3;
-    near.unshift(orbit.at(ms+(trackTime-ms-2*step)*t).xyz);
-    near.push(orbit.at(ms+(trackTime-ms+2*step)*t).xyz);
-  }
-  return [...track.slice(0,mid-1),...near,...track.slice(mid+2)];
+  const points = track.slice(0,mid-1);
+  for (let i=count-1;i>0;i--) points.push(orbit.at(ms+(trackTime-ms-2*step)*(i/count)**3).xyz);
+  points.push(xyz);
+  for (let i=1;i<count;i++) points.push(orbit.at(ms+(trackTime-ms+2*step)*(i/count)**3).xyz);
+  for (let i=mid+2;i<track.length;i++) points.push(track[i]);
+  return points;
 }
 
-function drawPath(ctx,view,points,mini=false) {
-  const {w,h,direction} = view;
+export function createOrbitTrack() {
+  let track, trackTime, trackOrbit;
+  return (orbit,ms,xyz,depth)=>{
+    if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
+      track = orbit.trajectory(ms);
+      trackTime = ms;
+      trackOrbit = orbit;
+    }
+    return {track,points:refinePath(track,orbit,trackTime,ms,xyz,depth)};
+  };
+}
+
+export function drawPath(ctx,view,points,mini=false) {
+  const {w,h,direction,center,right,up,scale} = view;
   const middle = (points.length-1)/2;
+  const alpha = ctx.globalAlpha;
+  const point = new V();
   ctx.save();
   ctx.lineJoin = ctx.lineCap = "round";
   // Separate the front and muted far arcs, without closing the ground track.
   for (const past of [true,false]) {
     const paths = [new Path2D(),new Path2D()];
-    let previous, lastPath;
-    for (let i=past?0:middle; i<=(past?middle:points.length-1); i++) {
-      const point = new V(...points[i]);
-      const p = project(view,point);
-      if (previous && Math.max(previous.x,p.x)>0 && Math.min(previous.x,p.x)<w &&
-          Math.max(previous.y,p.y)>0 && Math.min(previous.y,p.y)<h) {
+    const start = past ? 0 : middle, end = past ? middle : points.length-1;
+    let {x,y} = project(view,point.fromArray(points[start]));
+    let lastPath;
+    for (let i=start+1;i<=end;i++) {
+      point.fromArray(points[i]);
+      const nextX = center.x+point.dot(right)*scale, nextY = center.y-point.dot(up)*scale;
+      if (Math.max(x,nextX)>0 && Math.min(x,nextX)<w && Math.max(y,nextY)>0 && Math.min(y,nextY)<h) {
         const path = paths[Number(eclipsed(direction,point))];
-        if (path!==lastPath) path.moveTo(previous.x,previous.y);
-        path.lineTo(p.x,p.y);
+        if (path!==lastPath) path.moveTo(x,y);
+        path.lineTo(nextX,nextY);
         lastPath = path;
       } else lastPath = null;
-      previous = p;
+      x = nextX;
+      y = nextY;
     }
     ctx.setLineDash(past?(mini?[2,3]:[6,6]):[]);
     ctx.lineWidth = mini?1.2:past?1.65:2.1;
     ctx.strokeStyle = past?"#78d6ff":"#b2f4ff";
     ctx.shadowColor = "#008bc8";
     ctx.shadowBlur = mini?0:5;
-    ctx.globalAlpha = mini ? .88 : .36;
+    ctx.globalAlpha = alpha*(mini ? .88 : .36);
     ctx.stroke(paths[1]);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = alpha;
     ctx.stroke(paths[0]);
   }
   ctx.restore();
@@ -177,32 +191,33 @@ function drawPath(ctx,view,points,mini=false) {
 // The highlighted cubes are ECEF-aligned even as the spacecraft turns.
 // Stroke each edge just once; more transparent strokes at high speed keep
 // individual panels visible as the station crosses hundreds of cells/s.
-function drawCells(ctx,view,cells) {
+export function drawCells(ctx,view,cells,highlight=false,width=1.75) {
   const {right,up,scale,level} = view;
   const side = cellSize(level);
   const corners = Array.from({length:8},(_,i)=>{
     const v = new V(i&4?1:-1,i&2?1:-1,i&1?1:-1).multiplyScalar(side/2);
     return {x:scale*v.dot(right),y:-scale*v.dot(up)};
   });
-  const strength = 1-.69*smoothstep(level,17,23);
+  const strength = ctx.globalAlpha*(highlight ? 1 : 1-.69*smoothstep(level,17,23));
   ctx.save();
-  ctx.strokeStyle = "#68e5ff";
-  ctx.lineWidth = level<16?1.75:1.1;
-  ctx.fillStyle = "#008bc8";
+  ctx.strokeStyle = highlight?"#ffd15d":"#68e5ff";
+  ctx.lineWidth = highlight?1.15:width;
+  ctx.fillStyle = highlight?"#ffb43c":"#008bc8";
+  ctx.globalAlpha = .13*strength;
   const lines = new Path2D();
+  const faces = [[0,1,3,2],[0,4,5,1],[0,2,6,4]];
+  const center = new V();
   for (const cell of cells) {
-    const p = project(view,new V(...cell));
-    const points = corners.map(v=>({x:p.x+v.x,y:p.y+v.y}));
-    points.forEach(({x,y},i)=>{
-      for (const bit of [1,2,4]) if (!(i&bit)) {
-        const q = points[i|bit];
-        lines.moveTo(x,y); lines.lineTo(q.x,q.y);
+    const {x,y} = project(view,center.fromArray(cell));
+    for (let i=0;i<8;i++) {
+      for (let bit=1;bit<=4;bit*=2) if (!(i&bit)) {
+        const a = corners[i], b = corners[i|bit];
+        lines.moveTo(x+a.x,y+a.y); lines.lineTo(x+b.x,y+b.y);
       }
-    });
-    ctx.globalAlpha = .13*strength;
-    for (const face of [[0,1,3,2],[0,4,5,1],[0,2,6,4]]) {
+    }
+    for (const face of faces) {
       ctx.beginPath();
-      for (const i of face) ctx.lineTo(points[i].x,points[i].y);
+      for (const i of face) ctx.lineTo(x+corners[i].x,y+corners[i].y);
       ctx.fill();
     }
   }
@@ -236,7 +251,7 @@ function overview(ctx,view,points,position,inset) {
 
 // Soft contrast under the solar panels, especially over snow and the limb.
 // A single small texture works both as a Three.js sprite and in Canvas 2D.
-function shadowMap() {
+export function shadowMap() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
@@ -249,7 +264,22 @@ function shadowMap() {
   return canvas;
 }
 
-export function createFlightScene(canvas) {
+// Render in metres relative to the model, keeping the depth buffer
+// tight enough for the small modules even in the full-Earth view.
+export function setStationCamera(camera,view,display,icon) {
+  const {direction,up,w,h,scale} = view;
+  camera.position.copy(direction).multiplyScalar(256*display.factor);
+  camera.up.copy(up);
+  camera.lookAt(0,0,0);
+  camera.left = -icon.x/scale;
+  camera.right = (w-icon.x)/scale;
+  camera.top = icon.y/scale;
+  camera.bottom = (icon.y-h)/scale;
+  camera.far = 512*display.factor;
+  camera.updateProjectionMatrix();
+}
+
+export function createFlightScene(canvas,invalidate) {
   const camera = new T.OrthographicCamera();
   const planet = new T.Scene(), station = new T.Scene();
   const light = new T.DirectionalLight(0xfff7e8,2.4);
@@ -258,27 +288,29 @@ export function createFlightScene(canvas) {
   const shadow = shadowMap();
   let renderer, earth, software, mini, miniCanvas, shade;
   let model, occupied, half, preview;
-  let track, trackTime, trackOrbit;
+  const orbitTrack = createOrbitTrack();
   let width, height;
 
   function getPreview() {
     preview = new Image();
+    preview.onload = invalidate;
     preview.src = "assets/iss/station.webp";
   }
   if (context) {
     renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     renderer.autoClear = false;
-    earth = makeEarth(()=>{});
+    canvas.addEventListener("webglcontextrestored",invalidate);
+    earth = makeEarth(invalidate);
     shade = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(shadow),depthWrite:false}));
     shade.renderOrder = 1;
     planet.add(earth.surface,shade,earth.overview);
   } else {
     getPreview();
     import("./fallback.js").then(({createFallback})=>{
-      software = createFallback(canvas,()=>{});
+      software = createFallback(canvas,invalidate);
       miniCanvas = document.createElement("canvas");
-      mini = createFallback(miniCanvas,()=>{});
+      mini = createFallback(miniCanvas,invalidate);
     });
   }
   loadStation().then(asset=>{
@@ -286,6 +318,7 @@ export function createFlightScene(canvas) {
     half = new T.Box3().setFromObject(asset).getSize(new V()).multiplyScalar(.5);
     station.add(asset);
     model = asset;
+    invalidate();
   }).catch(error=>{
     console.warn("Could not load ISS geometry",error);
     if (!preview) getPreview();
@@ -297,10 +330,11 @@ export function createFlightScene(canvas) {
     const position = new V(...xyz);
     const attitude = stationAttitude(xyz,velocity);
     const view = frameOrbit(screen,position,depth,angles);
-    const {center,right,up,direction,scale,level} = view;
-    const side = cellSize(level);
-    const cells = occupied ? occupied(xyz,attitude,level) :
-      [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
+    const {center,right,up,scale,level} = view;
+    // Even with the grid off, the address sheet can request the occupied
+    // cells of this exact sample. Defer the triangle tests until then.
+    let cells;
+    const getCells = () => cells ??= occupied?.(xyz,attitude,level) ?? [];
     const display = stationDisplay(view,position,attitude,half ?? new V(30,54.5,35),depth);
     const span = 109*display.factor*scale;
     const icon = frameStation(view,display,span,0);
@@ -309,12 +343,7 @@ export function createFlightScene(canvas) {
     const r = clamp(short*.125,28,68);
     const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:r+insetTop,r,alpha:1} : null;
 
-    if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
-      track = orbit.trajectory(ms);
-      trackTime = ms;
-      trackOrbit = orbit;
-    }
-    const points = refinePath(track,orbit,trackTime,ms,xyz,depth);
+    const {track,points} = orbitTrack(orbit,ms,xyz,depth);
     if (renderer) {
       if (width!==w || height!==h) {
         width=w; height=h;
@@ -323,17 +352,7 @@ export function createFlightScene(canvas) {
       setSurface(earth.surface,view);
       earth.overview.visible = !!inset;
       if (inset) setSurface(earth.overview,view,inset);
-      // Render in metres relative to the model, keeping the depth buffer
-      // tight enough for the small modules even in the full-Earth view.
-      camera.position.copy(direction).multiplyScalar(256*display.factor);
-      camera.up.copy(up);
-      camera.lookAt(0,0,0);
-      camera.left = -icon.x/scale;
-      camera.right = (w-icon.x)/scale;
-      camera.top = icon.y/scale;
-      camera.bottom = (icon.y-h)/scale;
-      camera.far = 512*display.factor;
-      camera.updateProjectionMatrix();
+      setStationCamera(camera,view,display,icon);
       shade.scale.setScalar(234*display.factor);
       shade.material.opacity = 1-smoothstep(depth,16,21);
       renderer.clear();
@@ -375,7 +394,11 @@ export function createFlightScene(canvas) {
       ctx.drawImage(shadow,icon.x-span,icon.y-span,span*2,span*2);
       ctx.drawImage(preview,icon.x-size/2,icon.y-size/2,size,size);
     }
-    if (showCells) drawCells(ctx,view,cells);
+    if (showCells) {
+      const side = cellSize(level);
+      const shown = occupied ? getCells() : [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
+      drawCells(ctx,view,shown,false,level<16?1.75:1.1);
+    }
     if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
       ctx.beginPath();
       ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
@@ -393,7 +416,7 @@ export function createFlightScene(canvas) {
       }
       overview(ctx,view,track,position,inset);
     }
-    return {view,icon,span,cells:occupied ? cells : []};
+    return {view,icon,span,getCells};
   }
   return draw;
 }

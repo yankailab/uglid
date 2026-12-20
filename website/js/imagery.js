@@ -124,19 +124,16 @@ export function plan(view,moving=false) {
   points.sort((a,b)=>a.distance-b.distance);
 
   // Bound the number of requests on wide screens and grazing views.
-  let z = Math.min(max,Math.floor(raw+(moving ? -.60 : .15)));
-  let wanted;
-  do {
-    wanted = new Map();
+  const start = Math.min(max,Math.floor(raw+(moving ? -.60 : .15)));
+  for (let z=start; ; z--) {
+    const wanted = new Map();
     const available = providers.filter(p=>p===sentinel || z>=14);
     for (const {u,v} of points) {
       const tile = tileAt(available[0],z,u,v);
       if (!wanted.has(tile.key)) wanted.set(tile.key,{...tile,u,v,sources:available});
     }
-    if (wanted.size<=(moving ? 12 : 32) || z<=5) break;
-    z--;
-  } while (true);
-  return {wanted,opacity,z};
+    if (wanted.size<=(moving ? 12 : 32) || z<=5) return {wanted,opacity,z};
+  }
 }
 
 function usable(image) {
@@ -182,6 +179,7 @@ export function createImagery(invalidate,dispose) {
   const cache = new Map();
   const credit = attribution(document.getElementById("imagery-credit"));
   let loading = 0, lastRequest = -Infinity, timer;
+  let layout, projection, wasMoving;
   function load(tile) {
     const image = new Image();
     image.crossOrigin = "anonymous";
@@ -214,7 +212,12 @@ export function createImagery(invalidate,dispose) {
   }
 
   function update(view,moving) {
-    const now = performance.now(), layout = plan(view,moving);
+    const now = performance.now();
+    if (view.projection===undefined || projection!==view.projection || wasMoving!==moving) {
+      layout = plan(view,moving);
+      projection = view.projection;
+      wasMoving = moving;
+    }
     const layers = new Map();
     let preview, full, fading = false;
     if (layout) {

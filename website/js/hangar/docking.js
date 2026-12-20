@@ -3,6 +3,9 @@ import { StandGrid, approachLimit } from "../airport/grid.js";
 
 export const period=36;
 const zones={W:"wing",F:"forward",A:"aft",T:"tail"};
+const travelLimits={
+  W:[8.45,12.9,9],F:[2.1,5.85,3],A:[2.4,6.65,14],T:[9.3,15.2,23]
+};
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const vec=(...v)=>new Vector3(...v);
 const Y=vec(0,1,0);
@@ -17,7 +20,9 @@ function envelope(deck) {
     const half=bounds.getSize(vec()).multiplyScalar(.5).addScalar(.015);
     return {center,half};
   });
-  return {...deck,boxes,origin:deck.group.position.clone().setY(0)};
+  const port=deck.id.endsWith("1"), family=deck.id[0];
+  const zone=(port?"Port ":"Starboard ")+zones[family];
+  return {...deck,boxes,origin:deck.group.position.clone().setY(0),port,family,zone,name:zone+" deck"};
 }
 
 function deckCells(grid,deck,height,from=height) {
@@ -38,9 +43,7 @@ function cables(grid,deck,height,cells) {
   }
 }
 
-function position(d,t,approach) {
-  const port=d.id.endsWith("1");
-  const family=d.id[0];
+function position({port,family},t,approach) {
   if(family==="W"&&port) {
     const reach=ease(t/9)-ease((t-12)/6)+.74*(ease((t-19)/7)-ease((t-29)/6));
     const height=12.4-(12.4-approach.stop)*reach;
@@ -48,9 +51,7 @@ function position(d,t,approach) {
       t<19||t>=35?"Ready":t<26?"Lowering":t<29?"Inspecting":"Raising";
     return {height,action,request:t>=9&&t<12?approach.proposed:null};
   }
-  const [low,high,offset]={
-    W:[8.45,12.9,9],F:[2.1,5.85,3],A:[2.4,6.65,14],T:[9.3,15.2,23]
-  }[family];
+  const [low,high,offset]=travelLimits[family];
   const phase=(t+offset+(port?0:16))%period;
   const travel=ease(phase/13)-ease((phase-18)/13);
   const action=phase<13?"Raising":phase<18?"At height":phase<31?"Lowering":"In position";
@@ -87,7 +88,12 @@ export class Docking {
         // The cable terminates at the underside of the winch plate.
         grid.box(d.mounts,top,[.314,.06,.42]);
       }
-      if(d.id==="W01") this.approach=approachLimit(12.4,4,this.aircraft,y=>deckCells(grid,d,y));
+      if(d.id==="W01") {
+        this.approach=approachLimit(12.4,4,this.aircraft,y=>deckCells(grid,d,y));
+        // The requested step stays fixed during the hold, but its blockers may change.
+        const {stop,proposed}=this.approach;
+        this.approach.path=deckCells(grid,d,proposed,stop);
+      }
     }
     this.live=new Map();
     this.pending=new Map();
@@ -96,25 +102,22 @@ export class Docking {
   sample(seconds) {
     const t=seconds%period;
     const units=this.decks.map(deck=>{
-      const {id,origin,sensor}=deck;
+      const {id,origin,sensor,family,zone,name}=deck;
       let {height,action,request}=position(deck,t,this.approach);
       // The cycle requests a final downward step. Check the entire step
       // before moving and allow the other decks to run if this one stops.
       let warning=false;
       if(request!=null) {
-        const path=deckCells(this.control,deck,request,height);
-        for(const key of path) {
+        for(const key of this.approach.path) {
           if(this.aircraft.has(key)) { warning=true; break; }
         }
         if(warning) action="Safety hold";
         else height=request;
       }
-      const wing=id[0]==="W";
+      const wing=family==="W";
       const head=origin.clone().setY(height).add(sensor);
       const target=wing?head.clone().setY(4):head.clone().setZ(0);
-      const side=id.endsWith("1")?"Port":"Starboard";
-      const zone=side+" "+zones[id[0]];
-      return {id,zone,name:zone+" deck",head,target,height,action,
+      return {id,zone,name,head,target,height,action,
         base:wing?null:origin,warning,request};
     });
     return {t,units,warning:units.some(u=>u.warning)};
