@@ -125,9 +125,9 @@ export function createSpace(renderer) {
     const attitude=stationAttitude(xyz,velocity);
     const display=stationDisplay(view,position,attitude,half??new V(30,54.5,35),depth);
     const span=109*display.factor*scale;
-    if (clock<5 || arrival>0) {
+    if (clock<4 || arrival>0) {
       const p=project(view,display.point), held=frameStation(view,display,span,0);
-      const release=arrival>0?1-arrival:blend(clock,2.4,5);
+      const release=arrival>0?1-arrival:blend(clock,0,4);
       center.x+=(p.x-held.x)*release;
       center.y+=(p.y-held.y)*release;
     }

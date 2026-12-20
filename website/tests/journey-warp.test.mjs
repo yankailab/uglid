@@ -11,14 +11,14 @@ const repair=createRepair();
 repair.update(10);
 const {tip}=repair;
 
-test("All five chapters play in under 45 seconds with time for the flyby, scan and fastening",()=>{
-  assert.ok(cycle<45);
+test("The 30-second loop preserves the ISS pass, A350 rotation and fastener close-up",()=>{
+  assert.ok(Math.abs(cycle-30)<.5);
   assert.equal(journeyAt(0).clock,0);
   assert.equal(journeyAt(descent).clock,descentStart);
   assert.equal(journeyAt(returnStart).t,duration);
   assert.equal(journeyAt(cycle).out,returnDuration);
   const fps=60, order=[], lengths=[0,0,0,0,0];
-  let station=0, scanner=0, drive=0, corner=0;
+  let station=0, takeoff=0, airborne=0, scanner=0, drive=0, retract=0, corner=0;
   for(let frame=0;frame<fps*cycle;frame++) {
     const {clock,t,out,chapter}=journeyAt(frame/fps);
     if (order.at(-1)!==chapter) order.push(chapter);
@@ -26,14 +26,23 @@ test("All five chapters play in under 45 seconds with time for the flyby, scan a
     if (clock>=17.5 && clock<=21) station++;
     if (clock<orbitDuration || out>=0) continue;
     const {depth}=itinerary(t);
+    if (t>=23 && t<=29.5) {
+      assert.equal(chapter,2);
+      takeoff++;
+      if (t>27) airborne++;
+    }
     if (t>=38.7 && t<=41.5) scanner++;
     if (t>=38.7 && t<=70.4) assert.equal(cellSize(Math.round(depth)),.5);
     if (t>=repairStart+7 && t<=repairStart+10) drive++;
+    if (t>repairStart+10 && t<=repairStart+11.45) retract++;
     if (depth===40) corner++;
   }
   assert.deepEqual(order,[0,1,2,3,4,0]);
-  assert.ok(lengths.every(n=>n>=4*fps));
-  assert.ok(station>=2*fps && scanner>=1.5*fps && drive>=1.5*fps && corner>=.6*fps);
+  assert.ok(lengths.every(n=>n>=3*fps));
+  assert.ok(station>=2.2*fps);
+  assert.ok(takeoff>=2.95*fps && airborne>=fps);
+  assert.ok(scanner>=.8*fps);
+  assert.ok(drive>=1.7*fps && retract>=.65*fps && corner>=.6*fps);
 });
 
 test("The accelerated camera and aircraft use the same smooth clock through the loop",()=>{
@@ -43,12 +52,12 @@ test("The accelerated camera and aircraft use the same smooth clock through the 
   for(let frame=1;frame<=fps*cycle;frame++) {
     const current=journeyAt(frame/fps);
     const rate=(current.t-previous.t)*fps;
-    assert.ok(rate>0 && rate<4.1);
-    assert.ok(Math.abs(rate-speed)<.08,"Speed jump at "+frame/fps);
+    assert.ok(rate>0 && rate<7.5);
+    assert.ok(Math.abs(rate-speed)<10/fps,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
       const delta=itinerary(current.t).depth-itinerary(previous.t).depth;
-      assert.ok(delta>=0 && delta<4/fps,"Keep zooming forward from the runway to the socket");
+      assert.ok(delta>=0 && delta<7.5/fps,"Keep zooming forward from the runway to the socket");
     }
     speed=rate;
     previous=current;

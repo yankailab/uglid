@@ -27,11 +27,33 @@ export function drawLogo(ctx,variant,x,y,width) {
   if (image) ctx.drawImage(image,x,y,width,width*image.naturalHeight/image.naturalWidth);
 }
 
+// Share the paint with the belly fairing and the fin's top cap, which
+// use vertex colours instead of canvas textures.
+export const bellyPaint="#c2e3f2", finPaint="#06284d";
+
+export function drawHull(ctx) {
+  // Each side unwraps from crown to keel. Keep the break just below the
+  // windows and let it tuck under the radome ahead of the first door.
+  const {width,height}=ctx.canvas;
+  ctx.save();
+  ctx.setTransform(width,0,0,height,0,0);
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(0,0,1,1);
+  ctx.fillStyle=bellyPaint;
+  ctx.beginPath();
+  ctx.moveTo(.012,1);
+  ctx.bezierCurveTo(.014,.57,.075,.51,.19,.51);
+  ctx.lineTo(1,.51);
+  ctx.lineTo(1,1);
+  ctx.fill();
+  ctx.restore();
+}
+
 // Paint each side of the vertical tail into one half of the same texture.
 // The two halves meet at the trailing edge. Reverse the starboard layout
 // but keep the asymmetric emblem readable when seen from either side.
 export function drawFin(ctx,x,y,size,hinge) {
-  ctx.fillStyle="#073765";
+  ctx.fillStyle=finPaint;
   ctx.fillRect(17,0,34,18);
   for (const side of [1,-1]) {
     ctx.save();
@@ -39,24 +61,10 @@ export function drawFin(ctx,x,y,size,hinge) {
       ctx.translate(68,0);
       ctx.scale(-1,1);
     }
-    function sweep(color,front,back) {
-      ctx.beginPath();
-      ctx.moveTo(17,0);
-      ctx.lineTo(34,0);
-      ctx.lineTo(34,back);
-      ctx.lineTo(17,front);
-      ctx.closePath();
-      ctx.fillStyle=color;
-      ctx.fill();
-    }
-    sweep("#008bc8",12,8.4);
-    sweep("#4bd6ff",11.4,7.7);
-    sweep("#f5f8fc",11.1,7.4);
-    sweep("#073765",6.2,.3);
     ctx.beginPath();
     ctx.moveTo(hinge,0);
     ctx.lineTo(hinge-7,12);
-    ctx.strokeStyle="#152e4d40";
+    ctx.strokeStyle="#010b1a40";
     ctx.lineWidth=.05;
     ctx.stroke();
     ctx.translate(x,y);

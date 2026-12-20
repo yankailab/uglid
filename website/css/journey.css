@@ -16,7 +16,7 @@
 }
 .chapter :is(h1,h2) { font-weight:650; letter-spacing:-.055em; line-height:1.06; margin-bottom:12px; text-wrap:balance }
 .chapter :is(h1,h2) span { color:var(--sky); letter-spacing:-.04em }
-.chapter h1 span { display:block }
+.chapter h1 span { display:block; color:var(--brand) }
 .hero-heading p { font-weight:500; line-height:1.4; text-wrap:balance; color:#e6f1ff }
 .chapter {
   grid-area:1/1;

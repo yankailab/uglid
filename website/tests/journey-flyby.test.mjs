@@ -35,7 +35,9 @@ test("The flyby starts in the homepage camera and matches the Hong Kong descent 
   assert.equal(first.lat,startLat);
   assert.equal(first.lon,startLon);
   assert.equal(first.target.length(),0);
-  assert.equal(sample(2).pose.lon,startLon-3*radians);
+  const moving=sample(1/60).pose;
+  assert.ok(moving.depth>first.depth && moving.target.length()>0,
+    "Begin the zoom and track the station on the first animation step");
   const end=sample(orbitDuration).pose;
   assert.ok(Math.abs(end.lon-lon)<1e-12 && Math.abs(end.lat-lat)<1e-12);
   assert.ok(end.target.distanceTo(origin)<1e-8);
