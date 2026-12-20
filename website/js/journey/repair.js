@@ -245,18 +245,6 @@ function fastener({pin,box,collar,profile,radial,add}) {
     [.016,.002],[.0065,.002]],brass,56);
   for(let i=0;i<60;i++) radial(i*turn/60,.01678,-.0005,.00018,.00038,.0029,ochre);
   profile([[.013,.002],[.0136,.0026],[.0136,.0109],[.0128,.0117],[.004,.0117]],silver,6);
-  // A recessed-tone 10.9 property-class stamp on the exposed hex flats.
-  for(const face of [1,2,4,5]) {
-    const a=face*turn/6, cs=Math.cos(a), sn=Math.sin(a);
-    for(const [digit,center] of [[6,-.00225],[63,0],[111,.00235]]) {
-      const segments=[[0,1],[1,.5],[1,-.5],[0,-1],[-1,-.5],[-1,.5],[0,0]];
-      for(const [i,[u,v]] of segments.entries()) if(digit&(1<<i)) {
-        const x=cs*.0118+sn*v*.00135,y=sn*.0118-cs*v*.00135;
-        box(x,y,.0069+center+u*.00069,.00007,u?.00126:.00022,u?.00022:.00133,steel,a);
-      }
-    }
-    box(cs*.0118-sn*.0013,sn*.0118+cs*.0013,.00808,.00007,.00031,.00031,steel,a);
-  }
   collar(.0117,.0121,.005,ink,0,6);
   collar(.012,.021,.008,steel);
   // Two parallel jaws on opposing hexagon flats leave a full sightline

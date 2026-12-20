@@ -117,7 +117,7 @@ export function createSpace(renderer) {
 
   return (screen,{ms,orbit,xyz,velocity,clock,pose})=>{
     const {ctx,w,h,frame}=screen;
-    const {depth}=pose;
+    const {depth,arrival=0}=pose;
     const position=new V(...xyz);
     const view=orbitView(screen,pose);
     const {center,right,up,scale,direction,level}=view;
@@ -126,18 +126,19 @@ export function createSpace(renderer) {
     const attitude=stationAttitude(xyz,velocity);
     const display=stationDisplay(view,position,attitude,half??new V(30,54.5,35),depth);
     const span=109*display.factor*scale;
-    if (clock<5) {
+    if (clock<5 || arrival>0) {
       const p=project(view,display.point), held=frameStation(view,display,span,0);
-      const release=blend(clock,2.4,5);
+      const release=arrival>0?1-arrival:blend(clock,2.4,5);
       center.x+=(p.x-held.x)*release;
       center.y+=(p.y-held.y)*release;
     }
     const background=horizon(view,clock,depth);
     const icon=project(view,display.point), pin=project(view,position);
-    const visible=clock<30 && icon.x>-.65*span && icon.x<w+.65*span && icon.y>-.65*span && icon.y<h+.65*span;
+    const reveal=clock<30?1:arrival;
+    const visible=reveal>0 && icon.x>-.65*span && icon.x<w+.65*span && icon.y>-.65*span && icon.y<h+.65*span;
     const side=cellSize(level);
     const cellOf=v=>v.toArray().map(value=>(Math.floor(value/side)+.5)*side);
-    const stationFocus=visible && icon.x>=0 && icon.x<=w && icon.y>=0 && icon.y<=h;
+    const stationFocus=visible && reveal>.5 && icon.x>=0 && icon.x<=w && icon.y>=0 && icon.y<=h;
     const focus=stationFocus?position:clock>=orbitDuration?origin:surfaceFocus(background);
     setSurface(earth.surface,background);
 
@@ -153,12 +154,12 @@ export function createSpace(renderer) {
     camera.far=512*display.factor;
     camera.updateProjectionMatrix();
     shade.visible=visible;
-    shade.material.opacity=1-blend(depth,16,21);
+    shade.material.opacity=reveal*(1-blend(depth,16,21));
     shade.scale.setScalar(234*display.factor);
     renderer.render(planet,camera);
     if (visible && model) {
       model.quaternion.copy(display.pose);
-      model.scale.setScalar(display.factor);
+      model.scale.setScalar(display.factor*reveal);
       light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
       renderer.render(station,camera);
     }
@@ -168,15 +169,15 @@ export function createSpace(renderer) {
     ctx.globalAlpha=surface*(1-.55*blend(depth,12,19)*(1-landing));
     drawSurfaceGrid(ctx,{...background,frame:{x:w/2,y:h/2,w,h}});
     if (!stationFocus) {
-      ctx.globalAlpha=surface*blend(clock,27.5,29);
+      ctx.globalAlpha=surface*blend(clock,27.5,29)*(1-blend(arrival,0,.5));
       drawCells(ctx,{...background,level},[cellOf(focus)],true);
     }
     if (depth<8.5 && (clock<6 || clock>31.5)) {
       ctx.globalAlpha=1-blend(depth,6.6,8.5);
       drawAxes(ctx,rootAxes(center,right,up,scale),pin,null,frame);
     }
-    if (clock<30) {
-      ctx.globalAlpha=(1-.65*blend(depth,10,20))*(1-blend(clock,21,28));
+    if (clock<28 || arrival>0) {
+      ctx.globalAlpha=arrival || (1-.65*blend(depth,10,20))*(1-blend(clock,21,28));
       if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
         track=orbit.trajectory(ms);
         trackTime=ms;
@@ -186,7 +187,7 @@ export function createSpace(renderer) {
     }
     if (visible) {
       ctx.save();
-      ctx.globalAlpha=1;
+      ctx.globalAlpha=reveal;
       const mask=ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.65*span);
       mask.addColorStop(.48,"#000");
       mask.addColorStop(1,"transparent");
@@ -195,7 +196,7 @@ export function createSpace(renderer) {
       ctx.fillRect(icon.x-span,icon.y-span,span*2,span*2);
       ctx.restore();
       const cells=occupied?occupied(xyz,attitude,level):[cellOf(position)];
-      ctx.globalAlpha=1;
+      ctx.globalAlpha=reveal;
       drawCells(ctx,view,cells);
       if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
         ctx.beginPath();

@@ -28,7 +28,7 @@ export function ray(yaw,elevation) {
 
 // C¹ monotone cubic segments. No overshoot into aircraft or structure on
 // approach, even when the incoming and outgoing legs have different lengths.
-function interpolate(keys,t) {
+export function interpolate(keys,t) {
   if (t<=keys[0][0]) return keys[0].slice(1);
   if (t>=keys.at(-1)[0]) return keys.at(-1).slice(1);
   const i=keys.findIndex(row=>row[0]>t)-1;
@@ -60,8 +60,9 @@ const lens=[
   [21.5,depthAt(1490),-56,34],[23.8,depthAt(364),-78,17],
   [26,depthAt(157),-89,9],[28,depthAt(113),-104,6],[29.5,depthAt(110),-109,4],
   [31.2,depthAt(153),-97,12],[33.7,depthAt(116),-59,21],
-  [36,depthAt(78),-36,14],[39.3,depthAt(43),-26,9],
-  [41.6,depthAt(32),-22,10],[44,depthAt(39),-53,10],
+  [35.3,depthAt(77),-37,15],[36.6,depthAt(26),-34,13],
+  [38.7,28,-48,17],[41,28,-84,19],
+  [42.4,depthAt(17),-72,15],[44,depthAt(39),-53,10],
   [46.4,depthAt(44),-69,7],[48.4,depthAt(35),-78,6],
   [50.5,depthAt(24),-72,7],[53.4,depthAt(13),-53,13],
   [56,depthAt(5),-54,15],[59,depthAt(1.14),-62,16],
@@ -70,8 +71,13 @@ const lens=[
 ];
 const anchors=[
   [14,0,0,0],[17.9,-1190,0,-730],[19,-970,0,-740],[22,-430,6,-600],
-  [29.4,-430,6,-90],[33.7,-121,6,0],[36,-121,6,0],[39.3,-128,5,12],
-  [41.6,-116,7,10],[44,-73,8,10],[46.4,-35,7,6],[48.4,-19,6,4],
+  [29.4,-430,6,-90],[33.7,-121,6,0],[35,-123,6,2],
+  // World-space samples of C01's optical head during the fuselage scan.
+  [37.3,-137.628,4.987,7.945],[37.7,-137.414,5.111,7.945],
+  [38.4,-137.056,5.363,7.945],[39.5,-136.542,5.818,7.945],
+  [40.7,-136.065,6.342,7.945],[41.5,-135.804,6.673,7.945],
+  [41.85,-135.705,6.806,7.945],[42,-135,6.98,8],
+  [43,-116,7.8,11],[44,-73,8,10],[46.4,-35,7,6],[48.4,-19,6,4],
   [50.5,-14,4.7,6.7],[53.4,-8.9,2.8,12.85],
 ];
 export function itinerary(t,tip) {

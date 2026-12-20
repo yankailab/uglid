@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Raycaster, Vector3 as V } from "../js/vendor/three/three.module.min.js";
 import { frameOrbit } from "../js/flight-scene.js";
+import { createA350 } from "../js/airport/a350.js";
+import { createMaintenance } from "../js/journey/maintenance.js";
 import { create787 } from "../js/hangar/b787.js";
 import { createRepair } from "../js/journey/repair.js";
 import {
@@ -90,6 +92,28 @@ test("The A350 rolls forward, rotates on its main gear and climbs",()=>{
       assert.ok(aim.distanceTo(position.clone().add(new V(0,5.6,0)))<1e-8);
     }
     last={position,pitch,clearance};
+  }
+});
+
+test("The L28 inspection follows the moving scanner with an unobstructed view",()=>{
+  const a350=createA350();
+  const stand=createMaintenance({a350,b787:create787()});
+  const scanner=stand.fleet[0].getObjectByName("optical return");
+  const point=new V();
+  for (let i=0;i<=35;i++) {
+    const t=38+i/10;
+    stand.update(t);
+    stand.outdoor.updateMatrixWorld();
+    scanner.getWorldPosition(point);
+    const {target,depth,yaw,elevation}=itinerary(t);
+    assert.equal(Math.round(depth),28);
+    if (t>=38.7 && t<=41) assert.equal(depth,28);
+    assert.ok(target.distanceTo(point)<.01,"The camera must follow the lidar head within 1 cm");
+    const direction=ray(yaw,elevation);
+    const eye=target.clone().addScaledVector(direction,rangeAt(depth));
+    const sightline=new Raycaster(eye,direction.negate(),0,rangeAt(depth));
+    const [hit]=sightline.intersectObjects([a350,...stand.fleet]);
+    assert.ok(hit && (hit.object===scanner || hit.object===scanner.parent));
   }
 });
 

@@ -30,3 +30,21 @@ test("The last perimeter bolt clears the corner bore and its washer seats on the
     assert.ok(washer.distanceTo(sheet)<.00002,"Washer must meet the sheet");
   }
 });
+
+test("The four exposed bolt faces are smooth, unmarked hex flats",()=>{
+  const repair=createRepair();
+  repair.update(10);
+  repair.group.updateMatrixWorld(true);
+  const fastener=repair.arm.getObjectByName("Fastener and jaws");
+  const apothem=.0136*Math.cos(Math.PI/6);
+  for (const face of [1,2,4,5]) {
+    const a=face*Math.PI/3;
+    const normal=new V(Math.cos(a),Math.sin(a),0);
+    for (let i=0;i<=24;i++) {
+      const start=repair.tip.clone().addScaledVector(normal,.03);
+      start.z+=.004+i*.00025;
+      const [hit]=new Raycaster(start,normal.clone().negate()).intersectObject(fastener);
+      assert.ok(Math.abs(hit.distance-(.03-apothem))<1e-6);
+    }
+  }
+});
