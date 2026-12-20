@@ -3,11 +3,11 @@ import { blend, boltPoint, duration, interpolate, itinerary, lat, lon, origin, r
 
 const zoomEnd=6.75, ramp=.5;
 export const returnDuration=8.25;
-const playbackRate=.7;
 const descentCue=9, returnCue=38.5, returnRate=1.5;
+export const cycle=80;
+const playbackRate=(returnCue+returnDuration/returnRate)/cycle;
 // The renderer uses real seconds for loading and predicting the next ISS pass.
 export const descent=descentCue/playbackRate, returnStart=returnCue/playbackRate;
-export const cycle=(returnCue+returnDuration/returnRate)/playbackRate;
 
 // Timeline seconds → airport simulation seconds. One continuous clock keeps
 // the lens, moving subjects and their cells together. The ISS uses wall time.

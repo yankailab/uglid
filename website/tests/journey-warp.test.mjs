@@ -22,12 +22,13 @@ test("The globe stays at L6 for half a second before the camera moves toward the
   assert.ok(moving.depth>6 && moving.target.length()>0);
 });
 
-test("The 44-second journey plays at 0.7× overall with more time for takeoff through repair",()=>{
-  assert.equal(cycle,44/.7);
-  assert.ok(Math.abs(journeyAt(6/.7).clock-17.5)<1e-10);
-  assert.equal(journeyAt(17.3/.7).t,29.5);
-  assert.equal(journeyAt(32.7/.7).t,repairStart);
-  assert.equal(returnStart,38.5/.7);
+test("The 80-second loop preserves the flyby, takeoff and repair cues",()=>{
+  assert.equal(cycle,80);
+  const rate=44/80;
+  assert.ok(Math.abs(journeyAt(6/rate).clock-17.5)<1e-10);
+  assert.equal(journeyAt(17.3/rate).t,29.5);
+  assert.equal(journeyAt(32.7/rate).t,repairStart);
+  assert.equal(returnStart,70);
   assert.equal(journeyAt(0).clock,0);
   assert.equal(journeyAt(descent).clock,descentStart);
   assert.equal(journeyAt(returnStart).t,duration);
@@ -62,14 +63,23 @@ test("The 44-second journey plays at 0.7× overall with more time for takeoff th
 
 test("The camera and aircraft use the same smooth clock through the loop",()=>{
   const fps=60;
+  // Check for a continuous speed at the loop seam, zoom onset and reversal.
+  const dt=1e-5;
+  for (const s of [0,.5,returnStart]) {
+    const end=s===0 ? cycle : s;
+    const incoming=(journeyAt(end).t-journeyAt(end-dt).t)/dt;
+    const outgoing=(journeyAt(s+dt).t-journeyAt(s).t)/dt;
+    assert.ok(Math.abs(incoming-outgoing)<1e-4);
+  }
   let previous=journeyAt(0);
   let speed=(journeyAt(cycle).t-journeyAt(cycle-1/fps).t)*fps;
   for(let frame=1;frame<=fps*cycle;frame++) {
     const current=journeyAt(frame/fps);
     const rate=(current.t-previous.t)*fps;
     assert.ok(rate>0 && rate<2.5);
-    // The opening spin still eases in over half a second. The zoom is slower.
-    const maxChange=frame<=fps/2 ? .12 : .03;
+    // The first speed comparison after 0.5 s still includes the opening
+    // spin, which covers the same angle in the same half second.
+    const maxChange=frame<=fps/2+1 ? .17 : .01;
     assert.ok(Math.abs(rate-speed)<maxChange,"Speed jump at "+frame/fps);
     assert.ok(Math.abs(current.clock-orbitDuration-(current.t-airportEntry))<1e-10);
     if (current.clock>=orbitDuration && current.out<0) {
