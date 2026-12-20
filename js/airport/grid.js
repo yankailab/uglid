@@ -32,12 +32,16 @@ export function approachLimit(start,end,aircraft,occupied) {
 }
 
 export class StandGrid {
-  constructor(level) {
+  constructor(level,translation=new Vector3()) {
     if (level<25 || level>29) throw new RangeError("Stand grid supports L25–L29");
     this.level=level;
     this.size=cellSize(level);
-    this.offset=origin.clone().divideScalar(this.size).floor();
-    this.shift=origin.clone().divideScalar(this.size).sub(this.offset);
+    // Each work area uses short local indices, but all share the stand's
+    // Earth-fixed lattice, including the fractional offset of its origin.
+    this.translation=translation.clone();
+    this.origin=translation.clone().applyMatrix4(rotation).add(origin);
+    this.offset=this.origin.clone().divideScalar(this.size).floor();
+    this.shift=this.origin.clone().divideScalar(this.size).sub(this.offset);
     this.addresses=new Map();
   }
 
@@ -90,7 +94,7 @@ export class StandGrid {
   address(key) {
     let code=this.addresses.get(key);
     if (!code) {
-      const p=this.center(key).applyMatrix4(rotation).add(origin);
+      const p=this.center(key).applyMatrix4(rotation).add(this.origin);
       code=fromECEF(p.x,p.y,p.z,this.level);
       this.addresses.set(key,code);
     }
@@ -157,12 +161,12 @@ export class StandGrid {
   // across several cells is tested against each candidate cube.
   aircraft(group) {
     const occupied=new Set(), tri=new Triangle(), cell=new Box3(), bounds=new Box3();
-    group.updateMatrixWorld(true);
+    group.updateWorldMatrix(true,true);
     group.traverseVisible(mesh=>{
       if(!mesh.isMesh) return;
       const {attributes:{position},index:indices}=mesh.geometry;
       const vertices=Array.from({length:position.count},(_,i)=>
-        this.project(new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld)));
+        this.project(new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(this.translation)));
       const vertex=i=>vertices[indices?indices.getX(i):i];
       for(let t=0;t<(indices?.count??position.count);t+=3) {
         tri.set(vertex(t),vertex(t+1),vertex(t+2));

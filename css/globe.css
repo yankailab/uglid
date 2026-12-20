@@ -1,0 +1,23 @@
+/* Framing limits only the labels and the initial scale. The globe still
+   occupies the whole viewport at all magnifications. */
+#hero-scene { z-index:-2 }
+#globe #hero-scene::before,#globe #hero-scene::after { display:none }
+#globe #hero-framing {
+  margin:0; max-height:none; inset:48px 2.5% calc(var(--tools) + 54px);
+}
+#selected i { border-radius:50%; border-color:#ffc193; background:#ff944c }
+#resolution { width:158px }
+#resolution strong { min-width:29px }
+.stats { font-variant-numeric:tabular-nums }
+#content pre { overflow-wrap:anywhere; white-space:pre-wrap; font:12px/1.55 var(--mono) }
+@media(max-width:1220px) {
+  #globe #hero-framing { inset-block:54px calc(var(--tools) + 90px) }
+}
+@media(max-width:680px) {
+  #globe #hero-framing { inset-block:132px calc(var(--tools) + 112px) }
+  #resolution { width:95px }
+}
+@media(max-height:530px) {
+  #globe #hero-framing { inset-block:28px calc(var(--tools) + 46px) }
+}
+.expanded #globe #hero-framing { top:16px }

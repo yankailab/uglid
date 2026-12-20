@@ -21,6 +21,11 @@ const drawSpace=createSpace(renderer);
 let orbit=initialOrbit(), pending, startLon, startLat, screen, ground, loading;
 let last, clock=0, previousLevel;
 
+// The homepage scrolls past the journey. Keep its clock running but
+// spare the GPU while the reader is below the hero.
+let visible=true;
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(scene);
+
 // Apply a new set of orbital elements at the start of a pass, where a
 // change of orbit cannot displace the station in a close-up.
 function refresh() {
@@ -104,6 +109,7 @@ function loop(now) {
   // refreshed ISS elements cannot snap the camera when the loop wraps.
   if (before<returnStart && clock>=returnStart) align(Date.now()+1000*(cycle-clock));
   if (clock>=cycle) clock-=cycle;
+  if (!visible) return;
 
   const {w,h,ctx,opening,subject}=screen;
   ctx.clearRect(0,0,w,h);
