@@ -4,6 +4,7 @@ import { createLift } from "../airport/lift.js";
 import { Inspection, period } from "../airport/traffic.js";
 import { createHall } from "../hangar/hall.js";
 import { createDocks } from "../hangar/docks.js";
+import { blend, droneFlight } from "./route.js";
 
 const steel=0x60798e, navy=0x123854, cyan=0x008bc8, zinc=0xa1b6c6;
 const white=0xd9e6eb, graphite=0x1a2d40, safety=0xffb717;
@@ -58,7 +59,7 @@ function openHall(parent) {
         tube([x,0,36*s],[x,1.62,36*s],.16,safety);
         tube([x,1,36*s],[x,1.3,36*s],.17,graphite);
       }
-      // Cladding, clerestory and roof ventilators.
+      // Cladding and clerestory.
       box(0,27,s*48.58,110,6,.23,navy);
       box(0,24,s*48.71,110,.54,.18,cyan);
       box(0,19.1,s*48.66,110,4.5,.15,0x33536a);
@@ -66,6 +67,11 @@ function openHall(parent) {
         box(x,19.1,s*48.76,2.04,4.16,.14,0x59829d);
         box(x,8.14,s*48.6,.09,16.23,.15,white);
       }
+    }
+  });
+  shell.castShadow=false;
+  const fittings=mount(facade,"Journey • Roof fittings",({box})=>{
+    for(const s of sides) {
       for(let x=-49.5;x<55;x+=11) {
         box(x,30.14,s*23,3.8,.19,39,0x64849b);
         box(x,30.45,s*42,2.5,.8,3.83,white);
@@ -74,7 +80,7 @@ function openHall(parent) {
       }
     }
   });
-  shell.castShadow=false;
+  fittings.castShadow=false;
   mount(facade,"Journey • Bay lights",({box})=>{
     for(let z=-35;z<=35;z+=7) box(-56.42,23.21,z,.49,.095,2.8,0xe1faff);
     for(const z of [-47,47]) box(-56.3,30.28,z,.34,.58,.34,0xff6e25);
@@ -86,7 +92,22 @@ function openHall(parent) {
   sign.rotation.y=-Math.PI/2;
   sign.position.set(-56.38,26.93,0);
   facade.add(sign);
-  return {facade,columns:hall.structural};
+  // Keep the aircraft visible as the lens crosses the ceiling. Restore
+  // the two instanced roof layers and their fittings once above the bay.
+  const roof=[...interior.children.filter(o=>o.isInstancedMesh),fittings];
+  for(const mesh of roof) {
+    mesh.material=mesh.material.clone();
+    mesh.material.transparent=true;
+  }
+  function showRoof(eye) {
+    const overhead=Math.abs(eye.x)<55 && Math.abs(eye.z)<48 && eye.y>24;
+    const opacity=overhead?blend(eye.y,54,145):1;
+    for(const mesh of roof) {
+      mesh.visible=opacity>0;
+      mesh.material.opacity=opacity;
+    }
+  }
+  return {facade,columns:hall.structural,showRoof};
 }
 
 // One instanced, soft-edged contact layer. The stand markings live on
@@ -130,6 +151,41 @@ function contactShadows(parent) {
   };
 }
 
+// Fly the stand's wing drone in airport coordinates. Bank into turns
+// using acceleration averaged over one second to smooth the rotor disk.
+function wingSurvey(machine,offset) {
+  const {group}=machine, gimbal=group.getObjectByName("drone camera");
+  const up=new T.Vector3(0,1,0), down=new T.Vector3(0,-1,0);
+  const tilt=new T.Quaternion(), direction=new T.Vector3(), emitter=new T.Vector3();
+  return (unit,t)=>{
+    const {position,yaw}=droneFlight(t);
+    const {head,target}=unit;
+    head.copy(position).sub(offset);
+    unit.yaw=yaw;
+    machine.pose(head,yaw,t);
+    const before=droneFlight(t-.5).position, after=droneFlight(t+.5).position;
+    const lean=after.add(before).addScaledVector(position,-2).setY(0)
+      .multiplyScalar(.18).clampLength(0,.24).add(up).normalize();
+    group.quaternion.setFromAxisAngle(up,yaw).premultiply(tilt.setFromUnitVectors(up,lean));
+
+    // Sweep the chord and crown, then turn toward the aft fuselage.
+    // Pause while re-aiming off the wing and crossing the apron.
+    const span=Math.abs(head.z);
+    target.set(.54*span-7.45,4.1+.11*span,head.z);
+    target.lerp(direction.set(head.x,6,0),blend(t,53.5,55.2));
+    target.lerp(direction.set(Math.max(head.x,-28-offset.x),4.7,0),blend(t,60,65));
+    const wing=blend(t,44.9,45.7)*(1-blend(t,53.35,53.85));
+    const fuselage=blend(t,54.7,55.2)*(1-blend(t,57.2,58));
+    const nose=blend(t,65,65.7)*(1-blend(t,68,69));
+    unit.intensity=wing+fuselage+nose;
+    // Aim the physical gimbal and originate both rays on its lens.
+    emitter.copy(gimbal.position).applyQuaternion(group.quaternion).add(head);
+    direction.subVectors(target,emitter).normalize();
+    unit.emitter=emitter.addScaledVector(direction,.3);
+    gimbal.quaternion.setFromUnitVectors(down,direction.applyQuaternion(tilt.copy(group.quaternion).invert()));
+  };
+}
+
 // One group of translucent laser fans and narrower, brighter moving sweeps.
 // The rays continue just under the aircraft skin so depth testing terminates
 // them at the actual fuselage, wing or fin in the rendered view.
@@ -151,8 +207,9 @@ function scanLights(parent,count) {
     const {head,target,base,id}=unit;
     start.copy(head);
     start.y+=!base?-.57:id==="S01"?0:.36;
-    const wing=id==="C02" || id==="C04" || id==="D02";
-    const axis=id==="C01"||id==="C03" ? "y" : id==="S01"||wing ? "x" : "z";
+    if (unit.emitter) start.copy(unit.emitter);
+    const wing=id==="C02" || id==="C04";
+    const axis=id==="C01"||id==="C03" ? "y" : id==="S01"||wing||id==="D02" ? "x" : "z";
     const width=id==="D01" ? 1.68 : id==="S01" ? .79 : 1.18;
     const center=Math.sin(time*3.8+i*2.4)*width;
     for(const band of [0,1]) {
@@ -170,7 +227,7 @@ function scanLights(parent,count) {
       b[axis]+=band?center+.065:width;
       for(const [j,p] of [start,a,b].entries()) {
         positions.setXYZ(index+j,p.x,p.y,p.z);
-        colors.setXYZW(index+j,.02,base?1:.74,base ? .61 : 1,band ? .96 : j ? .34 : .09);
+        colors.setXYZW(index+j,.02,base?1:.74,base ? .61 : 1,(unit.intensity??1)*(band ? .96 : j ? .34 : .09));
       }
     }
     positions.needsUpdate=colors.needsUpdate=true;
@@ -215,15 +272,16 @@ export function createMaintenance({a350,b787}) {
   group.add(outdoor,indoor);
   outdoor.add(a350);
   indoor.add(b787);
-  const {facade,columns}=openHall(indoor);
+  const {facade,columns,showRoof}=openHall(indoor);
   const docks=dockingDecks(indoor);
   const shadow=contactShadows(outdoor);
-  const machines=[1,2,3,4].map(createCrane).concat([1,2].map(createDrone),createLift());
+  const wingDrone=createDrone(2);
+  const machines=[1,2,3,4].map(createCrane).concat(createDrone(1),wingDrone,createLift());
   const fleet=machines.map(m=>m.group);
   outdoor.add(...fleet);
   const scan=scanLights(outdoor,machines.length);
-  // Replay the airport demo's precomputed safe trajectory. Avoid building
-  // a second L28 collision database just to animate the same seven machines.
+  const survey=wingSurvey(wingDrone,outdoor.position);
+  // Keep the other machines on the airport demo's original routes.
   const route={sample:Inspection.prototype.sample,approach:{stop:4.09},climb:3.5};
   const units=[];
   function update(seconds) {
@@ -231,7 +289,8 @@ export function createMaintenance({a350,b787}) {
     const frame=route.sample(t);
     machines.forEach((machine,i)=>{
       const u=units[i]=frame.units[i];
-      if(u.base) machine.pose(u.base,u.head,t);
+      if(u.id==="D02") survey(u,seconds);
+      else if(u.base) machine.pose(u.base,u.head,t);
       else machine.pose(u.head,u.yaw,t);
       scan(u,i,t);
     });
@@ -239,6 +298,6 @@ export function createMaintenance({a350,b787}) {
     docks.update(seconds);
   }
   update(0);
-  return {group,update,outdoor,indoor,aircraft:[a350,b787],fleet,units,facade,
+  return {group,update,showRoof,outdoor,indoor,aircraft:[a350,b787],fleet,units,facade,
     structures:[columns,docks.fixed],decks:docks.decks,cables:docks.cables};
 }

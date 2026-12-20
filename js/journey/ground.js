@@ -7,7 +7,7 @@ import { createMaintenance } from "./maintenance.js";
 import { createRepair } from "./repair.js";
 import { createAirfield } from "./airfield.js";
 import { createCells } from "./cells.js";
-import { blend, clamp, departure, localToECEF, rangeAt, ray, tangent } from "./route.js";
+import { blend, clamp, departure, localToECEF, rangeAt, ray, repairStart, tangent } from "./route.js";
 
 const V=T.Vector3;
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
@@ -55,7 +55,7 @@ export async function createGround() {
     jet.rotation.set(0,Math.PI/2,-flight.pitch,"YXZ");
     mro.update(t);
     field.update(t);
-    repair.update(clamp(t-54,0,10));
+    repair.update(clamp(t-repairStart,0,10));
     return repair.tip;
   }
 
@@ -152,6 +152,7 @@ export async function createGround() {
     terrain.group.visible=range>12 || camera.position.x< -50;
     field.group.visible=depth>=14.25 && (range>15 || camera.position.x< -40);
     mro.group.visible=depth>=16;
+    mro.showRoof(camera.position);
     jet.visible=depth>=16 && jet.position.z<1450;
     repair.group.visible=range<320 && target.length()<260;
     lighting(range,camera.position,target);
