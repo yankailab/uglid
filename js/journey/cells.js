@@ -8,6 +8,30 @@ const V=T.Vector3;
 const X=4096, Y=64, Z=1, origin=32*(X+Y+Z);
 const directions=[X,Y,Z];
 
+// For rigid meshes such as the departing aircraft, cache local bounds for
+// small runs of adjacent triangles without changing the rendered geometry.
+const batches=new WeakMap(), batchSize=128*3;
+export function prepareBatches(model) {
+  const point=new V();
+  model.traverse(({geometry:g})=>{
+    const index=g?.index;
+    if (!index || index.count<=batchSize || batches.has(g)) return;
+    const parts=[];
+    for (let i=0;i<index.count;i+=batchSize) {
+      const box=new T.Box3(), stop=Math.min(index.count,i+batchSize);
+      let lo=Infinity, hi=0;
+      for (let j=i;j<stop;j++) {
+        const id=index.getX(j);
+        lo=Math.min(lo,id);
+        hi=Math.max(hi,id);
+        box.expandByPoint(point.fromBufferAttribute(g.attributes.position,id));
+      }
+      parts.push({box,lo,hi});
+    }
+    batches.set(g,parts);
+  });
+}
+
 // Rasterize the actual transformed triangles, including instanced parts.
 // Triangles confined to one cell (or two face neighbours) only touch the
 // cells of their vertices. Send the rest to the exact triangle / cell test.
@@ -33,6 +57,19 @@ export function surfaceReader(localToECEF) {
       marks[key]=stamp;
       hits.push((ax+x+.5)*side,(ay+y+.5)*side,(az+z+.5)*side);
     }
+    // The whole run either fits one cell or touches only cells already
+    // marked on this object. Otherwise run the original exact tests.
+    function covered(box) {
+      const {min,max}=bounds.copy(box).applyMatrix4(transform);
+      const a=Math.floor(min.x/side)-ax,b=Math.floor(min.y/side)-ay,c=Math.floor(min.z/side)-az;
+      const u=Math.floor(max.x/side)-ax,v=Math.floor(max.y/side)-ay,w=Math.floor(max.z/side)-az;
+      if (a===u && b===v && c===w) { mark(a,b,c); return true }
+      if (a< -radius || b< -radius || c< -radius || u>radius || v>radius || w>radius) return false;
+      for (let x=a;x<=u;x++) for (let y=b;y<=v;y++) for (let z=c;z<=w;z++) {
+        if (marks[origin+x*X+y*Y+z]!==stamp) return false;
+      }
+      return true;
+    }
     function mesh(geometry) {
       const p=geometry.attributes.position, index=geometry.index;
       if (!p) return;
@@ -51,15 +88,24 @@ export function surfaceReader(localToECEF) {
         return;
       }
       if (vertices.length<p.count*6) vertices=new Float64Array(p.count*6);
-      for (let i=0; i<p.count; i++) {
-        point.fromBufferAttribute(p,i).applyMatrix4(transform);
-        const h=i*6;
-        vertices[h]=point.x; vertices[h+1]=point.y; vertices[h+2]=point.z;
-        vertices[h+3]=Math.floor(point.x/side)-ax;
-        vertices[h+4]=Math.floor(point.y/side)-ay;
-        vertices[h+5]=Math.floor(point.z/side)-az;
+      function project(lo,hi) {
+        for (let i=lo; i<=hi; i++) {
+          point.fromBufferAttribute(p,i).applyMatrix4(transform);
+          const h=i*6;
+          vertices[h]=point.x; vertices[h+1]=point.y; vertices[h+2]=point.z;
+          vertices[h+3]=Math.floor(point.x/side)-ax;
+          vertices[h+4]=Math.floor(point.y/side)-ay;
+          vertices[h+5]=Math.floor(point.z/side)-az;
+        }
       }
+      const parts=!start && end===index?.count && batches.get(geometry);
+      if (!parts) project(0,p.count-1);
       for (let i=start;i+2<end;i+=3) {
+        if (parts && i%batchSize===0) {
+          const {box,lo,hi}=parts[i/batchSize];
+          if (covered(box)) { i+=batchSize-3; continue }
+          project(lo,hi);
+        }
         const a=(index?index.getX(i):i)*6, b=(index?index.getX(i+1):i+1)*6, c=(index?index.getX(i+2):i+2)*6;
         const x=vertices[a+3], y=vertices[a+4], z=vertices[a+5];
         const u=vertices[b+3], v=vertices[b+4], w=vertices[b+5];
@@ -158,7 +204,8 @@ export function createCells(localToECEF) {
   const tint=new T.Color();
   let positions,colors,n=0;
   function grow() {
-    const capacity=Math.max(4096,2*n);
+    // Reserve the runway grid up front to avoid reallocating during takeoff.
+    const capacity=Math.max(16384,2*n);
     const next=new T.BufferAttribute(new Int8Array(capacity*3),3).setUsage(T.DynamicDrawUsage);
     const rgba=new T.BufferAttribute(new Uint8Array(capacity*4),4,true).setUsage(T.DynamicDrawUsage);
     if (positions) {
@@ -247,9 +294,9 @@ export function createCells(localToECEF) {
         wire(key,x,y,z,Math.min(1,.57*strength*fade));
       }
     }
-    for (const attribute of [positions,colors]) {
+    if (n) for (const attribute of [positions,colors]) {
       attribute.clearUpdateRanges();
-      if (n) attribute.addUpdateRange(0,n*attribute.itemSize);
+      attribute.addUpdateRange(0,n*attribute.itemSize);
       attribute.needsUpdate=true;
     }
     geometry.setDrawRange(0,n);

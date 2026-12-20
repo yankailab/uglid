@@ -6,7 +6,7 @@ import { createTerrain } from "./terrain.js";
 import { createMaintenance } from "./maintenance.js";
 import { createRepair } from "./repair.js";
 import { createAirfield } from "./airfield.js";
-import { createCells } from "./cells.js";
+import { createCells, prepareBatches } from "./cells.js";
 import { blend, clamp, departure, localToECEF, origin, rangeAt, ray, repairStart, tangent } from "./route.js";
 
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
@@ -35,6 +35,7 @@ export async function createGround() {
   const ambient=new T.HemisphereLight(0xc9e5ff,0x62708b,1.7);
   const rim=new T.DirectionalLight(0xabdeff,1.15);
   rim.position.set(40,30,-40);
+  sunlight.castShadow=true;
   sunlight.shadow.mapSize.setScalar(innerWidth<730 ? 1024 : 1536);
   sunlight.shadow.bias=-.00012;
   scene.add(ambient,sunlight,sunlight.target,rim,sky,terrain.group,grid.group);
@@ -45,6 +46,8 @@ export async function createGround() {
   const b787=create787();
   await nextFrame();
   const jet=a350.clone();
+  prepareBatches(jet);
+  await nextFrame();
   const field=createAirfield({a350,b787});
   await nextFrame();
   const mro=createMaintenance({a350,b787});
@@ -75,9 +78,21 @@ export async function createGround() {
         }));
         return {id:object.id,parts,maxLevel,panel:nearPanel ? panel.toArray() : null};
       }
-      const models=[model(a350,28),model(b787,28,true),model(field.structures,24),model(repair.fixed,28,true)];
+      const models=[
+        model(a350,28),model(b787,28,true),model(field.structures,24),
+        model(repair.fixed,28,true),model(mro.fixedDocks,25),
+        // Roof fittings disappear at L24–25 on the return. Use the live
+        // facade at those levels so its cells respect the cutaway.
+        model(mro.facade,23)
+      ];
       worker.postMessage({positions:attributes.position.array,indices:index.array,radius,models});
     } catch { /* Embedded browsers may disable workers. */ }
+  }
+  // From the airport overview the hangar roof hides its contents and
+  // the scanners are subpixel. Camera layers leave their grid data intact.
+  const detailLayer=1;
+  for (const part of [b787,mro.fixedDocks,...mro.decks,...mro.fleet]) {
+    part.traverse(node=>node.layers.set(detailLayer));
   }
   scene.add(field.group,jet,mro.group,repair.group);
   // A flat reference for coarse cells on the reclaimed island. Outside
@@ -96,18 +111,56 @@ export async function createGround() {
     return repair.tip;
   }
 
-  // Compile the airport shaders and upload the large mosaics and pavement
-  // textures during the flyby, one image per frame. Avoid blocking the
-  // first visible frame of the terrain, runway or maintenance apron.
+  // A compile alone does not upload vertex buffers, set up the driver or
+  // allocate the first shadow map. Prepare the ground lighting a few
+  // meshes per frame while the ISS is still in view.
+  let started=false;
   async function prepare(renderer) {
     const maps=new Set(terrain.textures);
+    const meshes=new Map();
     scene.traverse(node=>{
       if (node.material?.map) maps.add(node.material.map);
+      if (node.geometry && node.material) meshes.set(node.geometry,node);
     });
-    await renderer.compileAsync(scene,camera);
     for (const map of maps) {
       await nextFrame();
+      if (started) return;
       renderer.initTexture(map);
+    }
+    const stage=new T.Scene(), light=sunlight.clone(), batch=new T.Group();
+    stage.fog=scene.fog;
+    light.shadow=sunlight.shadow;
+    stage.add(light,ambient.clone(),rim.clone(),batch);
+    const objects=[...meshes.values()], batchSize=5;
+    const rect=new T.Vector4();
+    for (let i=0;i<objects.length;i+=batchSize) {
+      if (started) return;
+      batch.clear();
+      for (const mesh of objects.slice(i,i+batchSize)) {
+        const copy=mesh.clone(false);
+        copy.layers.set(0);
+        copy.frustumCulled=false;
+        copy.visible=true;
+        batch.add(copy);
+      }
+      await renderer.compileAsync(stage,camera);
+      await nextFrame();
+      if (started) return;
+      // Submit one primitive per shared buffer without drawing over the ISS.
+      // Restore all shared state before the next visible frame.
+      const scissor=renderer.getScissorTest();
+      renderer.getScissor(rect);
+      const ranges=batch.children.map(({geometry})=>geometry.drawRange.count);
+      try {
+        renderer.setScissor(0,0,0,0);
+        renderer.setScissorTest(true);
+        batch.children.forEach(({geometry})=>geometry.drawRange.count=3);
+        renderer.render(stage,camera);
+      } finally {
+        batch.children.forEach(({geometry},j)=>geometry.drawRange.count=ranges[j]);
+        renderer.setScissor(rect);
+        renderer.setScissorTest(scissor);
+      }
     }
   }
 
@@ -117,7 +170,10 @@ export async function createGround() {
     ambient.intensity=1.7+.34*indoor;
     rim.intensity=1.15+.38*indoor;
     sunlight.intensity=2.05-.2*indoor;
-    sunlight.castShadow=distance<550;
+    // Keep the same shaders on approach and on the runway. Skip the
+    // shadow pass above the stand and fade it in as the jet comes into view.
+    sunlight.shadow.autoUpdate=distance<550;
+    sunlight.shadow.intensity=1-blend(distance,420,550);
     const size=clamp(distance*.78,1.5,105);
     const cam=sunlight.shadow.camera;
     Object.assign(cam,{left:-size,right:size,top:size,bottom:-size,near:.1,far:4*size});
@@ -171,6 +227,7 @@ export async function createGround() {
   }
 
   function draw(renderer,{w,h,subject},pose) {
+    started=true;
     const {depth,yaw,elevation,target,rangeScale=1,panel=0}=pose;
     // The lens opens from an almost parallel projection to a 40° field
     // of view. Its footprint stays fixed while parallax appears.
@@ -195,6 +252,8 @@ export async function createGround() {
     terrain.group.visible=range>12 || camera.position.x< -50;
     field.group.visible=depth>=14.25 && (range>15 || camera.position.x< -40);
     mro.group.visible=depth>=16;
+    if (range<1000) camera.layers.enable(detailLayer);
+    else camera.layers.disable(detailLayer);
     mro.showRoof(camera.position);
     jet.visible=depth>=16 && jet.position.z<1450;
     repair.group.visible=range<320 && target.length()<260;
