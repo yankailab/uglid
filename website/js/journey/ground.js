@@ -77,7 +77,7 @@ export async function createGround() {
     jet.rotation.set(0,Math.PI/2,-flight.pitch,"YXZ");
     mro.update(t);
     field.update(t);
-    repair.update(clamp(t-repairStart,0,10));
+    repair.update(t-repairStart);
     return repair.tip;
   }
 

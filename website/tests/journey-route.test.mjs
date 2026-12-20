@@ -43,7 +43,7 @@ test("The camera traverses every level, clears the hangar door and reaches the b
     let throughDoor=false;
     for (let i=0;i<=fps*duration;i++) {
       const t=i/fps;
-      repair.update(Math.max(0,Math.min(10,t-repairStart)));
+      repair.update(t-repairStart);
       const {target,depth,yaw,elevation,rangeScale=1}=itinerary(t,repair.tip);
       const range=rangeAt(depth)*rangeScale;
       const eye=target.clone().addScaledVector(ray(yaw,elevation),range);
@@ -75,6 +75,40 @@ test("The camera traverses every level, clears the hangar door and reaches the b
   }
 });
 
+test("The wrist withdraws from the seated stud and clears the six socket corners",()=>{
+  const repair=createRepair();
+  const stud=repair.arm.getObjectByName("CA21037-4-8HS");
+  const wrist=repair.arm.getObjectByName("Repair tool");
+  repair.update(10);
+  const seated=stud.getWorldPosition(new V()),datum=repair.tip.clone();
+  const angle=stud.rotation.z;
+  let previous=0;
+  for (const t of [10,10.2,10.4,10.6,10.85,11.5,12.5,16.5,24]) {
+    repair.update(t);
+    repair.group.updateMatrixWorld(true);
+    assert.deepEqual(stud.getWorldPosition(new V()),seated);
+    assert.equal(stud.rotation.z,angle);
+    assert.deepEqual(repair.tip,datum);
+    const offset=wrist.getWorldPosition(new V()).sub(seated);
+    assert.equal(offset.x,0);
+    assert.equal(offset.y,0);
+    if (t>10 && t<=10.85) assert.ok(offset.z>previous);
+    previous=offset.z;
+    if (t<10.85) continue;
+    assert.ok(Math.abs(offset.z-.016)<1e-9);
+    if (t>12.5) continue;
+    const {depth,target,yaw,elevation}=itinerary(repairStart+t,repair.tip);
+    const eye=target.clone().addScaledVector(ray(yaw,elevation),rangeAt(depth));
+    const radius=(.141*.0254/2+.00017)/Math.sqrt(.75);
+    for(let i=0;i<6;i++) {
+      const a=Math.PI/6+i*Math.PI/3;
+      const line=seated.clone().add(new V(radius*Math.cos(a),radius*Math.sin(a),0)).sub(eye);
+      const sight=new Raycaster(eye,line.clone().normalize(),0,line.length());
+      assert.equal(sight.intersectObject(wrist).length,0);
+    }
+  }
+});
+
 test("The last zoom resolves the fastener rim and holds its L40 cell after seating",()=>{
   const repair=createRepair();
   repair.update(10);
@@ -86,6 +120,8 @@ test("The last zoom resolves the fastener rim and holds its L40 cell after seati
   assert.equal(id,"UGLID1-L40-3444616416416576605012722144136245216600");
   let previous=0;
   for (let t=repairStart+10;t<=duration;t+=1/30) {
+    repair.update(t-repairStart);
+    repair.group.updateMatrixWorld(true);
     const {target,depth,yaw,elevation,focus}=itinerary(t,repair.tip);
     assert.ok(depth>=previous && depth<=40);
     previous=depth;
