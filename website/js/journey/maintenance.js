@@ -178,7 +178,7 @@ function dockingDecks(parent) {
     });
     cables.instanceMatrix.needsUpdate=true;
   }
-  return {fixed:docks.fixed,decks,cables,update};
+  return {fixed:docks.fixed,decks,update};
 }
 
 export function createMaintenance({a350,b787}) {
@@ -199,7 +199,7 @@ export function createMaintenance({a350,b787}) {
   outdoor.add(...fleet);
   const scan=scanLights(outdoor,machines.length);
   const survey=wingSurvey(wingDrone,outdoor.position);
-  // Keep the other machines on the airport demo's original routes.
+  // Only the camera drone departs from the MRO inspection routes.
   const route={sample:Inspection.prototype.sample,approach:{stop:4.09},climb:3.5};
   const units=[];
   function update(seconds) {
@@ -216,6 +216,6 @@ export function createMaintenance({a350,b787}) {
     docks.update(seconds);
   }
   update(0);
-  return {group,update,showRoof,outdoor,indoor,aircraft:[a350,b787],fleet,units,facade,
-    structures:[columns,docks.fixed],decks:docks.decks,cables:docks.cables};
+  return {group,update,showRoof,outdoor,indoor,fleet,units,facade,
+    structures:[columns,docks.fixed],decks:docks.decks};
 }

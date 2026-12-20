@@ -6,7 +6,7 @@ export function golden(m) {
   const angle = 5.37 * Math.PI / 180;
   const c = Math.cos(angle), s = Math.sin(angle);
   const at = ([x,y,z]) => [x*c-y*s, y*c+x*s, z];
-  const iron = "#da452b", sun = "#f25b32", oxide = "#ab3424", dark = "#802921";
+  const iron = "#da452b", sun = "#f25b32", oxide = "#ab3424";
   const stone = "#b9aca0", asphalt = "#41454c", ivory = "#fff8d8";
   const box = (p, size, color=iron) => m.box(at(p), size, color, angle);
   const beam = (a,b,w,color=iron,d=w) => m.beam(at(a), at(b), w, color, d);

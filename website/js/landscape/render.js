@@ -3,7 +3,21 @@ import { elevation, terrainPatch } from "./terrain.js";
 import { voxelize } from "./voxel.js";
 import { cellSize, cellHierarchy, fromECEF, ecefToWGS84, wgs84ToECEF } from "../uglid.js";
 
-const C = window.Cesium;
+const C = globalThis.Cesium;
+
+// Immutable landmarks have a fixed set of full-coverage levels. A focused
+// query depends on the picked point, so never retain those results.
+const landmarkLevels = new WeakMap();
+export function landmarkCells(positions,level,area) {
+  if (area) return voxelize(positions,level,area);
+  let levels=landmarkLevels.get(positions);
+  if (!levels) {
+    levels=new Map();
+    landmarkLevels.set(positions,levels);
+  }
+  if (!levels.has(level)) levels.set(level,voxelize(positions,level));
+  return levels.get(level);
+}
 
 // One batch per mesh. Translucent cell edges test against the depth buffer
 // but never write into it, so a pick resolves to the underlying structure.
@@ -82,8 +96,7 @@ export function coverage(collection, {site,point,level,model,city,showTerrain}) 
     const key=center.join(",");
     if (!cells.has(key)) cells.set(key,{center,color});
   };
-  const cover = (mesh,options,color)=>{
-    const centers=voxelize(mesh,level,options);
+  const cover = (centers,color)=>{
     for (let i=0;i<centers.length;i+=3) add(Array.from(centers.subarray(i,i+3)),color);
   };
   // Keep full landmark coverage through the first fine subdivisions. Beyond
@@ -92,14 +105,15 @@ export function coverage(collection, {site,point,level,model,city,showTerrain}) 
   const focus = level>site.level+(site.key==="sydney" ? 1 : 2);
   add(selected,[255,211,82,255]);
   const opacity = Math.max(80,(site.key==="golden" ? 114 : 143)-36*Math.max(0,level-site.level));
-  cover(model.positions,focus ? {center:point,radius:19*size} : {},[55,226,255,opacity]);
+  const region=focus ? {center:point,radius:19*size} : undefined;
+  cover(landmarkCells(model.positions,level,region),[55,226,255,opacity]);
   const {lon,lat}=ecefToWGS84(...point);
   const ground=wgs84ToECEF(lat,lon,elevation(lon,lat));
   const radius=size*(site.model ? 7 : 13);
   const area={center:ground,radius};
-  if (city) cover(city.positions,{center:point,radius:radius+size},[55,226,255,opacity]);
+  if (city) cover(voxelize(city.positions,level,{center:point,radius:radius+size}),[55,226,255,opacity]);
   if (showTerrain || !site.model) {
-    cover(terrainPatch(lon,lat,radius),area,site.model ? [72,170,255,104] : [71,222,255,160]);
+    cover(voxelize(terrainPatch(lon,lat,radius),level,area),site.model ? [72,170,255,104] : [71,222,255,160]);
   }
   collection.removeAll();
   batch(collection,wireMesh(cells.values(),size),true);

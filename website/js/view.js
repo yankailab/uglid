@@ -3,10 +3,6 @@ import { cellHierarchy, childCells, fromECEF, wgs84ToECEF, ecefToWGS84 } from ".
 
 const tau = Math.PI * 2;
 
-export function setIcon(element,name) {
-  element.querySelector("use").setAttribute("href","assets/images/icons.svg#" + name);
-}
-
 export function resizeCanvas(canvas, w, h) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(w * dpr);

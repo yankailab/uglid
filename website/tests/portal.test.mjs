@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import test, { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -16,14 +16,46 @@ after(() => rmSync(root,{recursive:true,force:true}));
 
 const pages = ["index.html","globe.html","landscape.html","mro.html"];
 
-test("Fresh and incremental builds exclude the retired standalone pages",()=>{
-  const retired=["airport.html","hangar.html","explorer.html","hero.html"];
-  for(const page of retired) {
-    assert.ok(!existsSync(join(site,page)),page);
-    writeFileSync(join(site,page),"stale");
+test("Fresh and incremental builds exclude retired pages, entry points and styles",()=>{
+  const retired=[
+    "airport.html","hangar.html","explorer.html","hero.html",
+    "js/airport.js","js/hangar.js","js/home.js","css/airport.css",
+  ];
+  for(const file of retired) {
+    assert.ok(!existsSync(join(site,file)),file);
+    writeFileSync(join(site,file),"stale");
   }
+  writeFileSync(join(site,"js/local.js"),"unrelated");
   build();
-  for(const page of retired) assert.ok(!existsSync(join(site,page)),page);
+  assert.equal(read("js/local.js"),"unrelated");
+  rmSync(join(site,"js/local.js"));
+  for(const file of retired) assert.ok(!existsSync(join(site,file)),file);
+});
+
+test("All application scripts and styles are reachable from the four pages",()=>{
+  const used=new Set();
+  // All local imports, including lazy modules and workers, use relative JS URLs.
+  const dependency=/["'](\.{1,2}\/[^"'\s]+\.js)["']/g;
+  const entry=/<(?:script[^>]+src|link rel="stylesheet" href)="((?:js|css)\/[^"]+)"/g;
+  function visit(file) {
+    if (used.has(file)) return;
+    used.add(file);
+    assert.ok(existsSync(join(site,file)),file);
+    if (file.startsWith("js/vendor/") || !file.endsWith(".js")) return;
+    for (const [,source] of read(file).matchAll(dependency)) {
+      visit(posix.join(posix.dirname(file),source));
+    }
+  }
+  for (const page of pages) {
+    for (const [,file] of read(page).matchAll(entry)) visit(file);
+  }
+  for (const dir of ["css","js"]) {
+    for (const file of readdirSync(join(site,dir),{recursive:true})) {
+      const path=dir+"/"+file.replaceAll("\\","/");
+      if (path.startsWith("js/vendor/") || !file.endsWith("."+dir)) continue;
+      assert.ok(used.has(path),path+" is unreachable");
+    }
+  }
 });
 
 test("The MRO explorer includes both the airport stand and hangar controls",()=>{
@@ -31,7 +63,7 @@ test("The MRO explorer includes both the airport stand and hangar controls",()=>
   for(const view of ["stand","hangar","overview"]) assert.ok(mro.includes('data-view="'+view+'"'),view);
   for(const id of ["play","overhead","replay"]) assert.ok(mro.includes('id="'+id+'"'),id);
   assert.match(mro,/src="js\/mro\/main\.js"/);
-  assert.match(mro,/href="css\/airport\.css"/);
+  assert.match(mro,/href="css\/mro\.css"/);
 });
 
 test("Every page links to the three homepage sections in order and the GitHub repository",()=>{

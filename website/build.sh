@@ -13,8 +13,9 @@ out=$1
 # Refresh only the published files, preserving unrelated destination content.
 mkdir -p -- "$out"/{guide,specifications,explorer}
 cp -- "$site"/{index,globe,mro,landscape}.html "$out/"
-# Remove retired pages and the old ISS entry module on incremental builds.
-rm -f -- "$out"/{airport,hangar,explorer,hero}.html "$out/js/home.js"
+# Remove retired pages and their standalone entry points and styles on incremental builds.
+rm -f -- "$out"/{airport,hangar,explorer,hero}.html \
+  "$out"/js/{airport,hangar,home}.js "$out/css/airport.css"
 cp -R -- "$site"/{assets,css,js} "$out/"
 cp -- "$root"/guide/{uglid-overview.svg,*.pdf} "$out/guide/"
 cp -- "$root"/specifications/*.pdf "$out/specifications/"

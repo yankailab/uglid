@@ -1,31 +1,54 @@
-import { length, setIcon } from "./view.js";
-import { fromECEF } from "./uglid.js";
-
+// Keep the page controls independent of the Three.js and Cesium renderers.
 const $ = id => document.getElementById(id);
-const panel = $("panel"), content = $("content");
 
-function el(tag, text, className) {
-  const item = document.createElement(tag);
-  if (text !== undefined) item.textContent = text;
-  if (className) item.className = className;
-  return item;
+export function setIcon(element,name) {
+  element.querySelector("use").setAttribute("href","assets/images/icons.svg#" + name);
 }
 
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
-  const use = document.createElementNS(svg.namespaceURI,"use");
-  svg.append(use);
-  setIcon(svg,name);
-  svg.setAttribute("aria-hidden","true");
-  return svg;
+export function label(button,text) {
+  button.title = text;
+  button.setAttribute("aria-label",text);
 }
 
-function show(title) {
-  content.replaceChildren();
+export function sheet(title) {
+  const panel = $("panel");
   $("panel-title").textContent = title;
+  $("content").replaceChildren();
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
-  $("close").focus({ preventScroll: true });
+  $("close").focus({preventScroll:true});
+}
+
+export function setupPage(title,template) {
+  const panel = $("panel"), menu = document.querySelector(".menu"), nav = $("nav");
+  $("close").onclick = () => panel.close();
+  panel.onclick = event => { if (event.target === panel) panel.close() };
+  $("sources").onclick = () => {
+    sheet(title);
+    $("content").append($(template).content.cloneNode(true));
+  };
+  function navigate(open) {
+    nav.classList.toggle("visible",open);
+    menu.setAttribute("aria-expanded",open);
+  }
+  document.addEventListener("click",event => {
+    navigate(menu.contains(event.target) && !nav.classList.contains("visible"));
+  });
+  // Each page keeps its own keyboard scope and shortcut modifiers.
+  return function handleEscape(event) {
+    if (event.key !== "Escape" || panel.open) return;
+    const full = $("full");
+    if (full?.getAttribute("aria-expanded") === "true") full.click();
+    navigate(false);
+  };
+}
+
+export function toggleFullScreen() {
+  const button = $("full");
+  const expanded = document.body.classList.toggle("expanded");
+  button.setAttribute("aria-expanded",expanded);
+  label(button,expanded ? "Exit full screen" : "Full screen");
+  setIcon(button,expanded ? "cross" : "expand");
 }
 
 export async function copy(button,value) {
@@ -42,74 +65,3 @@ export async function copy(button,value) {
     button.title = "Selected for copying";
   }
 }
-
-function field(title,value) {
-  const button = el("button",undefined,"copy");
-  button.append(el("code",value),icon("copy"));
-  button.title = "Copy " + title;
-  button.setAttribute("aria-label",button.title);
-  button.onclick = () => copy(button,value);
-  content.append(el("small",title),button);
-}
-
-export function details({code,level,octant,parent},xyz,position,flight) {
-  show("Address & Morton path");
-  if (flight) {
-    const utc = t => new Date(t).toISOString().replace("T"," ").replace("Z"," UTC");
-    content.append(el("h3","ISS · NORAD 25544"),
-      el("p",flight.source + " at " + utc(flight.ms)),
-      el("small",flight.provider + " · Orbital elements dated " + utc(flight.epoch) + ". The address tracks the estimated centre of the station. Cell size does not indicate tracking accuracy."));
-  }
-  content.append(el("p","Level " + level + " · " + length(parent.size/2) + " per side"));
-  field("Canonical UGLID",code.id);
-  field("128-bit wire ID and row key · Hex",code.hex);
-  if (flight?.cells.length) {
-    const ids = flight.cells.map(p => fromECEF(...p,level).id).sort();
-    const list = el("details");
-    list.append(el("summary",ids.length + " occupied " + (ids.length===1?"cell":"cells")),
-      el("small","These cells touch the surface of NASA’s historical ISS model. The station orientation is illustrative."),
-      el("pre",ids.join("\n")));
-    content.append(list);
-  }
-  content.append(el("h3","Child " + octant + " of eight"),
-    el("p","Each digit adds the X, Y and Z bits in order. A zero selects the lower half and a one selects the upper half."));
-  const table = el("table");
-  const row = table.insertRow();
-  for (const text of ["Level","X","Y","Z","Child"]) row.append(el("th",text));
-  // Lead with the selected split in long paths.
-  for (let n=level; n>0; n--) {
-    const digit = code.path[n-1];
-    const bits = Number(digit).toString(2).padStart(3,"0");
-    const parts = ["L"+n,...bits,digit];
-    const line = table.insertRow();
-    for (const text of parts) line.append(el("td",text));
-  }
-  content.append(el("h3","Point and cell"),el("p","WGS 84 · " + position.lat.toFixed(9) +
-    "°, " + position.lon.toFixed(9) + "° · " + Number(position.h.toFixed(6)) + " m"));
-  field("ECEF coordinates · X, Y, Z in metres",xyz.join(", "));
-  field("Grid indices · i, j, k",[code.i,code.j,code.k].join(", "));
-  field("Parent cell",parent.id);
-  content.append(el("h3","Morton digits"),table);
-}
-
-$("close").onclick = () => panel.close();
-panel.onclick = event => { if (event.target === panel) panel.close() };
-$("sources").onclick = () => {
-  show("Imagery & credits");
-  content.append($("credits").content.cloneNode(true));
-};
-
-const menu = document.querySelector(".menu");
-function nav(open) {
-  $("nav").classList.toggle("visible",open);
-  menu.setAttribute("aria-expanded",open);
-}
-document.addEventListener("click",event => {
-  nav(menu.contains(event.target) && !$("nav").classList.contains("visible"));
-});
-document.addEventListener("keydown",event => {
-  if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
-    document.querySelector('.tools button[aria-expanded="true"]')?.click();
-    nav(false);
-  }
-});

@@ -5,8 +5,11 @@ main { --edge:max(4.5%,50% - 720px); --pad:clamp(22px,4svh,48px); --tools:max(38
 main::before { position:absolute; inset:0; content:""; z-index:-1; pointer-events:none; background:linear-gradient(180deg,#010c1fc7,transparent 24%,transparent 72%,#000c20ed),radial-gradient(ellipse at top left,#000f22a8,transparent 43%) }
 .heading,.destinations { position:absolute; top:var(--pad) }
 .heading { left:var(--edge); pointer-events:none; text-shadow:0 1px 5px #07142775 }
-.eyebrow { font-size:12px; color:#9deaff; letter-spacing:.12em; gap:10px }
-.eyebrow::before { background:#57cbff; width:26px }
+.eyebrow {
+  display:flex; align-items:center; gap:10px;
+  font:600 12px var(--mono); color:#9deaff; letter-spacing:.12em; text-transform:uppercase;
+}
+.eyebrow::before { content:""; background:var(--sky); width:26px; height:2px }
 h1 { display:flex; gap:12px; align-items:center; font-weight:620; font-size:clamp(28px,2.8vw,47px); line-height:1.13; letter-spacing:-.045em; margin:5px 0 }
 #fact { font-size:14px; color:#f1f7ff }
 #sources { color:#ddf1ff; pointer-events:auto; display:grid; place-items:center; width:28px; height:32px }

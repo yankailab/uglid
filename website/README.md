@@ -95,7 +95,9 @@ The portal self-hosts [Geist Sans](https://www.npmjs.com/package/geist/v/1.10.0)
 | [Aircraft MRO](mro.html) | [mro/main.js](js/mro/main.js) | [mro.css](css/mro.css) |
 | [Landscape](landscape.html) | [landscape.js](js/landscape.js) | [landscape.css](css/landscape.css) |
 
-All pages use [site.css](css/site.css) for the shared theme. The three explorers share [explorers.css](css/explorers.css). The [js/](js/) directory contains the application modules, with third-party libraries and their licenses in [js/vendor/](js/vendor/). The [assets/](assets/) directory holds fonts, images and the ISS model. Automated tests live in [tests/](tests/).
+All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for both the homepage journey and MRO. The [Earth controls](js/globe.js) and [ISS controls](js/hero.js) run inside [the globe explorer](js/explorer.js).
+
+The [assets](assets/) directory holds the font, imagery, ISS model and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules and the terrain worker.
 
 ## Build and test
 

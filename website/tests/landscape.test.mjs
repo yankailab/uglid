@@ -4,8 +4,24 @@ import { readFile } from "node:fs/promises";
 import { places } from "../js/landscape/places.js";
 import { decodeTerrain, terrainPatch } from "../js/landscape/terrain.js";
 import { makeMesh, localFrame } from "../js/landscape/mesh.js";
+import { landmarkCells } from "../js/landscape/render.js";
 import { voxelize } from "../js/landscape/voxel.js";
 import { fromECEF, wgs84ToECEF, cellSize } from "../js/uglid.js";
+
+test("Only full landmark grids are reused, by geometry and level",()=>{
+  const mesh=new Float64Array([1,1,1, 31,1,1, 1,31,1]);
+  const full=landmarkCells(mesh,23);
+  assert.deepEqual(full,voxelize(mesh,23));
+  assert.deepEqual(landmarkCells(mesh,24),voxelize(mesh,24));
+  assert.notEqual(landmarkCells(mesh.slice(),23),full);
+  for (const center of [[8,8,8],[24,8,8]]) {
+    const area={center,radius:1};
+    const nearby=landmarkCells(mesh,23,area);
+    assert.deepEqual(nearby,voxelize(mesh,23,area));
+    assert.notEqual(landmarkCells(mesh,23,area),nearby);
+  }
+  assert.equal(landmarkCells(mesh,23),full);
+});
 
 test("Elevation grids match the landmark datums and blend into the globe", async()=>{
   for (const site of places) {

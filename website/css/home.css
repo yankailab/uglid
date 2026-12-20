@@ -1,26 +1,3 @@
-/* A full-width stage with a fixed area for the changing titles. */
-#iss { position:absolute; top:0; left:0 }
-#globe {
-  background:radial-gradient(ellipse at 50% 46%,#09326377,transparent 56%),var(--space);
-}
-.chapter :is(h1,h2) { font-size:clamp(39px,3.6vw,49px); font-weight:650; letter-spacing:-.055em; line-height:1.06; margin:0 0 12px; text-wrap:balance }
-.chapter :is(h1,h2) span { color:var(--sky); letter-spacing:-.04em }
-.hero-heading p { font:500 clamp(17px,1.4vw,20px)/1.4 var(--font); text-wrap:balance }
-/* The canvas fills the hero. Equal rows keep the copy at its midpoint. */
-#hero {
-  --clearance:max(24px,3.3svh,env(safe-area-inset-bottom));
-  display:grid; grid-template-rows:1fr auto 1fr; flex:1; min-height:400px; position:relative;
-}
-.hero-heading { grid-row:2; text-align:left; margin:0 auto; z-index:1; pointer-events:none }
-.hero-heading > * {
-  max-width:clamp(322px,29vw,398px);
-}
-#hero-scene { position:absolute; inset:0; overflow:hidden; user-select:none }
-#hero-planet,#hero-overlay { position:absolute; inset:0; width:100%; height:100% }
-#hero-framing { position:absolute; inset:12px 2.5% calc(var(--clearance) + 58px); pointer-events:none }
-
-#hero-level { color:var(--sky) }
-
 /* Specifications and illustrated guide */
 .specs { padding: 80px 0; border-top: 1px solid var(--line) }
 .docs { margin-top: 40px; display: grid; grid-template-columns: repeat(3,1fr); gap: 22px }
@@ -44,42 +21,9 @@
   .docs p { font-size:15px }
   .lesson { grid-template-columns:1fr; gap:28px }
 }
-@media(max-height:820px), (max-width:940px) {
-  .chapter :is(h1,h2) { font-size:clamp(37px,3.36vw,46px); margin:0 0 8px }
-  .hero-heading p { font-size:17px }
-}
 @media(max-width:800px) {
-  .docs { grid-template-columns:1fr }
+  .docs { grid-template-columns:1fr; margin-top:24px }
   .specs,.lesson { padding: 54px 0 }
-  .docs { margin-top:24px }
   .doc-top { margin-bottom:20px }
   .docs p { margin: 9px 0 }
-}
-@media(max-width:1040px) and (orientation:portrait), (max-width:550px), (max-width:730px) and (min-height:641px) {
-  .chapter :is(h1,h2) { font-size:clamp(19px,6.2vw,38px); margin:0 0 5px }
-  .hero-heading p { font-size:14px; text-wrap:balance; line-height:1.4 }
-}
-@media(max-width:550px) and (max-height:760px) {
-  .hero-heading p { font-size:13px; margin-top:4px }
-}
-@media(min-width:551px) and (max-height:640px) and (orientation:landscape) {
-  .hero-heading p { margin-top:4px; font-size:13px; line-height:1.25 }
-  .chapter :is(h1,h2) { font-size:clamp(16px,2.85vw,20px); margin:0 }
-}
-@media (orientation:landscape) {
-  .hero-heading > * { max-width:min(26vw,370px) }
-  .hero-heading :is(h1,h2) { font-size:min(3.5vw,49px) }
-  .hero-heading p { font-size:min(1.55vw,20px) }
-  #hero-framing { margin-block:auto; top:calc(var(--clearance) + 58px); max-height:41vw }
-}
-@media(max-width:800px) and (orientation:portrait) {
-  .hero-heading :is(h1,h2) { font-size:clamp(27px,7.7vw,39px); line-height:1.09; margin-bottom:10px }
-  .hero-heading p { font-size:clamp(14px,3.8vw,17px) }
-}
-@media(max-height:640px) and (orientation:landscape) {
-  .hero-heading > * { max-width:clamp(156px,27vw,285px) }
-  .hero-heading :is(h1,h2) { font-size:clamp(18px,3.5vw,29px); margin-bottom:4px }
-  .hero-heading p { font-size:clamp(12px,1.7vw,14px) }
-  #hero { --clearance:8px; min-height:250px }
-  #hero-framing { top:54px; bottom:54px }
 }

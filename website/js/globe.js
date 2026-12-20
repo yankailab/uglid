@@ -1,6 +1,7 @@
 import { createWorld } from "./earth.js";
 import { wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
-import { length, setIcon, splitAt } from "./view.js";
+import { length, splitAt } from "./view.js";
+import { setIcon } from "./ui.js";
 import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
 
 const rad = Math.PI / 180;
@@ -12,9 +13,9 @@ const byId = id => document.getElementById(id);
 // Downtown Seattle is a surface point inside UGLID1-L5-16667.
 export const defaultPoint = {lat:47.6062,lon:-122.3321,h:0};
 const guideXYZ = [6378137.25,6.5,5.75];
-function coordinates({lat,lon},digits=5) {
-  return Math.abs(lat).toFixed(digits) + "° " + (lat<0 ? "S" : "N") + "  ·  " +
-    Math.abs(lon).toFixed(digits) + "° " + (lon<0 ? "W" : "E");
+function coordinates({lat,lon}) {
+  return Math.abs(lat).toFixed(6) + "° " + (lat<0 ? "S" : "N") + "  ·  " +
+    Math.abs(lon).toFixed(6) + "° " + (lon<0 ? "W" : "E");
 }
 
 export function createGlobe(showDetails,updateMotion) {
@@ -152,7 +153,7 @@ export function createGlobe(showDetails,updateMotion) {
   function readout() {
     const {level,code,parent} = split;
     byId("fact").textContent = (touch?"Tap":"Click")+" to select · Drag to "+(level>=panLevel?"pan":"rotate");
-    byId("selected").querySelector("span").textContent = coordinates(position,6);
+    byId("selected").querySelector("span").textContent = coordinates(position);
     byId("finer").disabled = level===40;
     byId("coarser").disabled = level===1;
     slider.style.setProperty("--progress",100*(level-1)/39+"%");
@@ -241,7 +242,6 @@ export function createGlobe(showDetails,updateMotion) {
     const nearest = Math.round(angle / (Math.PI/2)) * Math.PI/2;
     lon = nearest + (angle<nearest ? -32 : 32)*rad;
     lat = (position.lat < 0 ? -25 : 25)*rad;
-    dirty = true;
   }
   function choose(point,xy) {
     setAuto(false);
@@ -385,7 +385,6 @@ export function createGlobe(showDetails,updateMotion) {
     const distance = Math.min(frame.w,frame.h)*.4;
     lon = drag.lon - dx/distance;
     lat = clamp(drag.lat + dy/distance,-1.56,1.56);
-    dirty = true;
   };
   function release(event) {
     if (fingers.size===2 && pinch?.pending) movePinch();
@@ -454,7 +453,6 @@ export function createGlobe(showDetails,updateMotion) {
     if (playing) play(false);
     setAuto(false);
     setPan(null);
-    dirty = true;
   }
   function toggleMotion() {
     if (playing) play(false);
