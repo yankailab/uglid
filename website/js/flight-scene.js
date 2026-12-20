@@ -292,8 +292,8 @@ export function createFlightScene(canvas) {
   });
 
   function draw(screen,state) {
-    const {ctx,w,h,frame} = screen;
-    const {depth,angles,orbit,ms,xyz,velocity} = state;
+    const {ctx,w,h,frame,insetTop=16} = screen;
+    const {depth,angles,orbit,ms,xyz,velocity,showCells=true} = state;
     const position = new V(...xyz);
     const attitude = stationAttitude(xyz,velocity);
     const view = frameOrbit(screen,position,depth,angles);
@@ -303,12 +303,11 @@ export function createFlightScene(canvas) {
       [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
     const display = stationDisplay(view,position,attitude,half ?? new V(30,54.5,35),depth);
     const span = 109*display.factor*scale;
-    const reserve = depth>=7.25 && !screen.phone ? 37 : 0;
-    const icon = frameStation(view,display,span,reserve);
+    const icon = frameStation(view,display,span,0);
     const pin = project(view,position);
     const short = Math.min(frame.w,frame.h);
     const r = clamp(short*.125,28,68);
-    const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:r+16,r,alpha:1} : null;
+    const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:r+insetTop,r,alpha:1} : null;
 
     if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
       track = orbit.trajectory(ms);
@@ -358,7 +357,7 @@ export function createFlightScene(canvas) {
       ctx.clip("evenodd");
     }
     // The camera frame protects labels. Earth and its cells fill the canvas.
-    drawSurfaceGrid(ctx,{...view,frame:{x:w/2,y:h/2,w,h}});
+    if (showCells) drawSurfaceGrid(ctx,{...view,frame:{x:w/2,y:h/2,w,h}});
     const axes = rootAxes(center,right,up,scale);
     drawAxes(ctx,axes,pin,inset,frame);
     drawPath(ctx,view,points);
@@ -376,7 +375,7 @@ export function createFlightScene(canvas) {
       ctx.drawImage(shadow,icon.x-span,icon.y-span,span*2,span*2);
       ctx.drawImage(preview,icon.x-size/2,icon.y-size/2,size,size);
     }
-    drawCells(ctx,view,cells);
+    if (showCells) drawCells(ctx,view,cells);
     if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
       ctx.beginPath();
       ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);

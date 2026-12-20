@@ -10,10 +10,10 @@ const Y=vec(0,1,0);
 // On the suspended decks the LiDAR housing extends below the steelwork.
 // Reserve its own footprint instead of lowering the entire bounding box.
 function envelope(deck) {
-  deck.group.updateMatrixWorld(true);
+  const pivot=deck.group.getWorldPosition(vec());
   const boxes=(deck.bodies??[deck.group]).map(body=>{
     const bounds=new Box3().setFromObject(body,true);
-    const center=bounds.getCenter(vec()).sub(deck.group.position);
+    const center=bounds.getCenter(vec()).sub(pivot);
     const half=bounds.getSize(vec()).multiplyScalar(.5).addScalar(.015);
     return {center,half};
   });
@@ -58,8 +58,8 @@ function position(d,t,approach) {
 }
 
 export class Docking {
-  constructor(plane,docks,columns) {
-    const grid=this.control=this.display=new StandGrid(28);
+  constructor(plane,docks,columns,translation) {
+    const grid=this.control=this.display=new StandGrid(28,translation);
     this.decks=docks.units.map(envelope);
     this.aircraft=grid.aircraft(plane);
     this.fixed=new Map();
@@ -125,7 +125,7 @@ export class Docking {
   // A failed move leaves the last accepted snapshot and reservations intact.
   update(frame,level,previous=null) {
     const {control,aircraft,fixed,pending}=this;
-    const display=level===this.display.level?this.display:level===28?control:new StandGrid(level);
+    const display=level===this.display.level?this.display:level===28?control:new StandGrid(level,control.translation);
     const swept=new Set();
     pending.clear();
     for(const [i,u] of frame.units.entries()) {

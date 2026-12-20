@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
-  <meta name="description" content="Follow the ISS through UGLID, a 128-bit address system for 3D space. See its orbit and occupied cells, read the Draft 1.3 specifications and open the voxel explorer.">
+  <meta name="description" content="Explore UGLID, a 128-bit address system for 3D space. Follow the grid from Earth orbit to aircraft maintenance, read the Draft 1.3 specifications and try the interactive explorers.">
   <title>UGLID: Universal Geolocation ID</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/mark.svg">
   <link rel="preload" as="font" href="assets/fonts/geist-sans.woff2" type="font/woff2" crossorigin>
@@ -12,9 +12,12 @@
   <link rel="preload" as="image" href="assets/images/earth.jpg" crossorigin>
   <link rel="modulepreload" href="js/vendor/three/three.module.min.js">
   <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
+  <link rel="modulepreload" href="js/journey/main.js">
   <link rel="stylesheet" href="css/site.css">
   <link rel="stylesheet" href="css/home.css">
-  <script type="module" src="js/home.js"></script>
+  <link rel="stylesheet" href="css/journey.css">
+  <link rel="stylesheet" href="css/portal.css">
+  <script type="module" src="js/portal.js"></script>
 </head>
 <body>
   <a href="#specifications" class="skip">Skip to specifications</a>
@@ -38,21 +41,19 @@
         <h1><span>UGLID:</span> Universal Geolocation ID</h1>
         <p>A real-time 3D occupancy grid for vehicles in the quantum age.</p>
       </div>
-      <div id="hero-scene" role="region" aria-label="International Space Station orbit">
+      <div id="hero-scene" role="img" aria-label="A flyby of the ISS leads to an A350 departure and inspection at Hong Kong airport. Inside a hangar, a robot installs a corner bolt on a Boeing 787 engine panel.">
         <div id="hero-halo"></div>
         <canvas id="hero-planet" aria-hidden="true"></canvas>
-        <canvas id="hero-overlay" tabindex="0" role="application" aria-label="ISS tracking. Drag to rotate. Shift-drag, right-drag or move two fingers to pan. Scroll, pinch or press plus and minus to zoom. Home resets the view. Enter opens the current ISS address."></canvas>
-        <button id="iss-label" hidden title="Inspect this ISS address and its occupied cells"><strong>ISS</strong> <code></code></button>
-        <div class="tools" id="hero-tools" aria-label="ISS view controls" role="group">
-          <button id="hero-in" title="Zoom in" aria-label="Zoom in"><svg><use href="assets/images/icons.svg#plus"/></svg></button>
-          <button id="hero-out" title="Zoom out" aria-label="Zoom out"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
-          <span id="hero-level"></span><span id="hero-size"></span>
-          <button id="hero-reset" title="Reset camera (Home)" aria-label="Reset camera"><svg aria-hidden="true"><use href="assets/images/icons.svg#reset-view"/></svg></button>
-          <button id="hero-full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
-        </div>
-        <noscript>Enable JavaScript to follow the International Space Station.</noscript>
+        <canvas id="hero-overlay" aria-hidden="true"></canvas>
+        <div class="shade"></div>
+        <div id="loading" role="status" hidden>Preparing the airport…</div>
       </div>
       <div id="hero-framing" aria-hidden="true"></div>
+      <div class="telemetry wrap" aria-live="off">
+        <div class="scale"><span id="hero-level">L6</span><span id="hero-size">2,097,152 m/side</span></div>
+        <div id="focus-cell"><strong>Focus cell</strong><span id="subject"></span><code></code></div>
+      </div>
+      <a id="credits" href="assets/journey/README.md" aria-label="Imagery and model credits">NASA · CelesTrak</a>
     </main>
   </div>
 
@@ -90,6 +91,28 @@
     </div>
     <a href="explorer.html#guide-example" aria-label="Try the guide example in the globe explorer"><img loading="lazy" src="guide/uglid-overview.svg" alt="Following children 3, 2 and 5 from an 8 m cube to a 1 m voxel."></a>
   </section>
+  <section class="wrap explorers" id="explorers" aria-labelledby="explorer-heading">
+    <div class="eyebrow">Interactive scenes</div>
+    <h2 id="explorer-heading">Explorers</h2>
+    <div class="previews">
+      <a href="globe.html">
+        <img loading="lazy" src="assets/images/explorer-globe.webp" width="960" height="576" alt="">
+        <h3>Globe <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></h3>
+        <p>Track the ISS and inspect the cells it occupies as it orbits Earth.</p>
+      </a>
+      <a href="mro.html">
+        <img loading="lazy" src="assets/images/explorer-mro.webp" width="960" height="576" alt="">
+        <h3>Aircraft MRO <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></h3>
+        <p>Move between the A350 stand and the 787 hangar to see how robots avoid collisions.</p>
+      </a>
+      <a href="landscape.html">
+        <img loading="lazy" src="assets/images/explorer-landscape.webp" width="960" height="576" alt="">
+        <h3>Landscape <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></h3>
+        <p>Explore landmarks from the Eiffel Tower to Mount Fuji, one cell at a time.</p>
+      </a>
+    </div>
+  </section>
+
   <footer><div class="wrap">
     <a class="brand" href="./"><img src="assets/images/mark.svg" width="28" height="28" alt="">UGLID</a>
     <button id="sources">Imagery &amp; credits</button>
@@ -103,13 +126,15 @@
       <div id="content"></div>
     </div>
   </dialog>
-  <template id="credits">
+  <template id="imagery">
     <h3>International Space Station</h3>
     <p>The globe estimates the station’s position using <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak orbital elements</a> and <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (<a href="js/vendor/satellite/LICENSE">MIT license</a>). The dashed arc shows the past half orbit. The solid arc predicts the next half. The Earth rotates between samples.</p>
     <p>Estimates can drift, especially after manoeuvres. A saved orbit older than 72 hours is shown as a replay. The UGLID represents the station centre. Blue cells intersect the surface of an optimized <a href="https://science.nasa.gov/resource/international-space-station-3d-model/">NASA / VTAD model</a> in an illustrative flight attitude. The model depicts an earlier configuration. Cell size does not indicate position accuracy.</p>
     <p>At a distance, the station is enlarged within its occupied cell. The model uses <a href="js/vendor/iss/meshoptimizer-LICENSE.txt">meshoptimizer</a>. This visualization is intended for exploration only.</p>
     <h3>Earth</h3>
-    <p>The <a href="js/vendor/three/LICENSE">Three.js</a> globe shows the WGS 84 ellipsoid. The red X, green Y and blue Z axes meet at Earth’s centre. The surface grid adapts to the zoom level. From L8, the small globe keeps the full orbit in view.</p>
+    <p>The <a href="js/vendor/three/LICENSE">Three.js</a> globe shows the WGS 84 ellipsoid. The red X, green Y and blue Z axes meet at Earth’s centre. The surface grid adapts to the zoom level. The <a href="globe.html">ISS globe</a> lets you follow the station at your own pace.</p>
+    <h3>Hong Kong airport</h3>
+    <p>The airport, inspection flights and repairs are simulated. Regional imagery and elevations come from EOX and Mapzen. See the <a href="assets/journey/README.md">imagery and model credits</a>.</p>
     <h3>Globe and typography</h3>
     <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/fonts/Geist-OFL.txt">Geist Sans license</a>.</p>
   </template>

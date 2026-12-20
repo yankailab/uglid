@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
   <meta name="description" content="Follow the International Space Station on the UGLID globe. Explore its orbit, occupied cells and 128-bit address at different zoom levels.">
-  <title>ISS Globe · UGLID</title>
+  <title>Globe explorer · UGLID</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/mark.svg">
   <link rel="preload" as="font" href="assets/fonts/geist-sans.woff2" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="assets/images/lights.jpg" crossorigin>
@@ -14,13 +14,12 @@
   <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
   <link rel="stylesheet" href="css/site.css">
   <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/explorers.css">
+  <link rel="stylesheet" href="css/globe.css">
   <script type="module" src="js/home.js"></script>
 </head>
 <body>
   <a href="#hero-overlay" class="skip">Skip to the interactive globe</a>
-  <div class="universe" id="globe">
-    <span id="iss" aria-hidden="true"></span>
-    <canvas id="hero-stars" aria-hidden="true"></canvas>
     <header>
       <div class="wrap header-row">
         <a class="brand" href="./" aria-label="UGLID home"><img src="assets/images/mark.svg" width="42" height="42" alt="">UGLID <span>Universal Geolocation ID</span></a>
@@ -33,35 +32,50 @@
         </nav>
       </div>
     </header>
-    <main id="hero">
-      <div class="hero-heading wrap">
-        <h1><span>UGLID:</span> Universal Geolocation ID</h1>
-        <p>A real-time 3D occupancy grid for vehicles in the quantum age.</p>
-      </div>
-      <div id="hero-scene" role="region" aria-label="International Space Station orbit">
-        <div id="hero-halo"></div>
-        <canvas id="hero-planet" aria-hidden="true"></canvas>
-        <canvas id="hero-overlay" tabindex="0" role="application" aria-label="ISS tracking. Drag to rotate. Shift-drag, right-drag or move two fingers to pan. Scroll, pinch or press plus and minus to zoom. Home resets the view. Enter opens the current ISS address."></canvas>
-        <button id="iss-label" hidden title="Inspect this ISS address and its occupied cells"><strong>ISS</strong> <code></code></button>
-        <div class="tools" id="hero-tools" aria-label="ISS view controls" role="group">
-          <button id="hero-in" title="Zoom in" aria-label="Zoom in"><svg><use href="assets/images/icons.svg#plus"/></svg></button>
-          <button id="hero-out" title="Zoom out" aria-label="Zoom out"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
-          <span id="hero-level"></span><span id="hero-size"></span>
-          <button id="hero-reset" title="Reset camera (Home)" aria-label="Reset camera"><svg aria-hidden="true"><use href="assets/images/icons.svg#reset-view"/></svg></button>
-          <button id="hero-full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
-        </div>
-        <noscript>Enable JavaScript to follow the International Space Station.</noscript>
-      </div>
-      <div id="hero-framing" aria-hidden="true"></div>
-    </main>
-  </div>
-
-  <footer><div class="wrap">
-    <a class="brand" href="./"><img src="assets/images/mark.svg" width="28" height="28" alt="">UGLID</a>
-    <button id="sources">Imagery &amp; credits</button>
-    <a class="read" href="explorer.html">Voxel explorer <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></a>
-    <a href="https://github.com/yankailab/uglid">GitHub <svg><use href="assets/images/icons.svg#out"/></svg></a>
-  </div></footer>
+  <main id="globe" aria-label="Globe explorer">
+    <div id="hero-scene" role="region" aria-label="International Space Station orbit">
+      <canvas id="hero-stars" aria-hidden="true"></canvas>
+      <div id="hero-halo"></div>
+      <canvas id="hero-planet" aria-hidden="true"></canvas>
+      <canvas id="hero-overlay" tabindex="0" role="application" aria-label="Drag to rotate. Shift-drag, right-drag or use two fingers to pan. Scroll, pinch or press plus and minus to zoom. Space pauses. Home resets the view. Enter opens the ISS address."></canvas>
+      <button id="iss-label" hidden title="Inspect the station’s address and occupied cells"><strong>ISS</strong></button>
+    </div>
+    <div id="hero-framing" aria-hidden="true"></div>
+    <div class="heading">
+      <div class="eyebrow">Low Earth orbit</div>
+      <h1>ISS globe<button id="sources" aria-label="Controls and sources" title="Controls and sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></h1>
+      <p id="fact">International Space Station</p>
+    </div>
+    <div class="destinations" role="group" aria-label="Choose a view">
+      <button data-site="earth" title="View the whole Earth" aria-pressed="true">
+        <svg viewBox="0 0 40 30"><circle cx="20" cy="15" r="12.5"/><ellipse cx="20" cy="15" rx="6" ry="12.5"/><path d="M7.5 15h25M10 8q10 4 20 0M10 22q10-4 20 0"/></svg>
+        Earth
+      </button>
+      <button data-site="iss" title="Follow the International Space Station" aria-pressed="false">
+        <svg viewBox="0 0 40 30"><g transform="rotate(-24 20 15)"><path d="M3 13V8h11v14H3v-9Zm23 0V8h11v14H26v-9ZM3 15h11m12 0h11M8.5 8v14m23-14v14M14 15h3m6 0h3M17 9h6v12h-6zm3-4v4m0 12v4M17 5h6m-6 20h6"/></g></svg>
+        ISS
+      </button>
+    </div>
+    <div class="readout">
+      <button id="selected" title="Focus on the International Space Station"><i></i><span>ISS position</span><svg><use href="assets/images/icons.svg#target"/></svg></button>
+      <button id="address" title="Inspect and copy the station’s UGLID"><code></code><svg><use href="assets/images/icons.svg#forward"/></svg></button>
+    </div>
+    <div class="tools" id="controls" role="group" aria-label="Orbit and cell controls">
+      <button id="orbit" title="Pause orbit" aria-label="Pause orbit" aria-pressed="true"><svg><use href="assets/images/icons.svg#pause"/></svg></button>
+      <span class="divider"></span>
+      <button id="finer" title="Zoom in to finer cells (+)" aria-label="Zoom in to finer cells"><svg><use href="assets/images/icons.svg#plus"/></svg></button>
+      <button id="coarser" title="Zoom out to coarser cells (−)" aria-label="Zoom out to coarser cells"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
+      <span id="resolution"><strong>L6</strong><span>2,097,152 m/side</span></span>
+      <span class="divider"></span>
+      <button id="layers" title="Hide all cells" aria-label="Hide all cells" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
+      <button id="reset" title="Reset camera (Home)" aria-label="Reset camera"><svg><use href="assets/images/icons.svg#reset-view"/></svg></button>
+      <button id="full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
+    </div>
+    <div class="stats">
+      <strong id="altitude"></strong><span id="speed"></span>
+    </div>
+    <noscript>Enable JavaScript to follow the International Space Station.</noscript>
+  </main>
 
   <dialog id="panel" aria-labelledby="panel-title">
     <div class="sheet">
@@ -70,6 +84,9 @@
     </div>
   </dialog>
   <template id="credits">
+    <h3>Explore the orbit</h3>
+    <p>Choose Earth for an overview or ISS to follow the station up close. Drag to rotate, scroll or pinch to zoom, and use Shift-drag, right-drag or two fingers to pan. On a keyboard, the arrow keys rotate, Space pauses and Home resets the camera.</p>
+    <p>Use + and − to move through levels L5 to L23. The layers button shows or hides the occupancy cells. Open the station’s address to inspect its occupied cells and copy the UGLID. Pausing freezes the orbit and Earth’s rotation. Resuming returns to the current estimate or replay.</p>
     <h3>International Space Station</h3>
     <p>The globe estimates the station’s position using <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak orbital elements</a> and <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (<a href="js/vendor/satellite/LICENSE">MIT license</a>). The dashed arc shows the past half orbit. The solid arc predicts the next half. The Earth rotates between samples.</p>
     <p>Estimates can drift, especially after manoeuvres. A saved orbit older than 72 hours is shown as a replay. The UGLID represents the station centre. Blue cells intersect the surface of an optimized <a href="https://science.nasa.gov/resource/international-space-station-3d-model/">NASA / VTAD model</a> in an illustrative flight attitude. The model depicts an earlier configuration. Cell size does not indicate position accuracy.</p>

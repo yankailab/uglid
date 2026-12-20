@@ -1,0 +1,46 @@
+#fleet {
+  position:static; display:flex; gap:8px; align-items:center; pointer-events:auto;
+  color:#ecf6ff; text-shadow:0 1px 4px #031020; font-size:14px; line-height:1.6;
+}
+#fleet span { font-size:inherit; font-weight:500; letter-spacing:0 }
+#fleet svg { display:block }
+#fleet:hover { color:var(--sky) }
+#selected { color:white }
+#selected b { line-height:1.25 }
+#telemetry { max-width:none }
+#replay { background:#061426ea }
+.destinations { z-index:1 }
+#labels { z-index:0 }
+#labels .tag { touch-action:manipulation }
+@media(max-width:1220px) {
+  #telemetry,#replay { bottom:calc(var(--tools) + 58px) }
+  #advisory { bottom:calc(var(--tools) + 116px) }
+}
+@media(max-width:900px) {
+  #fleet { font-size:12px }
+}
+@media(max-width:680px) {
+  #fleet { position:absolute; top:17px; right:0; font-size:11px; gap:6px; white-space:nowrap }
+  .heading { right:var(--edge) }
+  #fleet svg { width:13px }
+  #replay { bottom:calc(var(--tools) + 60px); width:36px; height:36px; font-size:0; gap:0; justify-content:center }
+  #replay svg { display:block; flex:none }
+  #advisory { bottom:calc(var(--tools) + 108px) }
+  #address { font-size:clamp(9px,2.65vw,11px) }
+}
+@media(max-width:385px) {
+  #fleet { font-size:10px }
+  #fleet svg { display:none }
+  #site .destinations button { padding-inline:8px }
+}
+@media(max-height:530px) and (orientation:landscape) {
+  #fleet { position:static; display:flex; font-size:11px }
+  #fleet svg { display:none }
+  #telemetry { bottom:calc(var(--tools) + 45px) }
+  #address { display:flex }
+  #selected span { font-size:11px }
+  #selected { gap:5px }
+  #replay { bottom:calc(var(--tools) + 45px) }
+  #advisory { bottom:calc(var(--tools) + 85px) }
+  #advisory span { display:none }
+}

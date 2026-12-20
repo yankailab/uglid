@@ -6,7 +6,7 @@ const elevation = .174;
 const overhead = Math.PI/2 - 1e-4;
 
 // Orbit a point on the stand, with a responsive home view and a plan view.
-export function controlCamera(camera,canvas,onPick) {
+export function controlCamera(camera,canvas,onPick,eastward=0) {
   const target = new T.Vector3(0,5,0), center = target.clone();
   const axis = new T.Vector3();
   let yaw = bearing, pitch = elevation, distance = 91;
@@ -30,17 +30,21 @@ export function controlCamera(camera,canvas,onPick) {
     pitch = overhead;
     framing = "top";
   }
+  // A combined maintenance site spans more than one aircraft width.
+  function maxRange() {
+    return eastward ? Math.max(400,300/camera.aspect) : Math.max(200,143/camera.aspect);
+  }
   function focus(point,metres = 22,tracker = null,view = null) {
     if(view) { yaw=view.yaw; pitch=view.pitch; }
     autoAngle=false;
     follow=tracker;
     target.copy(point);
-    distance = clamp(metres,6,200);
+    distance = clamp(metres,6,eastward?maxRange():200);
     framing = null;
   }
   function zoom(factor) {
     framing = null;
-    distance = clamp(distance*factor,6,Math.max(200,143/camera.aspect));
+    distance = clamp(distance*factor,6,maxRange());
   }
 
   function update(dt) {
@@ -76,8 +80,13 @@ export function controlCamera(camera,canvas,onPick) {
     follow=null;
     const metres = 2*range*Math.tan(camera.fov*Math.PI/360)/canvas.clientHeight;
     target.addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld,0),-dx*metres);
-    target.addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld,1),dy*metres);
-    target.clampScalar(-55,55);
+    // A long apron needs travel across the ground as well as lateral
+    // movement. At inspection range, retain precise vertical adjustment.
+    if (eastward && range>40) {
+      target.addScaledVector(axis.set(-axis.z,0,axis.x),-dy*metres);
+    } else target.addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld,1),dy*metres);
+    target.x=clamp(target.x,-55,55+eastward);
+    target.z=clamp(target.z,-55,55);
     target.y = clamp(target.y,0,30);
   }
 
@@ -126,5 +135,5 @@ export function controlCamera(camera,canvas,onPick) {
   for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
     canvas.addEventListener(type,release);
   }
-  return {update,reset,focus,zoom,top};
+  return {update,reset,focus,zoom,top,center,target};
 }
