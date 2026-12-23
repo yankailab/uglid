@@ -16,9 +16,10 @@ after(() => rmSync(root,{recursive:true,force:true}));
 
 const pages = ["index.html","globe.html","landscape.html","mro.html"];
 
-test("Fresh and incremental builds exclude retired pages, scripts, styles and logos",()=>{
+test("Fresh and incremental builds exclude retired pages, scripts, styles, fonts and logos",()=>{
   const retired=[
     "airport.html","hangar.html","explorer.html","hero.html",
+    "assets/fonts/geist-sans.woff2","assets/fonts/Geist-OFL.txt",
     "js/airport.js","js/hangar.js","js/hero.js","js/home.js","css/airport.css","css/portal.css","css/explorer.css",
     "assets/images/mark.svg","assets/logo/UGLID-logo-white.png","assets/logo/favicon.png",
     "assets/logo/stacked/UGLID-stacked-black.svg","assets/logo/favicon-sizes/favicon-192x192.png",
@@ -34,6 +35,20 @@ test("Fresh and incremental builds exclude retired pages, scripts, styles and lo
   assert.ok(!existsSync(join(site,"assets/logo/stacked")));
   rmSync(join(site,"js/local.js"));
   for(const file of retired) assert.ok(!existsSync(join(site,file)),file);
+});
+
+test("Pages share a local Google Sans Flex font and standalone diagrams embed it",()=>{
+  const font="assets/fonts/google-sans-flex.woff2";
+  assert.equal(readFileSync(join(site,font)).toString("ascii",0,4),"wOF2");
+  assert.ok(read("css/site.css").includes("../"+font));
+  for (const page of pages) {
+    assert.ok(read(page).includes('as="font" href="'+font+'"'),page);
+  }
+  for (const diagram of ["assets/images/voxel-path.svg","guide/uglid-overview.svg"]) {
+    const svg=read(diagram);
+    assert.match(svg,/font-family:\s*"Google Sans Flex"/);
+    assert.match(svg,/data:font\/woff2;base64,d09GM/);
+  }
 });
 
 test("Shared brand, browser icons and PNG fallbacks are available on every page",()=>{

@@ -1,4 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
+import { canvasFont } from "../ui.js";
 import { drawLogo } from "../branding.js";
 
 // Local axes are those of the parked aircraft. Each wall is built facing
@@ -114,7 +115,7 @@ function floorMap() {
   c.fillStyle=dark; c.fillRect(-3.6,-2.45,7.2,4.9);
   c.fillStyle=c.strokeStyle=gold; c.setLineDash([]); c.lineWidth=.13;
   c.strokeRect(-3.36,-2.2,6.72,4.4);
-  c.font="bold 4.4px sans-serif"; c.textAlign="center"; c.fillText("02",0,1.55);
+  c.font=canvasFont(4.4); c.textAlign="center"; c.fillText("02",0,1.55);
   c.restore();
   for(const sign of signs) {
     pool(sign*53,0,6,64,"#0c213097");
@@ -134,7 +135,7 @@ function signMap(side) {
     c.fillStyle="#1e4e68"; c.fillRect(0,0,768,192);
     c.fillStyle="#078cbe"; c.fillRect(0,0,22,192);
     c.fillStyle="#fff"; c.textAlign="center";
-    c.font="bold 131px Geist Sans, sans-serif"; c.save();
+    c.font=canvasFont(131); c.save();
     c.translate(390,0); c.scale(2.3,1);
     c.fillText("02",0,143); c.restore();
     return texture(c);
@@ -143,8 +144,8 @@ function signMap(side) {
   c.fillStyle="#008bc8"; c.fillRect(547,0,221,192);
   drawLogo(c,"white",27,0,493);
   c.fillStyle="#fff"; c.textAlign="center";
-  c.font="600 33px Geist Sans, sans-serif"; c.fillText("M A I N T E N A N C E",273.5,165);
-  c.font="bold 143px Geist Sans, sans-serif"; c.fillText("02",657,147);
+  c.font=canvasFont(33,600); c.fillText("M A I N T E N A N C E",273.5,165);
+  c.font=canvasFont(143); c.fillText("02",657,147);
   return texture(c);
 }
 

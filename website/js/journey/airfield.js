@@ -1,6 +1,7 @@
 // Chek Lap Kok, stylized in metres. Local -Z looks down 07R. The three
 // runways, western maintenance apron and passenger piers share one datum.
 import * as T from "../vendor/three/three.module.min.js";
+import { canvasFont } from "../ui.js";
 import { mount } from "../airport/machines.js";
 
 const pi=Math.PI;
@@ -191,7 +192,7 @@ function runway(group,random) {
     c.save();
     c.scale(1,1.86);
     c.fillStyle=pale;
-    c.font="bold 12px sans-serif"; c.textAlign="center";
+    c.font=canvasFont(12); c.textAlign="center";
     c.fillText(side<0?"07":"25",0,-27);
     c.fillText(side<0?"R":"L",0,-39);
     c.restore();
@@ -235,7 +236,7 @@ function apron(group,random) {
   }
   rect(c,-170,0,9,8,"#212f3f");
   c.save(); c.translate(-170,0); c.rotate(pi/2);
-  c.fillStyle=line; c.textAlign="center"; c.font="bold 6px sans-serif"; c.fillText("01",0,2);
+  c.fillStyle=line; c.textAlign="center"; c.font=canvasFont(6); c.fillText("01",0,2);
   c.restore();
   wash(c,-121,0,36,6.5,"#111925a1");
   for(const sign of [-1,1]) wash(c,-122,sign*12,8,14,"#1119258a");

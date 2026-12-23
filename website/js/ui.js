@@ -1,6 +1,10 @@
 // Keep the page controls independent of the Three.js and Cesium renderers.
 const $ = id => document.getElementById(id);
 
+export function canvasFont(size,weight=700) {
+  return `${weight} ${size}px "Google Sans Flex", sans-serif`;
+}
+
 export function setIcon(element,name) {
   element.querySelector("use").setAttribute("href","assets/images/icons.svg#" + name);
 }

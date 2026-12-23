@@ -1,5 +1,6 @@
 // Geometry and paint shared by the A350 and 787 in both Three.js scenes.
 import * as T from "../vendor/three/three.module.min.js";
+import { canvasFont } from "../ui.js";
 import { drawFin, drawLogo } from "../branding.js";
 import { glazing } from "./windshield.js";
 
@@ -43,7 +44,7 @@ export function markings(c,side,x,y,labels) {
     c.save();
     c.translate(px,py);
     c.scale(side,1);
-    c.font="bold "+(100*height)+"px Geist Sans, sans-serif";
+    c.font=canvasFont(100*height);
     c.scale(.01,.01);
     c.fillStyle="#113957";
     c.textAlign="center";

@@ -1,7 +1,7 @@
 import { createWorld } from "./earth.js";
 import { wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
 import { length, splitAt } from "./view.js";
-import { setIcon } from "./ui.js";
+import { canvasFont, setIcon } from "./ui.js";
 import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
 
 const rad = Math.PI / 180;
@@ -78,7 +78,7 @@ export function createGlobe(showDetails,updateMotion) {
     // coincide or the selected point would be hidden at this orientation.
     const r = Math.min(w,h) < 400 ? 10 : 12;
     ctx.save();
-    ctx.font = "600 " + (r+1) + "px monospace";
+    ctx.font = canvasFont(r+1,600);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const opacity = ctx.globalAlpha;

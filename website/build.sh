@@ -31,6 +31,7 @@ cp -- "$site/$logo"/favicon-sizes/favicon-{32x32,180x180,256x256}.png "$out/$log
 # Clean only known retired paths when refreshing an existing build.
 rm -f -- "$out"/{airport,hangar,explorer,hero}.html \
   "$out"/js/{airport,hangar,hero,home}.js "$out"/css/{airport,explorer,portal}.css \
+  "$out"/assets/fonts/{geist-sans.woff2,Geist-OFL.txt} \
   "$out/assets/images/mark.svg" "$out/$logo"/{favicon,UGLID-logo-black,UGLID-logo-white}.png \
   "$out/$logo"/stacked/UGLID-stacked-{black,white}.{svg,png} \
   "$out/$logo"/favicon-sizes/favicon-{16x16,48x48,64x64,96x96,128x128,192x192}.png

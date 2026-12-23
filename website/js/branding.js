@@ -1,3 +1,5 @@
+import { canvasFont } from "./ui.js";
+
 // Decode once, before any static canvas textures are baked. The model
 // constructors also run without a DOM for geometry and occupancy tests.
 const assets = new URL("../assets/logo/", import.meta.url);
@@ -19,6 +21,8 @@ const [black,white,mark] = await Promise.all([
   logo("UGLID-logo-black.svg","web/UGLID-logo-black.png"),
   logo("UGLID-logo-white.svg","web/UGLID-logo-white.png"),
   logo("favicon.svg","favicon-sizes/favicon-256x256.png"),
+  // All label weights share a variable face. Keep the fallback if it fails.
+  globalThis.document?.fonts?.load(canvasFont(16)).catch(()=>{}),
 ]);
 const logos = {black,white,mark};
 

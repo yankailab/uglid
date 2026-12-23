@@ -105,4 +105,6 @@ function loop(time) {
 watchStars($("stars"));
 const observer = new ResizeObserver(resize);
 for (const element of [globe,framing,heading,views]) observer.observe(element);
+// A paused view needs a redraw when its canvas labels switch from the fallback.
+if (document.fonts?.status==="loading") document.fonts.ready.then(resize);
 requestAnimationFrame(loop);
