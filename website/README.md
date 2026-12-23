@@ -92,7 +92,7 @@ The site uses the original [SVG logos](assets/logo/) for the masthead and [3D de
 
 The primary colour is `#008BC8`. The globe combines NASA Earth Observatory [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/) terrain by Reto Stöckli, NASA GSFC, with [Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/) lights by Joshua Stevens using Suomi NPP VIIRS data. The maps have a fixed resolution. At fine scales a single texture pixel can cover the view, so [latitude and longitude lines](js/graticule.js) provide surface references. The illumination is illustrative.
 
-The portal self-hosts [Geist Sans](https://www.npmjs.com/package/geist/v/1.10.0) under the [SIL Open Font License](assets/fonts/Geist-OFL.txt). The overview diagram and offline explorer embed subsets of the same variable font. Coordinates, addresses and Morton bits use a system monospace font.
+The portal self-hosts [Geist Sans](https://www.npmjs.com/package/geist/v/1.10.0) under the [SIL Open Font License](assets/fonts/Geist-OFL.txt). The voxel diagrams and offline explorer embed subsets of the same variable font. Section headings use weight 500 and card headings use 550. Explorer addresses and Morton digits use Geist Sans with tabular numerals. The homepage journey retains its monospace focus address.
 
 ## Website files
 

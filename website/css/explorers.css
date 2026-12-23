@@ -7,7 +7,7 @@ main::before { position:absolute; inset:0; content:""; z-index:-1; pointer-event
 .heading { left:var(--edge); pointer-events:none; text-shadow:0 1px 5px #07142775 }
 .eyebrow {
   display:flex; align-items:center; gap:10px;
-  font:600 12px var(--mono); color:#9deaff; letter-spacing:.12em; text-transform:uppercase;
+  font:600 12px var(--font); color:#9deaff; letter-spacing:.12em; text-transform:uppercase;
 }
 .eyebrow::before { content:""; background:var(--sky); width:26px; height:2px }
 h1 { display:flex; gap:12px; align-items:center; font-weight:620; font-size:clamp(28px,2.8vw,47px); line-height:1.13; letter-spacing:-.045em; margin:5px 0 }
@@ -26,7 +26,7 @@ h1 { display:flex; gap:12px; align-items:center; font-weight:620; font-size:clam
 #selected i { width:10px; height:10px; background:#ffc753; border:1px solid #ffe4a2; border-radius:2px }
 .readout svg { color:#86dcff; height:16px; width:16px }
 #address { padding-top:6px; font-size:12px; color:#d5ebff }
-#address code { font-family:var(--mono) }
+#address code,#content code { font-family:var(--font); font-variant-numeric:tabular-nums }
 
 /* Bottom toolbar */
 .tools,.tools button { display:flex; align-items:center }
@@ -50,11 +50,11 @@ h1 { display:flex; gap:12px; align-items:center; font-weight:620; font-size:clam
 .copy {
   display:flex; align-items:center;
   width: 100%; padding: 12px; border: 1px solid #94c2eb50; border-radius: 8px; background: var(--space);
-  justify-content: space-between; gap: 8px; cursor: copy; font: 14px var(--mono); margin-top: 5px; color:var(--sky); overflow-wrap: anywhere; text-align: left;
+  justify-content: space-between; gap: 8px; cursor: copy; font: 14px var(--font); margin-top: 5px; color:var(--sky); overflow-wrap: anywhere; text-align: left;
 }
 .copy svg { width: 18px }
 #content small { display: block; font-size: 13px; color: #9fb7ce; margin-top: 12px }
-#content code { word-break:break-all }
+#content code { overflow-wrap:anywhere }
 @media (hover:hover) {
   .tools button:enabled:hover,.copy:hover { background-color:#142f4c; border-color:var(--sky) }
 }

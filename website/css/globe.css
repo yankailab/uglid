@@ -10,12 +10,12 @@
 #resolution { width:191px }
 #resolution strong { min-width:29px }
 #address code { text-align:left; overflow-wrap:anywhere }
-#content table { width:100%; border-collapse:collapse; color:var(--ice); font:15px var(--mono); text-align:center }
+#content table { width:100%; border-collapse:collapse; color:var(--ice); font:15px var(--font); text-align:center }
 #content th,#content td { padding:7px; border-bottom:1px solid var(--line) }
 #content tr:nth-child(2) { color:var(--sky); background:#008bc820 }
-#content pre { overflow-wrap:anywhere; white-space:pre-wrap; font:12px/1.55 var(--mono) }
+#content pre { overflow-wrap:anywhere; white-space:pre-wrap; font:12px/1.55 var(--font) }
 [data-mode=earth] .stats,[data-mode=iss] #trace,[data-mode=iss] #imagery-credit { display:none }
-.stats { font-variant-numeric:tabular-nums }
+.stats,#content table,#content pre { font-variant-numeric:tabular-nums }
 #iss-label {
   touch-action:none; position:absolute; top:0; left:0; white-space:nowrap; padding:5px 10px;
   border-radius:8px; border:1px solid #6cceff8c; box-shadow:0 2px 14px #0009;

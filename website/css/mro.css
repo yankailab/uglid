@@ -17,7 +17,7 @@
 .tag {
   position:absolute; top:0; left:0; display:flex; align-items:center; gap:6px; pointer-events:auto;
   --accent:#62d7ff; color:white; background:#061529eb; border:1px solid #afdcff64;
-  border-radius:6px; box-shadow:0 2px 10px #00142766; font:600 11px/1.2 var(--mono);
+  border-radius:6px; box-shadow:0 2px 10px #00142766; font:600 11px/1.2 var(--font);
   padding:5px 7px; letter-spacing:.035em; will-change:transform;
 }
 .tag::before { content:""; display:block; width:6px; height:6px; background:var(--accent); border-radius:1px }
@@ -30,7 +30,8 @@
 
 #selected,#address { gap:9px }
 #selected { color:white; letter-spacing:-.01em }
-#selected b { padding:3px 6px; background:#06324f; color:#8de5ff; border:1px solid #4fbfef70; border-radius:5px; font:600 12px/1.25 var(--mono) }
+#selected b { padding:3px 6px; background:#06324f; color:#8de5ff; border:1px solid #4fbfef70; border-radius:5px; font:600 12px/1.25 var(--font) }
+.tag,#selected b { font-variant-numeric:tabular-nums }
 #address { text-align:left }
 #address code { white-space:nowrap }
 #address svg,#selected svg { color:var(--sky) }
