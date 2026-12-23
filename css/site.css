@@ -1,7 +1,7 @@
 @font-face {
-  font-family: "Geist Sans";
-  src: url(../assets/fonts/geist-sans.woff2) format("woff2");
-  font-weight: 100 900;
+  font-family: "Google Sans Flex";
+  src: url(../assets/fonts/google-sans-flex.woff2) format("woff2");
+  font-weight: 100 1000;
   font-display: swap;
 }
 :root {
@@ -12,8 +12,7 @@
   --dim: #92a7bd;
   --space: #030914;
   --line: #b2d9ff2b;
-  --font: "Geist Sans", sans-serif;
-  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --font: "Google Sans Flex", sans-serif;
 }
 * { box-sizing: border-box }
 body { margin: 0; color: #f8fbff; background: #060f1d; font: 16px/1.55 var(--font) }

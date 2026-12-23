@@ -1,3 +1,4 @@
+import { canvasFont } from "./ui.js";
 import { cellSize } from "./uglid.js";
 import { earthDepth, buriedEdge, buriedSelected } from "./occlusion.js";
 
@@ -179,7 +180,7 @@ export function drawAxes(ctx,{origin,axes},pin,inset,frame) {
   ctx.lineCap = "round";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "bold "+(radius+2)+"px monospace";
+  ctx.font = canvasFont(radius+2);
   const opacity = ctx.globalAlpha;
   for (const axis of axes) {
     const {plus,name,color} = axis;
@@ -267,7 +268,7 @@ export function drawOverviewAxes(ctx,{origin,axes},radius) {
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "bold "+(size+3)+"px monospace";
+  ctx.font = canvasFont(size+3);
   const opacity = ctx.globalAlpha;
   for (const axis of axes) {
     const {plus,name,color} = axis;

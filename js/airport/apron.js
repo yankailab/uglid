@@ -1,4 +1,5 @@
 import * as T from "../vendor/three/three.module.min.js";
+import { canvasFont } from "../ui.js";
 import { drawLogo } from "../branding.js";
 
 const towers = [[-35,-51],[53,-45],[53,31]];
@@ -127,7 +128,7 @@ function pavement(group,doorX) {
   ctx.setLineDash([]);
   ctx.lineWidth=.13;
   ctx.strokeRect(-3.35,-2.5,6.7,5);
-  ctx.font="bold 5.2px sans-serif";
+  ctx.font=canvasFont(5.2);
   ctx.textAlign="center";
   ctx.fillText("04",0,1.85);
   ctx.restore();
@@ -261,9 +262,9 @@ export function createApron(doorX) {
     drawLogo(sign,"white",19,0,334);
     sign.fillStyle="#fff";
     sign.textAlign="center";
-    sign.font="bold 25px Geist Sans, sans-serif";
+    sign.font=canvasFont(25);
     sign.fillText("M R O",186,112);
-    sign.font="bold 93px Geist Sans, sans-serif";
+    sign.font=canvasFont(93);
     sign.fillText("03",442,98);
     const name = new T.Mesh(new T.PlaneGeometry(14.5,3.6),
       new T.MeshBasicMaterial({map:texture(sign)}));
