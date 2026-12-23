@@ -10,7 +10,7 @@ main::before { position:absolute; inset:0; content:""; z-index:-1; pointer-event
   font:600 12px var(--font); color:#9deaff; letter-spacing:.12em; text-transform:uppercase;
 }
 .eyebrow::before { content:""; background:var(--sky); width:26px; height:2px }
-h1 { display:flex; gap:12px; align-items:center; font-weight:620; font-size:clamp(28px,2.8vw,47px); line-height:1.13; letter-spacing:-.045em; margin:5px 0 }
+h1 { display:flex; gap:12px; align-items:center; font-weight:550; font-size:clamp(28px,2.8vw,47px); line-height:1.13; letter-spacing:-.025em; margin:5px 0 }
 #fact { font-size:14px; color:#f1f7ff }
 #sources { color:#ddf1ff; pointer-events:auto; display:grid; place-items:center; width:28px; height:32px }
 #sources svg { width:21px; height:21px }
