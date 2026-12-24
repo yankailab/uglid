@@ -3,7 +3,6 @@ import { equator, pole } from "./occlusion.js";
 import { cellSize } from "./uglid.js";
 import { createOccupancy } from "./occupancy.js";
 import { loadStation } from "./station.js";
-import { makeEarth, setSurface } from "./surface.js";
 import { drawAxes, rootAxes, drawOverviewAxes } from "./grid.js";
 import { drawSurfaceGrid } from "./surface-grid.js";
 
@@ -131,22 +130,27 @@ export function refinePath(track,orbit,trackTime,ms,xyz,depth) {
   const step = orbit.period*1000/(track.length-1);
   const count = depth<8 ? 2 : 12;
   const points = track.slice(0,mid-1);
-  for (let i=count-1;i>0;i--) points.push(orbit.at(ms+(trackTime-ms-2*step)*(i/count)**3).xyz);
+  for (let i=count-1;i>0;i--) points.push(orbit.positionAt(ms+(trackTime-ms-2*step)*(i/count)**3));
   points.push(xyz);
-  for (let i=1;i<count;i++) points.push(orbit.at(ms+(trackTime-ms+2*step)*(i/count)**3).xyz);
+  for (let i=1;i<count;i++) points.push(orbit.positionAt(ms+(trackTime-ms+2*step)*(i/count)**3));
   for (let i=mid+2;i<track.length;i++) points.push(track[i]);
   return points;
 }
 
 export function createOrbitTrack() {
-  let track, trackTime, trackOrbit;
+  let track, trackTime, trackOrbit, sampleTime, close, sample;
   return (orbit,ms,xyz,depth)=>{
     if (trackOrbit!==orbit || Math.abs(ms-trackTime)>15000) {
       track = orbit.trajectory(ms);
       trackTime = ms;
       trackOrbit = orbit;
+    } else if (sampleTime===ms && close===(depth>=8)) {
+      return sample;
     }
-    return {track,points:refinePath(track,orbit,trackTime,ms,xyz,depth)};
+    sampleTime = ms;
+    close = depth>=8;
+    sample = {track,points:refinePath(track,orbit,trackTime,ms,xyz,depth)};
+    return sample;
   };
 }
 
@@ -251,7 +255,7 @@ function overview(ctx,view,points,position,inset) {
 
 // Soft contrast under the solar panels, especially over snow and the limb.
 // A single small texture works both as a Three.js sprite and in Canvas 2D.
-export function shadowMap() {
+function shadowMap() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext("2d");
@@ -266,7 +270,7 @@ export function shadowMap() {
 
 // Render in metres relative to the model, keeping the depth buffer
 // tight enough for the small modules even in the full-Earth view.
-export function setStationCamera(camera,view,display,icon) {
+function setStationCamera(camera,view,display,icon) {
   const {direction,up,w,h,scale} = view;
   camera.position.copy(direction).multiplyScalar(256*display.factor);
   camera.up.copy(up);
@@ -279,50 +283,78 @@ export function setStationCamera(camera,view,display,icon) {
   camera.updateProjectionMatrix();
 }
 
-export function createFlightScene(canvas,invalidate) {
-  const camera = new T.OrthographicCamera();
-  const planet = new T.Scene(), station = new T.Scene();
+// Both the journey and explorer use the same metre-scale station, lighting
+// and occupancy model. Draw the planet first, then the ISS above the terrain.
+export function createStationScene(renderer,invalidate,onError) {
+  const camera = new T.OrthographicCamera(), planet = new T.Scene(), station = new T.Scene();
   const light = new T.DirectionalLight(0xfff7e8,2.4);
   station.add(new T.AmbientLight(0xdbeaff,1.75),light);
-  const context = canvas.getContext("webgl2",{alpha:true,antialias:true});
   const shadow = shadowMap();
-  let renderer, earth, software, mini, miniCanvas, shade;
-  let model, occupied, half, preview;
-  const orbitTrack = createOrbitTrack();
-  let width, height;
+  const shade = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(shadow),depthWrite:false}));
+  shade.renderOrder = 1;
+  planet.add(shade);
+  let model;
+  const scene = {camera,planet,shadow,half:new V(30,54.5,35),prepare,render};
+  loadStation().then(asset=>{
+    scene.occupied = createOccupancy(asset);
+    new T.Box3().setFromObject(asset).getSize(scene.half).multiplyScalar(.5);
+    station.add(asset);
+    model = asset;
+    invalidate?.();
+  }).catch(error=>{
+    console.warn("Could not load ISS geometry",error);
+    onError?.();
+  });
 
+  function prepare(view,display,icon,depth,reveal=1) {
+    setStationCamera(camera,view,display,icon);
+    shade.material.opacity = reveal*(1-smoothstep(depth,16,21));
+    shade.visible = shade.material.opacity>0;
+    shade.scale.setScalar(234*display.factor);
+  }
+  function render(display,reveal=1) {
+    if (!model) return;
+    model.quaternion.copy(display.pose);
+    model.scale.setScalar(display.factor*reveal);
+    light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
+    renderer.render(station,camera);
+  }
+  return scene;
+}
+
+export function maskStation(ctx,icon,span,radius=.63) {
+  ctx.save();
+  const mask = ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,radius*span);
+  mask.addColorStop(.48,"#000");
+  mask.addColorStop(1,"transparent");
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = mask;
+  ctx.fillRect(icon.x-span,icon.y-span,span*2,span*2);
+  ctx.restore();
+}
+
+export function drawStationPin(ctx,pin,icon,span,loaded) {
+  if (loaded && Math.hypot(pin.x-icon.x,pin.y-icon.y)<=.25*span) return;
+  ctx.beginPath();
+  ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
+  ctx.fillStyle = "#ff944c";
+  ctx.fill();
+  ctx.strokeStyle = "white";
+  ctx.stroke();
+}
+
+export function createFlightScene(layer,invalidate) {
+  const {renderer} = layer;
+  const station = createStationScene(renderer,invalidate,getPreview);
+  const orbitTrack = createOrbitTrack();
+  let preview;
   function getPreview() {
+    if (preview) return;
     preview = new Image();
     preview.onload = invalidate;
     preview.src = "assets/iss/station.webp";
   }
-  if (context) {
-    renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-    renderer.autoClear = false;
-    canvas.addEventListener("webglcontextrestored",invalidate);
-    earth = makeEarth(invalidate);
-    shade = new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(shadow),depthWrite:false}));
-    shade.renderOrder = 1;
-    planet.add(earth.surface,shade,earth.overview);
-  } else {
-    getPreview();
-    import("./fallback.js").then(({createFallback})=>{
-      software = createFallback(canvas,invalidate);
-      miniCanvas = document.createElement("canvas");
-      mini = createFallback(miniCanvas,invalidate);
-    });
-  }
-  loadStation().then(asset=>{
-    occupied = createOccupancy(asset);
-    half = new T.Box3().setFromObject(asset).getSize(new V()).multiplyScalar(.5);
-    station.add(asset);
-    model = asset;
-    invalidate();
-  }).catch(error=>{
-    console.warn("Could not load ISS geometry",error);
-    if (!preview) getPreview();
-  });
+  if (!renderer) getPreview();
 
   function draw(screen,state) {
     const {ctx,w,h,frame,insetTop} = screen;
@@ -334,8 +366,9 @@ export function createFlightScene(canvas,invalidate) {
     // Even with the grid off, the address sheet can request the occupied
     // cells of this exact sample. Defer the triangle tests until then.
     let cells;
+    const {occupied,half} = station;
     const getCells = () => cells ??= occupied?.(xyz,attitude,level) ?? [];
-    const display = stationDisplay(view,position,attitude,half ?? new V(30,54.5,35),depth);
+    const display = stationDisplay(view,position,attitude,half,depth);
     const span = 109*display.factor*scale;
     const icon = frameStation(view,display,span,0);
     const pin = project(view,position);
@@ -344,26 +377,11 @@ export function createFlightScene(canvas,invalidate) {
     const inset = depth>=7.5 ? {x:frame.x+frame.w/2-r-10,y:r+insetTop,r,alpha:1} : null;
 
     const {track,points} = orbitTrack(orbit,ms,xyz,depth);
-    if (renderer) {
-      if (width!==w || height!==h) {
-        width=w; height=h;
-        renderer.setSize(w,h,false);
-      }
-      setSurface(earth.surface,view);
-      earth.overview.visible = !!inset;
-      if (inset) setSurface(earth.overview,view,inset);
-      setStationCamera(camera,view,display,icon);
-      shade.scale.setScalar(234*display.factor);
-      shade.material.opacity = 1-smoothstep(depth,16,21);
-      renderer.clear();
-      renderer.render(planet,camera);
-      if (model) {
-        model.quaternion.copy(display.pose);
-        model.scale.setScalar(display.factor);
-        light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
-        renderer.render(station,camera);
-      }
-    } else software?.draw(view,true);
+    view.inset = inset;
+    view.moving = true;
+    if (renderer) station.prepare(view,display,icon,depth);
+    layer.draw(view,station.planet,station.camera);
+    if (renderer) station.render(display);
 
     ctx.clearRect(0,0,w,h);
     ctx.save();
@@ -381,17 +399,10 @@ export function createFlightScene(canvas,invalidate) {
     drawAxes(ctx,axes,pin,inset,frame);
     drawPath(ctx,view,points);
     // Give the model priority over grid lines and the orbit at every scale.
-    ctx.save();
-    const mask = ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.63*span);
-    mask.addColorStop(.48,"#000");
-    mask.addColorStop(1,"transparent");
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = mask;
-    ctx.fillRect(icon.x-span,icon.y-span,2*span,2*span);
-    ctx.restore();
+    maskStation(ctx,icon,span);
     if (preview?.naturalWidth) {
       const size = 128*display.factor*scale;
-      ctx.drawImage(shadow,icon.x-span,icon.y-span,span*2,span*2);
+      ctx.drawImage(station.shadow,icon.x-span,icon.y-span,span*2,span*2);
       ctx.drawImage(preview,icon.x-size/2,icon.y-size/2,size,size);
     }
     if (showCells) {
@@ -399,21 +410,10 @@ export function createFlightScene(canvas,invalidate) {
       const shown = occupied ? getCells() : [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
       drawCells(ctx,view,shown,false,level<16?1.75:1.1);
     }
-    if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
-      ctx.beginPath();
-      ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
-      ctx.fillStyle = "#ff944c";
-      ctx.fill();
-      ctx.strokeStyle = "white";
-      ctx.stroke();
-    }
+    drawStationPin(ctx,pin,icon,span,!!occupied);
     ctx.restore();
     if (inset) {
-      if (mini) {
-        const {x,y,r} = inset;
-        mini.draw({...view,w:r*2,h:r*2,planetRadius:r,center:{x:r,y:r},detail:0},true);
-        ctx.drawImage(miniCanvas,x-r,y-r,r*2,r*2);
-      }
+      layer.drawInset?.(ctx,view,inset,true);
       overview(ctx,view,track,position,inset);
     }
     return {view,icon,span,getCells};

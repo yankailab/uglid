@@ -5,6 +5,7 @@ const rad = Math.PI / 180;
 const eastScale = lat => 111320 * Math.cos(lat*rad);
 const northScale = 111120;
 const tiles = new Map();
+const pending = new Map();
 
 // Local samples have a common edge at ellipsoid height zero so distant
 // globe tiles do not need a remote terrain service or an ion access token.
@@ -26,12 +27,20 @@ export function decodeTerrain(place, buffer) {
   return sample;
 }
 
-export async function loadTerrain() {
-  await Promise.all(places.map(async site=>{
-    const response = await fetch("assets/landscape/"+site.key+".bin");
-    if (!response.ok) throw new Error("Missing terrain for "+site.title);
-    tiles.set(site,decodeTerrain(site,await response.arrayBuffer()));
-  }));
+// A site visit and several Cesium tiles can need the same source grid.
+// Share their request and allow a later visit to retry a failed download.
+export async function loadTerrain(site) {
+  if (tiles.has(site)) return tiles.get(site);
+  if (!pending.has(site)) {
+    const request=fetch("assets/landscape/"+site.key+".bin").then(async response=>{
+      if (!response.ok) throw new Error("Missing terrain for "+site.title);
+      const sample=decodeTerrain(site,await response.arrayBuffer());
+      tiles.set(site,sample);
+      return sample;
+    }).finally(()=>pending.delete(site));
+    pending.set(site,request);
+  }
+  return pending.get(site);
 }
 export function elevation(lon,lat) {
   for (const [site,sample] of tiles) {
@@ -43,17 +52,26 @@ export function elevation(lon,lat) {
 export function provider(C) {
   const size = 33;
   const tilingScheme = new C.GeographicTilingScheme();
+  const patches=places.map(site=>({
+    site, dx:site.extent/eastScale(site.lat), dy:site.extent/northScale,
+  }));
   return new C.CustomHeightmapTerrainProvider({
     width:size,height:size,tilingScheme,
-    callback(x,y,level) {
+    async callback(x,y,level) {
       const rect = tilingScheme.tileXYToRectangle(x,y,level);
       const data = new Float32Array(size*size);
       const west = rect.west/rad, north = rect.north/rad;
       const step = rect.width/rad/(size-1);
-      for (const [site,sample] of tiles) {
-        if (site.lon<west-.3 || site.lon>rect.east/rad+.3 ||
-            site.lat<north-rect.height/rad-.2 || site.lat>north+.2) continue;
-        for (let j=0;j<size;j++) for (let i=0;i<size;i++) {
+      // A globe-scale tile may cover an entire site without sampling it.
+      // Request a grid only when at least one vertex falls within its bounds.
+      for (const {site,dx,dy} of patches) {
+        const i0=Math.max(0,Math.ceil((site.lon-dx-west)/step));
+        const i1=Math.min(size-1,Math.floor((site.lon+dx-west)/step));
+        const j0=Math.max(0,Math.ceil((north-site.lat-dy)/step));
+        const j1=Math.min(size-1,Math.floor((north-site.lat+dy)/step));
+        if (i0>i1 || j0>j1) continue;
+        const sample=tiles.get(site) || await loadTerrain(site);
+        for (let j=j0;j<=j1;j++) for (let i=i0;i<=i1;i++) {
           data[j*size+i] += sample(west+i*step,north-j*step);
         }
       }

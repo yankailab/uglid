@@ -50,7 +50,7 @@ nav a { color: var(--ice); font-size: 15px; font-weight: 500; gap: 6px; height: 
 #hero-scene { position:absolute; inset:0; overflow:hidden; user-select:none }
 #stars,#hero-stars,#hero-planet,#hero-overlay { position:absolute; inset:0; width:100%; height:100% }
 #stars,#hero-stars { pointer-events:none }
-.halo,#hero-halo {
+#hero-halo {
   position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
   background: radial-gradient(ellipse at 68% 22%, #008bc8 0%,#0a3263 30%,#001328 77%);
   box-shadow: 0 0 6px #8ae4ffbb, 0 0 22px #008bc889, 0 0 55px #008bc847, 0 0 110px #007be136;

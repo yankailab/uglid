@@ -10,17 +10,17 @@ function supportGrid(object,opacity) {
   const axes=rotation.clone().transpose();
   mesh.rotation.setFromRotationMatrix(axes);
   mesh.renderOrder=1;
-  mesh.frustumCulled=false;
-  return {mesh,object,build(grid,occupied) {
+  return {mesh,object,build(sim) {
     // The physical column remains in place when its wall is cut away.
+    const grid=sim.display;
     const visible=object.visible;
     object.visible=true;
-    const keys=occupied??grid.aircraft(object);
+    const keys=grid.surface(object,sim.control,sim.structures.get(object));
     object.visible=visible;
     const {buffer,used}=grid.edges(keys);
     mesh.geometry.dispose();
     mesh.geometry=new T.BufferGeometry();
-    mesh.geometry.setAttribute("position",new T.BufferAttribute(buffer.subarray(0,used),3));
+    mesh.geometry.setAttribute("position",new T.BufferAttribute(buffer.slice(0,used),3));
     mesh.scale.setScalar(grid.size);
     mesh.position.copy(grid.shift).multiplyScalar(-grid.size).applyMatrix4(axes);
   }};
@@ -42,9 +42,7 @@ export function createRigging(scene,sim,docks,hall) {
       structure.visible=show;
       const g=sim.display;
       if(!show||g.level===level) return;
-      for(const part of grids) {
-        part.build(g,g===sim.control?sim.structures.get(part.object):null);
-      }
+      for(const part of grids) part.build(sim);
       level=g.level;
     },
     pose(frame) {

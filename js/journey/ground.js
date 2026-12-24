@@ -53,6 +53,7 @@ export async function createGround() {
   const mro=createMaintenance({a350,b787});
   await nextFrame();
   const repair=createRepair();
+  prepareBatches(repair.arm);
   const terrainMesh=await terrain.ready;
   const reliefCells=new Map(), stationary=new Map();
   const panel=repair.fixed.position.clone().applyMatrix4(localToECEF);

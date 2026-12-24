@@ -62,7 +62,7 @@ export function childCells(parent) {
   }));
 }
 
-export function fromECEF(x, y, z, level) {
+function locate(x, y, z, level) {
   checkLevel(level);
   for (const value of [x, y, z]) {
     if (!Number.isFinite(value) || value < -HALF_RANGE || value >= HALF_RANGE) {
@@ -86,6 +86,17 @@ export function fromECEF(x, y, z, level) {
     side /= 2;
   }
 
+  return {path, i, j, k};
+}
+
+// Animation labels only need the Morton path. Encode the 128-bit wire
+// value separately when a caller needs the complete address.
+export function idFromECEF(x, y, z, level) {
+  return textId(locate(x, y, z, level).path);
+}
+
+export function fromECEF(x, y, z, level) {
+  const {path, i, j, k} = locate(x, y, z, level);
   // Version 01, forty octal slots and a six-bit depth, in wire order.
   const payload = BigInt("0o" + path.padEnd(MAX_LEVEL, "0"));
   const wire = (1n << 126n) | (payload << 6n) | BigInt(level);

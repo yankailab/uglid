@@ -1,6 +1,5 @@
 import * as THREE from "./vendor/three/three.module.min.js";
 import { equator, pole, earthDepth, depthShader, buriedFace, buriedEdge, buriedSelected } from "./occlusion.js";
-import { makeEarth, setSurface } from "./surface.js";
 import { pickSurface } from "./pick.js";
 import { graticule } from "./graticule.js";
 import { createImagery } from "./imagery.js";
@@ -80,7 +79,7 @@ function makeBox(geometry) {
   return shell;
 }
 
-export function createWorld(canvas, fallback, invalidate) {
+export function createWorld(layer, invalidate) {
   const camera = new THREE.OrthographicCamera();
   camera.up.copy(north);
   const scene = new THREE.Scene();
@@ -88,31 +87,13 @@ export function createWorld(canvas, fallback, invalidate) {
   const boxes = Array.from({length:8}, () => makeBox(unit));
   const nextBoxes = Array.from({length:8}, () => makeBox(unit));
   scene.add(...boxes,...nextBoxes);
-  let renderer, earth, software, mini, miniCanvas;
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
-  if (gl) {
-    renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
-    renderer.setClearColor(0x000000, 0);
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    earth = makeEarth(invalidate);
-    scene.add(earth.surface,earth.overview);
-    fallback.hidden = true;
-    canvas.addEventListener("webglcontextrestored", invalidate);
-  } else {
-    import("./fallback.js").then(({createFallback}) => {
-      software = createFallback(fallback, invalidate);
-      miniCanvas = document.createElement("canvas");
-      mini = createFallback(miniCanvas, invalidate);
-      invalidate();
-    });
-  }
-
+  const {renderer} = layer;
   const satellite = tileLayer(scene);
   const imagery = createImagery(invalidate,satellite.dispose);
   let width, height;
   const target = new THREE.Vector3(), vector = new THREE.Vector3();
   const right = new THREE.Vector3(), up = new THREE.Vector3(), direction = new THREE.Vector3();
-  const halo = document.querySelector(".halo");
+  const halo = document.getElementById("hero-halo");
   function project(point) {
     const p = vector.copy(point).project(camera);
     return {x:(p.x+1)*width/2, y:(1-p.y)*height/2, z:p.z};
@@ -262,14 +243,11 @@ export function createWorld(canvas, fallback, invalidate) {
   // Once the whole globe no longer fits, keep its orientation, the selected
   // location and the shrinking viewport footprint visible in an overview.
   function locator(ctx,view,surface) {
-    const {lat,lon,center,planetRadius,inset} = view;
+    const {center,planetRadius,inset} = view;
     const {x,y,r,alpha} = inset;
     ctx.save();
     ctx.globalAlpha = alpha;
-    if (mini) {
-      mini.draw({w:2*r,h:2*r,lat,lon,center:{x:r,y:r},planetRadius:r},false);
-      ctx.drawImage(miniCanvas,x-r,y-r,2*r,2*r);
-    }
+    layer.drawInset?.(ctx,view,inset,false);
     ctx.translate(x,y);
     ctx.beginPath();
     ctx.arc(0,0,r,0,Math.PI*2);
@@ -301,11 +279,8 @@ export function createWorld(canvas, fallback, invalidate) {
   }
 
   function draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale,insetTop,showCells}) {
-    if (w !== width || h !== height) {
-      width = w;
-      height = h;
-      renderer?.setSize(w,h,false);
-    }
+    width = w;
+    height = h;
     const s = Math.sin(lat), c = Math.cos(lat);
     direction.set(c*Math.cos(lon),c*Math.sin(lon),s);
     right.set(-Math.sin(lon),Math.cos(lon),0);
@@ -351,7 +326,7 @@ export function createWorld(canvas, fallback, invalidate) {
     // the requested tile footprint and each mesh's clip-space coordinates.
     if (!view || view.w!==w || view.h!==h || view.frame!==frame || view.lat!==lat || view.lon!==lon ||
         view.center.x!==center.x || view.center.y!==center.y || view.planetRadius!==planetRadius) projection++;
-    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail,projection};
+    view = {w,h,frame,lat,lon,center,planetRadius,inset,detail,projection,moving};
 
     // Only the atmospheric halo is a CSS circle. Bound it to a few screen
     // widths while the surface itself remains an opaque viewport-sized layer.
@@ -365,14 +340,7 @@ export function createWorld(canvas, fallback, invalidate) {
     }
     // Panning at a fixed scale can reuse the sharp tiles already on screen.
     view.tiles = imagery.update(view,moving && !panning);
-    if (renderer) {
-      satellite.draw(view,right,up);
-      setSurface(earth.surface,view);
-      earth.overview.visible = !!inset;
-      if (inset) setSurface(earth.overview,view,inset);
-    } else {
-      software?.draw(view,moving);
-    }
+    if (renderer) satellite.draw(view,right,up);
 
     // During a split, reveal the next eight subdivisions inside the previous
     // highlighted cell, keeping the point and both grids in one camera frame.
@@ -391,7 +359,7 @@ export function createWorld(canvas, fallback, invalidate) {
       labels = cells(ctx,split,boxes,1,true,grids);
       for (const box of nextBoxes) box.visible = false;
     }
-    if (renderer) renderer.render(scene,camera);
+    layer.draw(view,scene,camera);
     if (view.tiles.length) view.detail *= 1-Math.max(...view.tiles.map(tile=>tile.opacity));
     graticule(ctx,view,right,up);
     if (inset) locator(ctx,view,split.surface);

@@ -10,7 +10,7 @@ const directions=[X,Y,Z];
 
 // For rigid meshes such as the departing aircraft, cache local bounds for
 // small runs of adjacent triangles without changing the rendered geometry.
-const batches=new WeakMap(), batchSize=128*3;
+const batches=new WeakMap(), batchSize=64*3;
 export function prepareBatches(model) {
   const point=new V();
   model.traverse(({geometry:g})=>{
@@ -57,12 +57,16 @@ export function surfaceReader(localToECEF) {
       marks[key]=stamp;
       hits.push((ax+x+.5)*side,(ay+y+.5)*side,(az+z+.5)*side);
     }
-    // The whole run either fits one cell or touches only cells already
-    // marked on this object. Otherwise run the original exact tests.
+    function outside(x0,y0,z0,x1,y1,z1) {
+      return x0>radius+1 || y0>radius+1 || z0>radius+1 || x1< -radius-1 || y1< -radius-1 || z1< -radius-1;
+    }
+    // Cull out-of-range runs before projecting their vertices. Within
+    // the window, only skip runs confined to one cell or known hits.
     function covered() {
       const {min,max}=bounds;
       const a=Math.floor(min.x/side)-ax,b=Math.floor(min.y/side)-ay,c=Math.floor(min.z/side)-az;
       const u=Math.floor(max.x/side)-ax,v=Math.floor(max.y/side)-ay,w=Math.floor(max.z/side)-az;
+      if (outside(a,b,c,u,v,w)) return true;
       if (a===u && b===v && c===w) { mark(a,b,c); return true }
       if (a< -radius || b< -radius || c< -radius || u>radius || v>radius || w>radius) return false;
       for (let x=a;x<=u;x++) for (let y=b;y<=v;y++) for (let z=c;z<=w;z++) {
@@ -109,7 +113,7 @@ export function surfaceReader(localToECEF) {
         }
         const x0=Math.min(x,u,r),x1=Math.max(x,u,r), y0=Math.min(y,v,s),y1=Math.max(y,v,s),
           z0=Math.min(z,w,t),z1=Math.max(z,w,t);
-        if (x0>radius+1 || y0>radius+1 || z0>radius+1 || x1< -radius-1 || y1< -radius-1 || z1< -radius-1) continue;
+        if (outside(x0,y0,z0,x1,y1,z1)) continue;
         if (x1-x0+y1-y0+z1-z0===1) {
           mark(x0,y0,z0); mark(x1,y1,z1);
           continue;

@@ -18,13 +18,8 @@ function coordinates({lat,lon}) {
     Math.abs(lon).toFixed(6) + "° " + (lon<0 ? "W" : "E");
 }
 
-export function createGlobe(showDetails,updateMotion) {
+export function createGlobe(showDetails,updateMotion,layer) {
   const scene = byId("map"), canvas = byId("markers");
-  // Only allocate the WebGL context once the map is visible or used.
-  let globe;
-  function world() {
-    return globe ??= createWorld(byId("planet"),byId("earth"),() => { dirty = true });
-  }
   const slider = byId("depth"), resolution = byId("resolution");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -37,6 +32,8 @@ export function createGlobe(showDetails,updateMotion) {
   let ctx,w,h,frame,insetTop,drag,pinch,transition;
   let auto = !motion.matches, playing = false, showCells = true;
   let dirty = true;
+  function invalidate() { dirty = true }
+  const world = createWorld(layer,invalidate);
   let wheel = 0, wheelTime = 0;
 
   function setPan(focus) {
@@ -123,7 +120,7 @@ export function createGlobe(showDetails,updateMotion) {
     ctx.clearRect(0,0,w,h);
     const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
     const panning = !!drag?.pan && drag.moved && fingers.size===1;
-    const view = world().draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale,insetTop,showCells});
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale,insetTop,showCells});
     if (zoom) {
       // Keep the final focus as a normal pan after the gesture settles.
       pan = view.focus;
@@ -249,12 +246,12 @@ export function createGlobe(showDetails,updateMotion) {
     xyz = wgs84ToECEF(position.lat,position.lon,position.h);
     // Keep the surface under the tap fixed, even mid-zoom or after a long
     // pan. The new parent supplies depth, while the map keeps its projection.
-    const anchor = split.level>=panLevel && world().anchorAt(...xy);
+    const anchor = split.level>=panLevel && world.anchorAt(...xy);
     if (anchor) {
       levelAt(split.level,false,{anchor});
       fixedScale = anchor.scale;
     } else {
-      levelAt(split.level,!world().inOverview(...xy),{recenter:true});
+      levelAt(split.level,!world.inOverview(...xy),{recenter:true});
     }
   }
 
@@ -316,7 +313,7 @@ export function createGlobe(showDetails,updateMotion) {
   }
   function beginPinch() {
     const {x,y,span} = gesture();
-    pinch = {span,level:split.level,anchor:world().anchorAt(x,y),pending:false};
+    pinch = {span,level:split.level,anchor:world.anchorAt(x,y),pending:false};
   }
   function movePinch() {
     pinch.pending = false;
@@ -343,9 +340,9 @@ export function createGlobe(showDetails,updateMotion) {
     levelAt(split.level,true,{anchor});
   }
   function start(event, afterPinch) {
-    const local = split.level>=panLevel && !event.shiftKey && !world().inOverview(...locationOnCanvas(event));
+    const local = split.level>=panLevel && !event.shiftKey && !world.inOverview(...locationOnCanvas(event));
     drag = { x:event.clientX, y:event.clientY, lat, lon, moved:false, afterPinch,
-      pan:local && world().beginPan() };
+      pan:local && world.beginPan() };
   }
   canvas.onpointerdown = event => {
     if (event.button !== 0) return;
@@ -363,7 +360,7 @@ export function createGlobe(showDetails,updateMotion) {
   canvas.onpointermove = event => {
     if (!fingers.has(event.pointerId)) {
       if (!drag && event.pointerType==="mouse") {
-        canvas.style.cursor = split.level<panLevel && world().pick(...locationOnCanvas(event)) ? "crosshair" : "grab";
+        canvas.style.cursor = split.level<panLevel && world.pick(...locationOnCanvas(event)) ? "crosshair" : "grab";
       }
       return;
     }
@@ -402,7 +399,7 @@ export function createGlobe(showDetails,updateMotion) {
     if (tap) {
       if (dirty && pan) draw();
       const xy = locationOnCanvas(event);
-      const point = world().pick(...xy);
+      const point = world.pick(...xy);
       if (point) choose(point,xy);
     }
     dirty = true;
@@ -421,7 +418,7 @@ export function createGlobe(showDetails,updateMotion) {
     wheel -= delta/(event.ctrlKey ? 48 : 100);
     if (Math.abs(wheel)>=.45) {
       const steps = Math.sign(wheel)*Math.max(1,Math.round(Math.abs(wheel)));
-      const anchor = world().anchorAt(...locationOnCanvas(event));
+      const anchor = world.anchorAt(...locationOnCanvas(event));
       levelAt(split.level+steps,true,{anchor});
       wheel = Math.abs(wheel)>Math.abs(steps) ? wheel-steps : 0;
     }
@@ -435,7 +432,7 @@ export function createGlobe(showDetails,updateMotion) {
       setAuto(false);
       const dx = Number(event.key==="ArrowLeft")-Number(event.key==="ArrowRight");
       const dy = Number(event.key==="ArrowUp")-Number(event.key==="ArrowDown");
-      const move = world().beginPan();
+      const move = world.beginPan();
       if (move) setPan(move(dx*frame.w*.15,dy*frame.h*.15));
       return;
     }
@@ -468,6 +465,6 @@ export function createGlobe(showDetails,updateMotion) {
     levelAt(5);
   }
   aim();
-  return {canvas,activate,resize,tick,keydown,showAddress,toggleMotion,focus,reset,
+  return {canvas,activate,resize,invalidate,tick,keydown,showAddress,toggleMotion,focus,reset,
     step:delta=>levelAt(split.level+delta)};
 }

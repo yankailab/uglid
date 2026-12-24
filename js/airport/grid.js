@@ -62,35 +62,49 @@ export class StandGrid {
       .sub(this.shift).multiplyScalar(this.size).applyMatrix4(inverse);
   }
 
-  // Each corner owns the edges extending along the positive ECEF axes.
-  // Merge the three direction bits so neighbouring cells share one stroke.
-  edges(keys,buffer) {
+  // Up to four cells meet at an edge. Only the one with the smallest
+  // packed key draws it. Test neighbours directly in the occupancy set
+  // instead of building a fresh map of all corners on every tick.
+  edges(keys,buffer,bounds) {
+    const cells=keys instanceof Set?keys:new Set(keys);
+    bounds?.makeEmpty();
     const x=1<<20,y=1<<10,z=1;
-    const starts=new Map();
-    function add(key,mask) {
-      starts.set(key,(starts.get(key)??0)|mask);
-    }
-    for(const k of keys) {
-      add(k,7);
-      add(k+x,6); add(k+y,5); add(k+z,3);
-      add(k+y+z,1); add(k+x+z,2); add(k+x+y,4);
-    }
-    const vertices=starts.size*6;
-    if(!buffer || buffer.length<vertices*3) {
-      buffer=new Float32Array(3*2**Math.ceil(Math.log2(Math.max(32,vertices))));
+    // Local voxel corners are exact signed integers. A cell contributes
+    // at most 12 edges, each two xyz vertices.
+    const stride=12*2*3;
+    if(!buffer || buffer.length<cells.size*stride) {
+      const capacity=buffer?Math.ceil(cells.size*1.25):cells.size;
+      buffer=new Int16Array(capacity*stride);
     }
     let used=0;
-    function vertex(i,j,k) {
+    function edge(i,j,k,dx,dy,dz) {
       buffer[used++]=i;
       buffer[used++]=j;
       buffer[used++]=k;
+      buffer[used++]=i+dx;
+      buffer[used++]=j+dy;
+      buffer[used++]=k+dz;
     }
-    for(const [key,mask] of starts) {
+    for(const key of cells) {
       const i=(key>>>20)-512, j=((key>>>10)&1023)-512, k=(key&1023)-512;
-      if(mask&1) { vertex(i,j,k); vertex(i+1,j,k); }
-      if(mask&2) { vertex(i,j,k); vertex(i,j+1,k); }
-      if(mask&4) { vertex(i,j,k); vertex(i,j,k+1); }
+      if(bounds) bounds.expandByPoint(projected.set(i,j,k));
+      const left=cells.has(key-x), below=cells.has(key-y), back=cells.has(key-z);
+      // For example, in the YZ plane +Y outranks either sign of Z.
+      // Only the cell behind us can preempt the X edge at (j+1,k).
+      if(!below&&!back&&!cells.has(key-y-z)) edge(i,j,k,1,0,0);
+      if(!back) edge(i,j+1,k,1,0,0);
+      if(!below&&!cells.has(key-y+z)) edge(i,j,k+1,1,0,0);
+      edge(i,j+1,k+1,1,0,0);
+      if(!left&&!back&&!cells.has(key-x-z)) edge(i,j,k,0,1,0);
+      if(!back) edge(i+1,j,k,0,1,0);
+      if(!left&&!cells.has(key-x+z)) edge(i,j,k+1,0,1,0);
+      edge(i+1,j,k+1,0,1,0);
+      if(!left&&!below&&!cells.has(key-x-y)) edge(i,j,k,0,0,1);
+      if(!below) edge(i+1,j,k,0,0,1);
+      if(!left&&!cells.has(key-x+y)) edge(i,j+1,k,0,0,1);
+      edge(i+1,j+1,k,0,0,1);
     }
+    if(bounds) bounds.max.addScalar(1);
     return {buffer,used};
   }
 
@@ -165,17 +179,34 @@ export class StandGrid {
     return set;
   }
 
+  // Both displays share a fixed L28 safety grid. Coarser cells are the
+  // parents of that exact surface. Cache only the finer, static L29 keys
+  // so zooming back in need not rasterize the aircraft and steel again.
+  surface(object,control,shell) {
+    if(this===control) return shell;
+    if(this.level>control.level) {
+      control.fine??=new WeakMap();
+      if(!control.fine.has(object)) control.fine.set(object,Uint32Array.from(this.aircraft(object)));
+      return control.fine.get(object);
+    }
+    const result=new Set();
+    for(const key of shell) result.add(this.key(control.center(key,projected)));
+    return result;
+  }
+
   // Index the actual aircraft skin once. A triangle with any extent
   // across several cells is tested against each candidate cube.
   aircraft(group) {
     const occupied=new Set(), tri=new Triangle(), cell=new Box3(), bounds=new Box3();
-    const vertexPosition=new Vector3();
+    const vertexPosition=new Vector3(), vertices=[];
     group.updateWorldMatrix(true,true);
     group.traverseVisible(mesh=>{
       if(!mesh.isMesh) return;
       const {attributes:{position},index:indices}=mesh.geometry;
-      const vertices=Array.from({length:position.count},(_,i)=>
-        this.project(vertexPosition.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(this.translation)));
+      for(let i=0;i<position.count;i++) {
+        vertexPosition.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(this.translation);
+        this.project(vertexPosition,vertices[i]??=new Vector3());
+      }
       const vertex=i=>vertices[indices?indices.getX(i):i];
       for(let t=0;t<(indices?.count??position.count);t+=3) {
         tri.set(vertex(t),vertex(t+1),vertex(t+2));

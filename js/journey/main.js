@@ -1,6 +1,6 @@
 import * as T from "../vendor/three/three.module.min.js";
 import { initialOrbit, loadOrbit, orbitProvider } from "../orbit.js";
-import { cellSize, fromECEF } from "../uglid.js";
+import { cellSize, idFromECEF } from "../uglid.js";
 import { orbitHalo, resizeCanvas, watchStars } from "../view.js";
 import { createSpace } from "./space.js";
 import { cycle, descent, returnStart, journeyAt, pullback, homeward } from "./warp.js";
@@ -51,7 +51,7 @@ function refresh() {
 }
 function align(wall=Date.now()) {
   if (pending) { orbit=pending; pending=null }
-  const [x,y,z]=orbit.at(orbit.time(wall)).xyz;
+  const [x,y,z]=orbit.positionAt(orbit.time(wall));
   startLon=Math.atan2(y,x)-53*radians;
   startLat=(z<0?-21:21)*radians;
   startLon=lon+Math.atan2(Math.sin(startLon-lon),Math.cos(startLon-lon));
@@ -97,7 +97,7 @@ function indicators(depth,focus,station,replay,view,terrain) {
       : side.toLocaleString("en-US",{maximumFractionDigits:8})+" m/side";
     previousLevel=level;
   }
-  const id=fromECEF(focus.x,focus.y,focus.z,level).id;
+  const id=idFromECEF(focus.x,focus.y,focus.z,level);
   if (address.textContent!==id) address.textContent=id;
   const subject=station ? replay?" · ISS replay":" · ISS" : "";
   if (subjectLabel.textContent!==subject) subjectLabel.textContent=subject;
