@@ -14,7 +14,7 @@ The [90-second loop](js/journey/warp.js) holds the opening view for one second. 
 
 The [airport route](js/journey/route.js) follows an A350 taking off, an inspection scanner and a drone flying over one wing and into the 787 hangar. The grid stays at L28 (50 cm) during the drone flight. A robot seats a [flush panel stud](assets/journey/README.md#nacelle-panel-fastener). At L34 (7.8125 mm), the driver retracts and the camera returns directly to space. You can inspect the finest level, L40, in the globe explorer.
 
-The page scrolls independently of the camera. The renderer skips frames while the journey is offscreen. A [worker](js/journey/terrain-cells.js) prepares terrain cells during the approach. If workers are unavailable, the renderer computes the cells on demand using the same triangles.
+The page scrolls independently of the camera. Direct links to the introduction, specifications and explorers defer the journey download until the hero enters view. Once running, the camera clock continues while the renderer skips offscreen frames. A [worker](js/journey/terrain-cells.js) prepares terrain cells during the approach. If workers are unavailable, the renderer computes the cells on demand using the same triangles.
 
 ## Explore a split
 
@@ -51,13 +51,13 @@ At a distance the station is enlarged for visibility. The [shared orbital render
 
 In the [maintenance explorer](https://yankailab.github.io/uglid/mro.html), switch between the A350 stand, the 787 hangar and an overview of both. Drag to orbit, scroll or pinch to zoom, and Shift-drag, right-drag or use two fingers to pan. Choose a machine label or select a unit in the equipment list to follow its sensor. **Space** pauses both areas.
 
-**Replay near miss** shows crane C01 stopping short of the A350 fuselage or deck W01 stopping above the 787 wing. Only cells that would conflict on the proposed move turn red. The display spans L25–L29. The simulation keeps checking occupancy at L28 (50 cm) even with the grid hidden. The geometry and movement are illustrative and unsuitable for operational clearance.
+**Replay near miss** shows crane C01 stopping short of the A350 fuselage or deck W01 stopping above the 787 wing. Only cells that would conflict on the proposed move turn red. The display spans L25–L29. Static surfaces reuse their L28 cells for coarser levels and cache the finer L29 surface. Adjacent cells share a single rendered edge. The simulation keeps checking occupancy at L28 (50 cm) even with the grid hidden. The geometry and movement are illustrative and unsuitable for operational clearance.
 
 ## Landscape
 
 The [Cesium explorer](https://yankailab.github.io/uglid/landscape.html) covers the Eiffel Tower, Golden Gate Bridge, Sydney Opera House and Mount Fuji. Tap a surface to select a gold cell, then choose **Selected cell** for a close-up. Use **+** and **−** to change levels between L17 and L27. The mountain button toggles ground coverage at built landmarks.
 
-Cyan cells intersect the models and blue cells sample nearby ground or water. At finer levels the grid covers a smaller area around the selection. The count includes only the displayed cells. See the [terrain, buildings and software credits](assets/landscape/README.md) for data sources and limitations.
+Each destination’s elevation grid loads when you select it or a terrain tile needs it. Subsequent visits reuse the grid. Cyan cells intersect the models and blue cells sample nearby ground or water. At finer levels the grid covers a smaller area around the selection. The count includes only the displayed cells. See the [terrain, buildings and software credits](assets/landscape/README.md) for data sources and limitations.
 
 ## Earth grid geometry
 
@@ -103,7 +103,7 @@ The portal self-hosts the Latin variable font for [Google Sans Flex](https://fon
 | [Aircraft MRO](mro.html) | [mro/main.js](js/mro/main.js) | [mro.css](css/mro.css) |
 | [Landscape](landscape.html) | [landscape.js](js/landscape.js) | [landscape.css](css/landscape.css) |
 
-All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for both the homepage journey and MRO. The [globe explorer](js/explorer.js) loads [Earth](js/globe.js) and [ISS tracking](js/iss.js) on first use and retains both cameras when switching modes.
+All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for both the homepage journey and MRO. The [globe explorer](js/explorer.js) loads [Earth](js/globe.js) and [ISS tracking](js/iss.js) on first use and retains both cameras when switching modes. The two views share [one renderer and one set of Earth textures](js/planet-layer.js).
 
 The [assets](assets/) directory holds the font, imagery, ISS model and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules and the terrain worker.
 

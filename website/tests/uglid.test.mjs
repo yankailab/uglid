@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  fromECEF, fromWGS84, wgs84ToECEF, ecefToWGS84, cellHierarchy, childCells, cellSize,
+  fromECEF, idFromECEF, fromWGS84, wgs84ToECEF, ecefToWGS84, cellHierarchy, childCells, cellSize,
 } from "../js/uglid.js";
 
 test("Draft 1.3 wire IDs and the illustrated guide example", () => {
@@ -12,6 +12,15 @@ test("Draft 1.3 wire IDs and the illustrated guide example", () => {
   assert.equal(example.hex, "7802400082080410091AA0000000001B");
   assert.equal(cellSize(18), 512);
   assert.equal(cellSize(14), 8192);
+});
+
+test("Frame labels match full wire addresses at every level", () => {
+  for (const xyz of [[-Number.MIN_VALUE,0,0],[6378137.25,6.5,5.75],[-67108864,123,67108863.99999]]) {
+    for (let level=0;level<=40;level++) {
+      assert.equal(idFromECEF(...xyz,level),fromECEF(...xyz,level).id);
+    }
+  }
+  assert.throws(() => idFromECEF(0,0,0,41), RangeError);
 });
 
 test("Half-open bounds, exact split planes and polar longitude", () => {

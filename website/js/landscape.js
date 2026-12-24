@@ -28,7 +28,8 @@ const handleEscape = setupPage("Landscape explorer","about");
 $("credits").onclick=$("sources").onclick;
 
 async function start() {
-  await loadTerrain();
+  const initial=places.find(place=>place.key===location.hash.slice(1)) || places[0];
+  await loadTerrain(initial);
   const widget=new C.CesiumWidget("earth",{
     baseLayer:false,creditContainer:"attribution",terrainProvider:provider(C),skyBox:false,
     // Static daylight keeps the scene and the required Cesium ephemeris files deterministic.
@@ -38,8 +39,10 @@ async function start() {
   });
   const scene=widget.scene, globe=scene.globe;
   scene.renderError.addEventListener((_,error)=>failed(error));
+  const hint=$("hint");
   globe.tileLoadProgressEvent.addEventListener(pending=>{
-    $("hint").textContent=pending ? "Loading map tiles…" : "Tap a surface to select";
+    const text=pending ? "Loading map tiles…" : "Tap a surface to select";
+    if (hint.textContent!==text) hint.textContent=text;
   });
   globe.depthTestAgainstTerrain=true;
   globe.maximumScreenSpaceError=1.7;
@@ -89,45 +92,64 @@ async function start() {
   }
 
   const cache=new Map();
-  let paris;
-  async function visit(selected) {
-    const token=++version;
-    site=selected;
-    globe.material=site.key==="golden" ? bridgeWater(C,site) : undefined;
+  let parisMesh,parisRequest,bridgeMaterial;
+  function showSite(selected) {
+    if (site!==selected) {
+      site=selected;
+      globe.material=site.key==="golden" ? (bridgeMaterial ??= bridgeWater(C,site)) : undefined;
+      if (!cache.has(site)) cache.set(site,makeMesh(site));
+      model=cache.get(site);
+      city=site.key==="paris" ? parisMesh : null;
+      models.removeAll();
+      batch(models,model);
+      if (city) batch(models,city);
+    }
     level=site.level;
     point=localFrame(site)(site.point);
-    city=null;
     visible=showTerrain=true;
     $("name").textContent=site.title;
     $("location").textContent=site.location;
     $("fact").textContent=site.fact;
     $("provider").textContent=site.credit;
     for (const button of destinations) button.setAttribute("aria-pressed",button.dataset.site===site.key);
-    models.removeAll();
     controls.reset(site);
-    if (!cache.has(site)) cache.set(site,makeMesh(site));
-    model=cache.get(site);
-    batch(models,model);
     refresh();
     $("load").hidden=true;
-    if (site.key==="paris") {
-      paris ??= fetch("assets/landscape/paris.json").then(response=>response.json())
-        .then(data=>parisBuildings(selected,data));
-      const blocks=await paris;
+  }
+  async function visit(selected) {
+    const token=++version;
+    try {
+      await loadTerrain(selected);
       if (token!==version) return;
-      city=blocks;
+      showSite(selected);
+      if (site.key!=="paris" || parisMesh) return;
+
+      // Do not triangulate the city after a visitor has left. Reuse its
+      // geometry on return so the grid only needs to be built once.
+      parisRequest ??= fetch("assets/landscape/paris.json").then(response=>{
+        if (!response.ok) throw new Error("Missing Paris buildings");
+        return response.json();
+      }).catch(error=>{ parisRequest=null; throw error });
+      const data=await parisRequest;
+      if (token!==version) return;
+      city=parisMesh=parisBuildings(site,data);
+      parisRequest=null;
       batch(models,city);
       refresh();
+    } catch (error) {
+      if (token===version) failed(error);
     }
   }
 
   for (const button of destinations) button.onclick=()=>{
     const next=places.find(place=>place.key===button.dataset.site);
     history.replaceState(null,"","#"+next.key);
-    visit(next).catch(failed);
+    visit(next);
   };
   function change(delta) {
-    level=Math.max(17,Math.min(27,level+delta));
+    const next=Math.max(17,Math.min(27,level+delta));
+    if (next===level && visible) return;
+    level=next;
     visible=true;
     refresh();
   }
@@ -160,7 +182,6 @@ async function start() {
     if (e.key==="+" || e.key==="=") change(1);
     if (e.key==="-") change(-1);
   });
-  const initial=places.find(place=>place.key===location.hash.slice(1)) || places[0];
   await Promise.all([visit(initial),imagery(C,globe)]);
 }
 function failed(error) {

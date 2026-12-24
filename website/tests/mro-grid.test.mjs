@@ -29,6 +29,64 @@ test("The apron and hangar identify the same cells through the doorway at L25–
   }
 });
 
+test("Every arrangement of eight neighbours emits each occupied edge exactly once",()=>{
+  const grid=new StandGrid(27), base=grid.key(new Vector3());
+  const strides=[1<<20,1<<10,1];
+  const keys=Array.from({length:8},(_,i)=>base+strides.reduce((n,s,j)=>n+((i>>j)&1)*s,0));
+  let reuse;
+  for(let mask=1;mask<256;mask++) {
+    const cells=keys.filter((_,i)=>mask&(1<<i));
+    const expected=new Set();
+    for(const key of cells) for(let axis=0;axis<3;axis++) {
+      const [a,b]=strides.filter((_,j)=>j!==axis);
+      for(const start of [key,key+a,key+b,key+a+b]) expected.add(start+":"+strides[axis]);
+    }
+    const {buffer,used}=grid.edges(cells,reuse);
+    reuse=buffer;
+    const key=i=>strides.reduce((n,s,j)=>n+s*(buffer[i+j]+512),0);
+    for(let i=0;i<used;i+=6) {
+      const start=key(i);
+      assert.ok(expected.delete(start+":"+(key(i+3)-start)));
+    }
+    assert.equal(expected.size,0);
+  }
+});
+
+test("Projected and cached hangar shells match independently rasterized surfaces",()=>{
+  const steel=docks.fixed;
+  for(const level of [25,26,27,29]) {
+    const display=new StandGrid(level,bay.position);
+    const shell=display.surface(steel,sim.control,sim.structures.get(steel));
+    assert.deepEqual(new Set(shell),display.aircraft(steel));
+    if(level===29) {
+      const revisit=new StandGrid(level,bay.position);
+      assert.equal(revisit.surface(steel,sim.control,sim.structures.get(steel)),shell);
+    }
+  }
+});
+
+test("Selection keeps stationary wire buffers but moving cells update their culling bounds",()=>{
+  const group=new Group(), overlays=createOverlays(group,sim,plane);
+  const wire=group.getObjectByName("Occupancy grid").children[0];
+  const frame=sim.update(sim.sample(10),27);
+  overlays.refresh(frame,0,true);
+  const position=wire.geometry.attributes.position, version=position.version;
+  const alpha=wire.material.uniforms.alpha.value;
+  overlays.refresh(sim.update(sim.sample(11),27),1,true);
+  assert.notEqual(wire.material.uniforms.alpha.value,alpha);
+  assert.equal(wire.geometry.attributes.position,position);
+  assert.equal(position.version,version);
+  const previous=wire.geometry.boundingSphere.clone();
+  overlays.refresh(sim.update(sim.sample(19),27),1,true);
+  const {boundingSphere,attributes,drawRange}=wire.geometry;
+  assert.ok(!previous.equals(boundingSphere));
+  const v=new Vector3();
+  for(let i=0;i<drawRange.count;i++) {
+    v.fromBufferAttribute(attributes.position,i);
+    assert.ok(boundingSphere.distanceToPoint(v)<1e-8);
+  }
+});
+
 test("Translated decks clear all structures for a complete docking cycle",()=>{
   for(const key of sim.fixed.keys()) assert.ok(!sim.aircraft.has(key));
   let previous;

@@ -129,14 +129,26 @@ test("Every page links to the three homepage sections in order and the GitHub re
   assert.match(home,/assets\/images\/voxel-path\.svg/);
 });
 
+test("The homepage can load its sections without preloading the 3D scene",()=>{
+  const home=read("index.html");
+  const assets=home.match(/<template id="journey-assets">.*?<\/template>/s)?.[0];
+  assert.ok(assets);
+  for (const file of ["earth.jpg","lights.jpg","station.glb","three.module.min.js","journey/main.js"]) {
+    assert.ok(assets.includes(file),file);
+    assert.ok(!home.replace(assets,"").includes(file),file+" loads outside the deferred template");
+  }
+  assert.match(home,/<link rel="preload" as="font"/);
+});
+
 test("Earth and ISS share one globe and bookmarked guide examples survive the move",()=>{
   const home=read("index.html"), globe=read("globe.html");
   assert.match(home,/href="globe\.html#guide-example"/);
   assert.match(globe,/data-site="earth"/);
   assert.match(globe,/data-site="iss"/);
-  assert.match(globe,/id="markers"/);
+  const canvases=[...globe.matchAll(/<canvas id="([^"]+)"/g)].map(match=>match[1]);
+  assert.deepEqual(canvases,["stars","hero-planet","markers","hero-overlay"]);
+  assert.ok(globe.indexOf('id="hero-planet"')<globe.indexOf('id="map"'));
   assert.match(globe,/id="depth"/);
-  assert.match(globe,/id="hero-overlay"/);
   assert.match(globe,/js\/explorer\.js/);
   assert.match(read("explorer/index.html"),/globe\.html" \+ location.search \+ location.hash/);
 });

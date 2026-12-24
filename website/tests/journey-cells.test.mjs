@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import * as T from "../js/vendor/three/three.module.min.js";
 import { createA350 } from "../js/airport/a350.js";
 import { createCells, prepareBatches, surfaceReader } from "../js/journey/cells.js";
-import { departure, itinerary, localToECEF } from "../js/journey/route.js";
+import { createRepair } from "../js/journey/repair.js";
+import { departure, itinerary, localToECEF, repairStart } from "../js/journey/route.js";
 import { journeyAt } from "../js/journey/warp.js";
 import { cellHierarchy, cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
 
@@ -102,6 +103,22 @@ test("Batched A350 cells match direct triangle tests from the approach through l
   const expected=times.map(sample);
   assert.ok(expected.some(hits=>hits.length>30));
   prepareBatches(jet);
+  times.forEach((seconds,i)=>assert.deepEqual(sample(seconds),expected[i],seconds+" seconds"));
+});
+
+test("Batched tool cells match direct triangle tests through fastening and withdrawal",()=>{
+  const repair=createRepair(), read=surfaceReader(localToECEF);
+  const times=[67.5,69.5,71,73,75,77.5,78.7];
+  function sample(seconds) {
+    const {t}=journeyAt(seconds);
+    repair.update(t-repairStart);
+    const {target,focus,depth}=itinerary(t,repair.tip), level=Math.round(depth);
+    const center=(focus??target).clone().applyMatrix4(localToECEF);
+    return read(repair.arm,level,center,level>=30?9:15);
+  }
+  const expected=times.map(sample);
+  assert.ok(expected.every(hits=>hits.length>0));
+  prepareBatches(repair.arm);
   times.forEach((seconds,i)=>assert.deepEqual(sample(seconds),expected[i],seconds+" seconds"));
 });
 

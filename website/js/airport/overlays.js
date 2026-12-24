@@ -6,8 +6,10 @@ const axes=rotation.clone().transpose();
 // One draw per grid. Shared edges are drawn once, allowing a stronger
 // stroke without dark seams where several neighbours meet. Reduce opacity
 // gradually when an entire cell projects to just a few pixels.
-function wireCells(parent) {
+function wireCells(parent,fixed=false) {
   const geometry=new T.BufferGeometry();
+  const bounds=new T.Box3();
+  geometry.boundingSphere=new T.Sphere();
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{side:{value:1},tint:{value:new T.Color()},alpha:{value:1}},
@@ -31,26 +33,39 @@ function wireCells(parent) {
   });
   const mesh=new T.LineSegments(geometry,material);
   mesh.rotation.setFromRotationMatrix(axes);
-  mesh.frustumCulled=false;
   mesh.renderOrder=2;
   parent.add(mesh);
-  let position;
+  let position,lastLevel,lastKeys;
   return (grid,keys,color,opacity)=>{
-    const {buffer,used}=grid.edges(keys,position?.array);
+    material.uniforms.alpha.value=opacity;
+    // A stopped deck or scanner can retain the same cells across ticks.
+    // Selection still changes its opacity without re-uploading geometry.
+    if(lastLevel===grid.level && lastKeys && lastKeys.size===keys.size) {
+      let same=true;
+      for(const key of keys) if(!lastKeys.has(key)) { same=false; break; }
+      if(same) return;
+    }
+    const reuse=!fixed && lastLevel===grid.level ? position?.array : undefined;
+    const {buffer,used}=grid.edges(keys,reuse,bounds);
+    lastLevel=grid.level;
+    if(!fixed) lastKeys=keys;
     if(position?.array!==buffer) {
       if(position) geometry.dispose();
-      position=new T.BufferAttribute(buffer,3).setUsage(T.DynamicDrawUsage);
+      position=new T.BufferAttribute(fixed?buffer.slice(0,used):buffer,3);
+      if(!fixed) position.setUsage(T.DynamicDrawUsage);
       geometry.setAttribute("position",position);
     }
     position.clearUpdateRanges();
     position.addUpdateRange(0,used);
     position.needsUpdate=true;
     geometry.setDrawRange(0,used/3);
+    // Bound only occupied cells. The spare vertices in a reusable buffer
+    // should never affect culling when a machine moves or changes level.
+    bounds.getBoundingSphere(geometry.boundingSphere);
     mesh.position.copy(grid.shift).multiplyScalar(-grid.size).applyMatrix4(axes);
     mesh.scale.setScalar(grid.size);
     material.uniforms.side.value=grid.size;
     material.uniforms.tint.value.setHex(color);
-    material.uniforms.alpha.value=opacity;
   };
 }
 
@@ -116,7 +131,7 @@ export function createOverlays(parent,sim,plane) {
   const fleet=sim.sample(0).units.map((unit,i)=>({
     wire:wireCells(group),scan:sensor(parent,sim,i,unit.base?0x1fffd2:0x4edfff)
   }));
-  const air=wireCells(group), chosen=locator(0xcaffff);
+  const air=wireCells(group,true), chosen=locator(0xcaffff);
   const danger=new T.Group();
   danger.name="Refused cells";
   group.add(chosen,danger);
@@ -156,7 +171,7 @@ export function createOverlays(parent,sim,plane) {
       if(!showGrid) return;
       const g=sim.display;
       if(airLevel!==g.level) {
-        const shell=g===sim.control?sim.aircraft:g.aircraft(plane);
+        const shell=g.surface(plane,sim.control,sim.aircraft);
         air(g,shell,0x008bc8,.55);
         placeAlerts(g,shell);
         airLevel=g.level;

@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id);
 const canvas=$("apron"), panel=$("panel"), content=$("content");
 const views=[...document.querySelectorAll("[data-view]")];
 const distance=v=>v<1?Math.round(v*100)+" cm":v+" m";
-const count=v=>v.toLocaleString("en-US");
+const count=new Intl.NumberFormat("en-US").format;
 const V=T.Vector3;
 
 const handleEscape = setupPage("Aircraft MRO","about");
@@ -211,12 +211,19 @@ function setup() {
     add("button","Follow "+u.name,"button").onclick=()=>{panel.close(); focus(current,active)};
   };
 
+  // Preserve live-region text nodes while the simulation samples new
+  // poses. Selection, status and addresses change less often than cells.
+  const selectedId=$("selected").querySelector("b"), selectedAction=$("selected").querySelector("span");
+  const address=$("address").querySelector("code"), resolution=$("resolution");
+  function write(node,text) {
+    if(node.textContent!==text) node.textContent=text;
+  }
   function notice(title,note,alarm=false) {
-    const el=$("advisory");
-    el.hidden=!title;
+    const el=$("advisory"), hidden=!title;
+    if(el.hidden!==hidden) el.hidden=hidden;
     el.classList.toggle("alarm",alarm);
-    el.firstElementChild.textContent=title??"";
-    el.lastElementChild.textContent=note??"";
+    write(el.firstElementChild,title??"");
+    write(el.lastElementChild,note??"");
   }
   function refresh() {
     dirty=false;
@@ -229,7 +236,8 @@ function setup() {
       }
       const {units}=area.snapshot;
       area.tags.forEach((tag,i)=>{
-        tag.setAttribute("aria-pressed",area===current&&i===area.active);
+        const pressed=String(area===current&&i===area.active);
+        if(tag.getAttribute("aria-pressed")!==pressed) tag.setAttribute("aria-pressed",pressed);
         tag.classList.toggle("warning",!!units[i].warning);
       });
       if(view==="overview"||area===current) {
@@ -244,12 +252,12 @@ function setup() {
       }
     }
     const {snapshot,active,sim}=current, unit=snapshot.units[active];
-    $("counts").textContent=total+(view==="hangar"?" decks · ":" units · ")+count(cells)+" cells";
-    $("selected").querySelector("b").textContent=unit.id;
-    $("selected").querySelector("span").textContent=unit.zone+" · "+unit.action;
-    $("address").querySelector("code").textContent=unit.code.id;
-    $("resolution").firstElementChild.textContent="L"+level;
-    $("resolution").lastElementChild.textContent=distance(sim.display.size)+"/side";
+    write($("counts"),total+(view==="hangar"?" decks · ":" units · ")+count(cells)+" cells");
+    write(selectedId,unit.id);
+    write(selectedAction,unit.zone+" · "+unit.action);
+    write(address,unit.code.id);
+    write(resolution.firstElementChild,"L"+level);
+    write(resolution.lastElementChild,distance(sim.display.size)+"/side");
     const {t,warning,withdrawing,lift}=snapshot;
     if(warning) {
       const text=current===stand?"Fuselage":"Wing";
@@ -309,7 +317,7 @@ function setup() {
   new ResizeObserver(resize).observe(canvas);
   resize();
   let last=0,elapsed=0,slow=0;
-  const previousView=new T.Matrix4();
+  const previousView=new T.Matrix4(), loading=$("load");
   function render(now) {
     const dt=last?Math.min(.2,(now-last)/1000):0;
     last=now;
@@ -332,7 +340,7 @@ function setup() {
       world.update(camera,orbit.center);
       placeTags();
       renderer.render(world.scene,camera);
-      $("load").hidden=true;
+      if(!loading.hidden) loading.hidden=true;
     }
     requestAnimationFrame(render);
   }

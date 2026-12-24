@@ -63,6 +63,51 @@ test("Elevation grids match the landmark datums and blend into the globe", async
   }
 });
 
+test("Only sampled terrain loads, including camera travel outside the initial site", async t=>{
+  const {provider,loadTerrain,elevation}=await import("../js/landscape/terrain.js?travel");
+  const requests=[];
+  t.mock.method(globalThis,"fetch",async url=>{
+    requests.push(url);
+    return new Response(await readFile(new URL("../"+url,import.meta.url)));
+  });
+  const {callback}=provider({
+    GeographicTilingScheme:class {
+      tileXYToRectangle(x,y,level) {
+        const width=Math.PI/2**level;
+        return {west:x*width-Math.PI,north:Math.PI/2-y*width,width};
+      }
+    },
+    CustomHeightmapTerrainProvider:class { constructor(options) { return options } },
+  });
+  // The root tiles contain all sites but no vertices within their patches.
+  for (const x of [0,1]) assert.deepEqual(await callback(x,0,0),new Float32Array(33*33));
+  assert.deepEqual(requests,[]);
+  for (const [index,site] of places.entries()) {
+    const span=180/2**10;
+    const x=Math.floor((site.lon+180)/span), y=Math.floor((90-site.lat)/span);
+    const [grid,sample]=await Promise.all([callback(x,y,10),loadTerrain(site)]);
+    const expected=Float32Array.from({length:33*33},(_,i)=>
+      sample((x+i%33/32)*span-180,90-(y+Math.floor(i/33)/32)*span));
+    assert.deepEqual(grid,expected);
+    assert.ok(Math.abs(elevation(site.lon,site.lat)-site.height)<.063);
+    assert.deepEqual(await callback(x,y,10),grid);
+    assert.equal(requests.length,index+1);
+    assert.equal(requests[index],"assets/landscape/"+site.key+".bin");
+  }
+});
+
+test("A failed terrain request does not poison the site cache", async t=>{
+  const {loadTerrain}=await import("../js/landscape/terrain.js?retry");
+  const site=places[0];
+  let count=0;
+  t.mock.method(globalThis,"fetch",async url=>++count===1 ? new Response(null,{status:404}) :
+    new Response(await readFile(new URL("../"+url,import.meta.url))));
+  await assert.rejects(loadTerrain(site),/Missing terrain/);
+  const sample=await loadTerrain(site);
+  assert.equal(await loadTerrain(site),sample);
+  assert.equal(count,2);
+});
+
 test("Terrain patches retain the center at each level, including the summit on L22", ()=>{
   const {lon,lat}=places.find(site=>site.key==="fuji");
   const point=wgs84ToECEF(lat,lon,0);

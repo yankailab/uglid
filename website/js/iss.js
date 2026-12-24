@@ -1,6 +1,6 @@
 import { createFlightScene } from "./flight-scene.js";
 import { initialOrbit, loadOrbit, orbitProvider } from "./orbit.js";
-import { cellSize, ecefToWGS84, fromECEF } from "./uglid.js";
+import { cellSize, ecefToWGS84, idFromECEF } from "./uglid.js";
 import { orbitHalo, splitAt } from "./view.js";
 
 const $ = id => document.getElementById(id);
@@ -13,7 +13,7 @@ export function spinLongitude(lon,elapsedMs) {
   return lon - elapsedMs * rad * .0015;
 }
 
-export function createTracker(showDetails,motion) {
+export function createTracker(showDetails,motion,layer) {
   let orbit = initialOrbit(), paused;
   function refresh() {
     loadOrbit().then(next=>{
@@ -30,7 +30,7 @@ export function createTracker(showDetails,motion) {
   const resolution = $("resolution"), selection = $("selected").querySelector("span");
   let dirty = true, previousCells;
   function invalidate() { dirty = true }
-  const drawFlight = createFlightScene($("hero-planet"),invalidate);
+  const drawFlight = createFlightScene(layer,invalidate);
   const angles = {panX:0,panY:0};
   const fingers = new Map();
   let depth = 6, target = 6;
@@ -39,7 +39,7 @@ export function createTracker(showDetails,motion) {
   function resetCamera(level=6) {
     const now = paused?.time ?? Date.now();
     const elements = paused?.orbit ?? orbit;
-    const [x,y,z] = elements.at(elements.time(now)).xyz;
+    const [x,y,z] = elements.positionAt(elements.time(now));
     angles.lon = Math.atan2(y,x)-53*rad;
     angles.lat = (z<0?-21:21)*rad;
     angles.panX = angles.panY = 0;
@@ -106,7 +106,7 @@ export function createTracker(showDetails,motion) {
     const source = replay ? "Orbit replay" : elements.source === "cache" ? "Cached orbit estimate"
       : elements.source === "snapshot" ? "Saved orbit estimate" : "Orbit estimate";
     sample = {time:now,orbit:elements,ms,source,provider:orbitProvider(elements),epoch:elements.epoch,xyz,level,speed,getCells:result.getCells};
-    indicators(result,fromECEF(...xyz,level).id,replay);
+    indicators(result,idFromECEF(...xyz,level),replay);
   }
 
   let touchStart, moved;
@@ -130,6 +130,7 @@ export function createTracker(showDetails,motion) {
     updateMotion();
   }
   function activate() {
+    halo.style.opacity = "";
     previousLevel = null;
     resetCamera(maxLevel);
     updateMotion();
@@ -199,6 +200,6 @@ export function createTracker(showDetails,motion) {
     }
     e.preventDefault();
   }
-  return {canvas:overlay,activate,resize,tick,keydown,showAddress,toggleMotion,
+  return {canvas:overlay,activate,resize,invalidate,tick,keydown,showAddress,toggleMotion,
     reset:resetCamera,focus:()=>resetCamera(maxLevel),step:delta=>zoom(Math.round(target)+delta)};
 }

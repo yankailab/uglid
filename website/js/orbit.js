@@ -156,7 +156,9 @@ function orbitFor({record, source, provider}, now) {
     return staleAt(wallMs) ? epoch + (wallMs - now) % (period * 1000) : wallMs;
   }
 
-  function at(ms) {
+  // Only the station itself needs the inertial tangent and orbital speed.
+  // Samples along the path use the identical position calculation.
+  function propagate(ms,positionOnly) {
     if (!Number.isFinite(ms)) throw new RangeError("Expected a finite Unix time in milliseconds.");
     const state = sgp4(sat, (ms - epoch) / 60000);
     if (!state) throw new RangeError("Cannot propagate the ISS at this time.");
@@ -166,20 +168,24 @@ function orbitFor({record, source, provider}, now) {
       return [x * 1000, y * 1000, z * 1000];
     };
     const xyz = metres(state.position);
+    if (positionOnly) return xyz;
     // Rotate the inertial tangent into ECEF axes for model orientation. This is
     // orbital velocity in m/s, not the derivative of the ground-relative track.
     const velocity = metres(state.velocity);
     return {xyz, velocity, speed:Math.hypot(...velocity) / 1000};
   }
 
+  const at = ms => propagate(ms,false);
+  const positionAt = ms => propagate(ms,true);
+
   function trajectory(ms) {
     // Rotate each sample at its own time. The endpoints do not coincide because
     // Earth turns during an orbit, so the renderer must leave this curve open.
     const step = period * 1000 / 360;
-    return Array.from({length:361}, (_,i) => at(ms + (i - 180) * step).xyz);
+    return Array.from({length:361}, (_,i) => positionAt(ms + (i - 180) * step));
   }
 
-  return {epoch, source, provider, staleAt, period, time, at, trajectory};
+  return {epoch, source, provider, staleAt, period, time, at, positionAt, trajectory};
 }
 
 let pending;

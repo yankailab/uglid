@@ -1,3 +1,4 @@
+import { createPlanetLayer } from "./planet-layer.js";
 import { details } from "./details.js";
 import { label, setIcon, setupPage, toggleFullScreen } from "./ui.js";
 import { resizeCanvas, watchStars } from "./view.js";
@@ -7,6 +8,7 @@ const globe = $("globe"), framing = $("framing"), heading = document.querySelect
 const views = document.querySelector(".destinations");
 const modes = {};
 let active, last, cells = true;
+const layer = createPlanetLayer($("hero-planet"),() => active?.invalidate());
 
 const handleEscape = setupPage("Imagery & credits","credits");
 document.addEventListener("keydown",handleEscape);
@@ -43,7 +45,7 @@ async function openView() {
     const create = iss ? (await import("./iss.js")).createTracker
                        : (await import("./globe.js")).createGlobe;
     if (iss!==(location.hash==="#iss")) return;
-    modes[mode] ??= create(details,motion);
+    modes[mode] ??= create(details,motion,layer);
   }
   globe.dataset.mode = mode;
   $("map").hidden = iss;

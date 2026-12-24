@@ -2,10 +2,8 @@ import * as T from "../vendor/three/three.module.min.js";
 import { makeEarth, setSurface } from "../surface.js";
 import {
   createOrbitTrack, drawCells, drawPath, frameStation, project,
-  setStationCamera, shadowMap, stationAttitude, stationDisplay,
+  createStationScene, drawStationPin, maskStation, stationAttitude, stationDisplay,
 } from "../flight-scene.js";
-import { createOccupancy } from "../occupancy.js";
-import { loadStation } from "../station.js";
 import { drawAxes, rootAxes } from "../grid.js";
 import { drawSurfaceGrid } from "../surface-grid.js";
 import { equator, pole } from "../occlusion.js";
@@ -53,20 +51,10 @@ export function stationFrame(view,position,display) {
 }
 
 export function createSpace(renderer) {
-  const camera=new T.OrthographicCamera(), planet=new T.Scene(), station=new T.Scene();
-  const earth=makeEarth(()=>{}), light=new T.DirectionalLight(0xfff7e8,2.4);
-  const shade=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(shadowMap()),depthWrite:false}));
-  shade.renderOrder=1;
-  planet.add(earth.surface,shade);
-  station.add(new T.AmbientLight(0xdbeaff,1.75),light);
+  const station=createStationScene(renderer);
+  const earth=makeEarth();
+  station.planet.add(earth.surface);
   const orbitTrack=createOrbitTrack();
-  let model,half,occupied;
-  loadStation().then(asset=>{
-    occupied=createOccupancy(asset);
-    half=new T.Box3().setFromObject(asset).getSize(new V()).multiplyScalar(.5);
-    model=asset;
-    station.add(asset);
-  }).catch(error=>console.warn("ISS geometry unavailable",error));
 
   return (screen,{ms,orbit,xyz,velocity,clock,pose},drawTerrain)=>{
     const {ctx,w,h,frame}=screen;
@@ -77,7 +65,7 @@ export function createSpace(renderer) {
     const landing=blend(clock,descentStart-2,descentStart);
     view.detail*=1-.84*landing;
     const attitude=stationAttitude(xyz,velocity);
-    const bounds=half??new V(30,54.5,35);
+    const {half:bounds,occupied}=station;
     const display=clock<orbitDuration ? approachDisplay(view,position,attitude,bounds,depth)
       : stationDisplay(view,position,attitude,bounds,depth);
     const span=109*display.factor*scale;
@@ -97,24 +85,16 @@ export function createSpace(renderer) {
     const focus=stationFocus?position:clock>=descentStart?origin:surfaceFocus(background);
     setSurface(earth.surface,background);
 
-    setStationCamera(camera,view,display,icon);
-    shade.visible=visible;
-    shade.material.opacity=reveal*(1-blend(depth,16,21));
-    shade.scale.setScalar(234*display.factor);
+    station.prepare(view,display,icon,depth,visible?reveal:0);
     const terrainDepth=drawTerrain?.depth ?? 0;
-    if (terrainDepth<12) renderer.render(planet,camera);
+    if (terrainDepth<12) renderer.render(station.planet,station.camera);
     if (drawTerrain) {
       drawTerrain.render();
       // The orbit camera is in station-local metres, independent of the
       // perspective camera rendering the surface below.
       renderer.clearDepth();
     }
-    if (visible && model) {
-      model.quaternion.copy(display.pose);
-      model.scale.setScalar(display.factor*reveal);
-      light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
-      renderer.render(station,camera);
-    }
+    if (visible) station.render(display,reveal);
 
     ctx.save();
     const surface=1-blend(terrainDepth,11.4,12);
@@ -130,18 +110,11 @@ export function createSpace(renderer) {
     }
     if (clock<orbitDuration || arrival>0) {
       ctx.globalAlpha=arrival || (1-.65*blend(depth,10,20))*(1-blend(clock,21,orbitDuration-1));
-      drawPath(ctx,view,orbitTrack(orbit,ms,xyz,depth).points);
+      if (ctx.globalAlpha) drawPath(ctx,view,orbitTrack(orbit,ms,xyz,depth).points);
     }
     if (visible) {
-      ctx.save();
       ctx.globalAlpha=reveal;
-      const mask=ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.65*span);
-      mask.addColorStop(.48,"#000");
-      mask.addColorStop(1,"transparent");
-      ctx.globalCompositeOperation="destination-out";
-      ctx.fillStyle=mask;
-      ctx.fillRect(icon.x-span,icon.y-span,span*2,span*2);
-      ctx.restore();
+      maskStation(ctx,icon,span,.65);
       const cells=occupied?occupied(xyz,attitude,level):[cellOf(position)];
       // At a split, briefly retain the enclosing cell while the new
       // edges appear. Both levels use the current, unscaled ISS.
@@ -153,14 +126,7 @@ export function createSpace(renderer) {
       }
       ctx.globalAlpha=reveal*split;
       drawCells(ctx,cellView,cells);
-      if (!model || Math.hypot(pin.x-icon.x,pin.y-icon.y)>.25*span) {
-        ctx.beginPath();
-        ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
-        ctx.fillStyle="#ff944c";
-        ctx.fill();
-        ctx.strokeStyle="white";
-        ctx.stroke();
-      }
+      drawStationPin(ctx,pin,icon,span,!!occupied);
     }
     ctx.restore();
     return {view:background,focus,station:stationFocus};

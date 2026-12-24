@@ -12,7 +12,12 @@ export function localFrame({lon,lat,height}) {
   const z = [Math.cos(phi)*x[1],-Math.cos(phi)*x[0],Math.sin(phi)];
   const y = cross(z,x);
   const base = wgs84ToECEF(lat,lon,height);
-  return ([e,n,u]) => base.map((v,i) => v+e*x[i]+n*y[i]+u*z[i]);
+  // Append directly to a mesh when baking hundreds of thousands of vertices.
+  // A single camera or selection transform still returns a standalone point.
+  return ([e,n,u],out=[]) => {
+    for (let i=0;i<3;i++) out.push(base[i]+e*x[i]+n*y[i]+u*z[i]);
+    return out;
+  };
 }
 
 export function makeMesh(site, draw = site.model) {
@@ -26,7 +31,7 @@ export function makeMesh(site, draw = site.model) {
     const channel = bit => Math.min(255,Math.round(((rgb>>bit)&255)*gain));
     const r=channel(16),g=channel(8),blue=channel(0);
     for (const point of [a,b,c]) {
-      positions.push(...world(point));
+      world(point,positions);
       colors.push(r,g,blue,255);
     }
   }

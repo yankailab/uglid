@@ -1,6 +1,6 @@
 import { length } from "./view.js";
 import { copyField, sheet } from "./ui.js";
-import { fromECEF } from "./uglid.js";
+import { idFromECEF } from "./uglid.js";
 
 const content = document.getElementById("content");
 
@@ -22,7 +22,7 @@ export function details({code,level,octant,parent},xyz,position,flight) {
   copyField("Canonical UGLID",code.id);
   copyField("128-bit wire ID and row key · Hex",code.hex);
   if (flight?.cells.length) {
-    const ids = flight.cells.map(p => fromECEF(...p,level).id).sort();
+    const ids = flight.cells.map(p => idFromECEF(...p,level)).sort();
     const list = el("details");
     list.append(el("summary",ids.length + " occupied " + (ids.length===1?"cell":"cells")),
       el("small","These cells touch the surface of NASA’s historical ISS model. The station orientation is illustrative."),

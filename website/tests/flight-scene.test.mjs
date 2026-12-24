@@ -98,12 +98,14 @@ test("Every enlarged station corner stays in the true cell, even near a split pl
 test("The orbit cache updates the station each frame and refreshes on a new pass or time jump",()=>{
   const sample = createOrbitTrack();
   const orbit = {
-    period:5580, at:xyz=>({xyz}),
+    period:5580, positionAt:t=>t,
     trajectory:t=>Array.from({length:361},(_,i)=>t+(i-180)*15500),
   };
   const {track} = sample(orbit,0,0,6);
   const next = sample(orbit,15000,15000,18);
   assert.equal(next.track,track);
+  assert.equal(sample(orbit,15000,15000,23),next);
+  assert.notEqual(sample(orbit,15000,15000,6),next);
   assert.equal(next.points[(next.points.length-1)/2],15000);
   assert.notEqual(sample(orbit,15001,15001,18).track,track);
   const rewind = sample(orbit,0,0,6);
@@ -112,7 +114,7 @@ test("The orbit cache updates the station each frame and refreshes on a new pass
 });
 
 test("Refinement preserves both ends of the open path and pins the junction to the current time", () => {
-  const orbit = {period:5580,at:t=>({xyz:t})};
+  const orbit = {period:5580,positionAt:t=>t};
   const step = orbit.period*1000/360;
   const path = Array.from({length:361},(_,i)=>(i-180)*step);
   for (const level of [5,8,18]) for (const time of [-15000,0,15000]) {

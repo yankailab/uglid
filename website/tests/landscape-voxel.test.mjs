@@ -59,6 +59,25 @@ test("ECEF landscape surfaces agree with an exhaustive triangle-box search in ev
   }
 });
 
+test("Dense and sparse cell tracking keep identical first-hit order on overlapping faces", () => {
+  // Each face leaves holes in the other's bounding box. Encountering the
+  // first one twice cannot cause the second to be skipped.
+  const lower = [-3,-2,-1, 2,-2,-1, -3,3,-1];
+  const upper = [2,3,-1, -3,3,-1, 2,-2,-1];
+  const faces = [...lower,...lower,...upper,...lower,...upper];
+  const dense = voxelize(faces,27);
+  assert.equal(dense.length,6*6*3);
+  assert.deepEqual(dense,voxelize([...lower,...upper],27));
+  // A single remote point expands the volume without changing the local
+  // hits. Both packed and oversized sparse keys must preserve the order.
+  for (const far of [100,1000000]) {
+    const spread = [...faces,...Array(9).fill(far)];
+    const sparse = voxelize(spread,27);
+    assert.deepEqual(sparse.slice(0,-3),dense);
+    assert.deepEqual(voxelize(spread,27,{center:[0,0,0],radius:5}),dense);
+  }
+});
+
 test("Thin diagonal structures cross cell corners without filling the bounding volume", () => {
   const segment = [-4000,-4000,-4000, 4000,4000,4000, 0,0,0];
   const occupied = centres(voxelize(segment,27));

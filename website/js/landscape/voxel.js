@@ -48,8 +48,21 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
   const z1 = Math.floor(Math.min(maxZ,fz+radius)/side);
   const nx = x1-x0+1, ny = y1-y0+1, nz = z1-z0+1;
   if (nx <= 0 || ny <= 0 || nz <= 0) return new Float64Array();
-  const packed = Number.isSafeInteger(nx*ny*nz);
-  const seen = new Set(), result = [];
+  // Small focus windows contain thousands of overlapping faces. A byte
+  // per cell makes duplicate checks cheap. Keep a sparse set for long
+  // structures whose bounding volume can be much larger than the mesh.
+  const volume = nx*ny*nz;
+  const dense = volume <= 64**3 ? new Uint8Array(volume) : null;
+  const packed = Number.isSafeInteger(volume);
+  const seen = dense ? null : new Set(), result = [];
+
+  function covered(i,j,k,u,v,w) {
+    for (let z=k; z<=w; z++) for (let y=j; y<=v; y++) {
+      const row = nx*(y-y0 + ny*(z-z0)) - x0;
+      for (let x=i; x<=u; x++) if (!dense[row+x]) return false;
+    }
+    return true;
+  }
 
   // The triangle bounds handle the three grid axes. Cache the remaining
   // separating axes (one face normal and nine edge cross products) once
@@ -90,14 +103,15 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
     let key;
     if (leaf) {
       key = packed ? i-x0 + nx*(j-y0 + ny*(k-z0)) : i+","+j+","+k;
-      if (seen.has(key)) return;
+      if (dense ? dense[key] : seen.has(key)) return;
     }
     const lx=i*side, ly=j*side, lz=k*side;
     const hx=(u+1)*side, hy=(v+1)*side, hz=(w+1)*side;
     if (focus && outside(lx,ly,lz,hx,hy,hz)) return;
     if (count && !intersects(lx-ax,ly-ay,lz-az,hx-ax,hy-ay,hz-az)) return;
     if (leaf) {
-      seen.add(key);
+      if (dense) dense[key]=1;
+      else seen.add(key);
       result.push(lx+side/2,ly+side/2,lz+side/2);
     } else if (u-i >= v-j && u-i >= w-k) {
       const mid = Math.floor((i+u)/2);
@@ -118,14 +132,20 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
     ax=positions[t]; ay=positions[t+1]; az=positions[t+2];
     const bx=positions[t+3], by=positions[t+4], bz=positions[t+5];
     const cx=positions[t+6], cy=positions[t+7], cz=positions[t+8];
-    const i = Math.floor(Math.min(ax,bx,cx)/side), u = Math.floor(Math.max(ax,bx,cx)/side);
-    const j = Math.floor(Math.min(ay,by,cy)/side), v = Math.floor(Math.max(ay,by,cy)/side);
-    const k = Math.floor(Math.min(az,bz,cz)/side), w = Math.floor(Math.max(az,bz,cz)/side);
+    let i = Math.floor(Math.min(ax,bx,cx)/side), u = Math.floor(Math.max(ax,bx,cx)/side);
+    let j = Math.floor(Math.min(ay,by,cy)/side), v = Math.floor(Math.max(ay,by,cy)/side);
+    let k = Math.floor(Math.min(az,bz,cz)/side), w = Math.floor(Math.max(az,bz,cz)/side);
     if (i>x1 || u<x0 || j>y1 || v<y0 || k>z1 || w<z0) continue;
-    count = 0;
     // A connected triangle spanning only one grid dimension hits every
     // cell along that span. Test this before applying the focus bounds.
-    if ((i!==u) + (j!==v) + (k!==w) > 1) {
+    const dimensions=(i!==u)+(j!==v)+(k!==w);
+    // Skip the separating axes and recursive traversal only if every
+    // possible hit in this triangle's clipped bounds is already present.
+    i=Math.max(i,x0); j=Math.max(j,y0); k=Math.max(k,z0);
+    u=Math.min(u,x1); v=Math.min(v,y1); w=Math.min(w,z1);
+    if (dense && covered(i,j,k,u,v,w)) continue;
+    count = 0;
+    if (dimensions > 1) {
       ux=bx-ax; uy=by-ay; uz=bz-az;
       vx=cx-ax; vy=cy-ay; vz=cz-az;
       edge(ux,uy,uz);
@@ -133,8 +153,7 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
       edge(cx-bx,cy-by,cz-bz);
       axis(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
     }
-    visit(Math.max(i,x0),Math.max(j,y0),Math.max(k,z0),
-      Math.min(u,x1),Math.min(v,y1),Math.min(w,z1));
+    visit(i,j,k,u,v,w);
   }
   return new Float64Array(result);
 }

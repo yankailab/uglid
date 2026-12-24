@@ -48,7 +48,10 @@ export function createWorld() {
       state.frame=sim.sample(state.time);
     };
     state.refresh=(level,show)=>{
-      const next=sim.update(state.frame,level,state.snapshot);
+      // A paused camera or selection change can redraw the current grid
+      // without making a second reservation for the same simulation tick.
+      const unchanged=state.frame===state.snapshot && level===sim.display.level;
+      const next=unchanged?state.snapshot:sim.update(state.frame,level,state.snapshot);
       if(!next) {
         if(!state.snapshot) throw new Error("Blocked initial position at "+id);
         state.seek(state.snapshot.t);
