@@ -1,5 +1,6 @@
 import * as THREE from "./vendor/three/three.module.min.js";
 import { equator, pole } from "./occlusion.js";
+const quad = new THREE.PlaneGeometry(2,2);
 
 // Sample the WGS 84 surface directly under each pixel. Projecting a giant
 // sphere mesh loses the sub-metre offsets between Earth and the selected cell.
@@ -11,8 +12,10 @@ export function makeEarth(invalidate) {
     return texture;
   }
   const terrain = map("earth"), lights = map("lights");
-  const quad = new THREE.PlaneGeometry(2,2);
-  function layer(order) {
+  return {surface:surfaceLayer(terrain,lights,0), overview:surfaceLayer(terrain,lights,5)};
+}
+
+export function surfaceLayer(terrain,lights,order=0) {
     const material = new THREE.ShaderMaterial({
       transparent:true, depthWrite:false, depthTest:false,
       uniforms:{
@@ -64,24 +67,35 @@ export function makeEarth(invalidate) {
           vec3 color = day.r + 1.6*day.g > day.b*1.95 ? land : sea;
           color = color * (.18+.83*sun) + glow * vec3(.28,.85,1.5) + city * vec3(1.,.79,.5);
           color.b += .016;
+          #ifdef PACIFIC
+          // On the open Pacific, keep the natural bathymetry visible and
+          // soften the specular highlight on the sunlit side of the water.
+          float water=1.-smoothstep(-.075,.045,day.r+1.6*day.g-day.b*1.95);
+          float sheen=pow(max(0.,dot(n,normalize(vec3(.235,.375,1.)))),18.);
+          vec3 pacific=vec3(.007,.079,.18)+min(day,vec3(.34))*vec3(.14,.69,.96);
+          color+=water*(pacific*(.28+.73*sun)+vec3(.12,.27,.33)*sheen*.62);
+          color+=vec3(.015,.025,.028)*n.z*(1.-water);
+          #endif
           vec2 lines = coords * vec2(24.,12.);
           vec2 widths = fwidth(lines);
           vec2 grid = abs(fract(lines + .5) - .5) / max(widths, vec2(.00001));
           float rule = 1. - smoothstep(.02,.84,min(grid.x,grid.y));
           color = mix(color,vec3(.57,.86,1.),.0875*rule*smoothstep(.08,.3,n.z)*smoothstep(.00001,.0001,length(widths)));
+          #ifdef PACIFIC
+          gl_FragColor = vec4(color,coverage*alpha);
+          #else
           // Compress bright city lights and tint the close-up so fine
           // wireframes remain distinguishable over a single terrain pixel.
           vec3 closeup = vec3(.012,.065,.14) + min(color,1.)*vec3(.08,.145,.235);
           closeup *= 1. - .62*smoothstep(.0,1.65,dot(screen,screen));
           gl_FragColor = vec4(mix(color,closeup,detail),coverage*alpha);
+          #endif
         }`,
     });
     const mesh = new THREE.Mesh(quad,material);
     mesh.frustumCulled = false;
     mesh.renderOrder = order;
     return mesh;
-  }
-  return {surface:layer(0), overview:layer(5)};
 }
 
 // The viewport and optional overview use the same orientation and textures.

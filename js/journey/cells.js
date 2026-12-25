@@ -8,8 +8,7 @@ const V=T.Vector3;
 const X=4096, Y=64, Z=1, origin=32*(X+Y+Z);
 const directions=[X,Y,Z];
 
-// For rigid meshes such as the departing aircraft, cache local bounds for
-// small runs of adjacent triangles without changing the rendered geometry.
+// Cache bounds for small batches of adjacent triangles on rigid drone parts.
 const batches=new WeakMap(), batchSize=64*3;
 export function prepareBatches(model) {
   const point=new V();
@@ -39,8 +38,7 @@ export function surfaceReader(localToECEF) {
   const transform=new T.Matrix4(), parent=new T.Matrix4();
   const point=new V(), bounds=new T.Box3(), sphere=new T.Sphere();
   let vertices=new Float64Array(0), triangles=new Float64Array(0);
-  // Stamp per object instead of clearing the whole scratch volume for each
-  // baggage cart, aircraft or robot on every frame.
+  // Stamp each pass to avoid clearing the scratch volume on every frame.
   const marks=new Uint8Array(64**3);
   let stamp=0;
   return function read(object,level,center,radius) {
@@ -155,7 +153,7 @@ export function surfaceReader(localToECEF) {
 }
 
 export function createCells(localToECEF) {
-  const read=surfaceReader(localToECEF), stationary=new WeakMap();
+  const read=surfaceReader(localToECEF);
   const inverse=localToECEF.clone().invert();
   const group=new T.Group(), center=new V(), ecef=new V(), base=new V();
   group.name="UGLID occupancy";
@@ -249,24 +247,9 @@ export function createCells(localToECEF) {
     flags.fill(0);
     flags[origin]=occupied;
     const radiusSq=(radius*side)**2;
-    for (const {object,samples,moving=false,color=0x36d5ff,opacity:strength=1} of targets) {
+    for (const {object,color=0x36d5ff,opacity:strength=1} of targets) {
       if (!group.visible || !visible(object) || strength<=0) continue;
-      let hits;
-      if (samples && ecef.distanceTo(samples.focus)<=(samples.radius-radius)*side) {
-        hits=samples.hits;
-      } else if (moving) {
-        hits=read(object,level,ecef,radius);
-      } else {
-        // Retain a few extra rings so panning does not re-index a stationary
-        // aircraft or building at each frame.
-        let cache=stationary.get(object);
-        if (!cache || cache.level!==level || ecef.distanceTo(cache.focus)>(cache.radius-radius)*side) {
-          const extent=Math.min(radius+3,30);
-          cache={level,radius:extent,focus:ecef.clone(),hits:read(object,level,ecef,extent)};
-          stationary.set(object,cache);
-        }
-        hits=cache.hits;
-      }
+      const hits=read(object,level,ecef,radius);
       tint.set(color);
       for (let i=0;i<hits.length;i+=3) {
         const dx=hits[i]-ecef.x, dy=hits[i+1]-ecef.y, dz=hits[i+2]-ecef.z;
