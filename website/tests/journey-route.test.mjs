@@ -51,18 +51,53 @@ test("The 50-second loop descends in three seconds and returns in two",()=>{
   }
 });
 
+const tower=towerSurface(createTower());
+const crown=new Box3().setFromArray(tower).max.y;
+
+test("The tower has an open shaft all the way through its roof",()=>{
+  const tri=new Triangle();
+  // A clear six-metre square contains the entire three-metre-radius flight shaft.
+  const shaft=new Box3(new Vector3(-3,25,towerZ-3),new Vector3(3,crown,towerZ+3));
+  for (let i=0;i<tower.length;i+=9) {
+    tri.a.fromArray(tower,i);
+    tri.b.fromArray(tower,i+3);
+    tri.c.fromArray(tower,i+6);
+    assert.ok(!shaft.intersectsTriangle(tri),"Steel obstructs the central shaft");
+  }
+});
+
+test("The QTX-3 climbs the central axis and clears the crown before the return",()=>{
+  for (const screen of screens) {
+    let height,hover;
+    for (let frame=descentEnd*30;frame<=returnEnd*30;frame++) {
+      const t=sceneTime(frame/30);
+      const {focus,range}=lens(t,screen,depthAt(t));
+      const {x,y,z}=focus, centered=Math.hypot(x,z-towerZ)<.05;
+      if (height===undefined) {
+        if (!centered) continue;
+        assert.ok(y<36,"Drone missed the entrance below the first elevated floor");
+        height=y;
+      }
+      if (hover && range>=droneRange) break;
+      assert.ok(range<droneRange && y>=height,"Lost the rising drone at "+frame/30+" s");
+      assert.ok(centered,"Drone left the shaft axis at "+frame/30+" s");
+      if (frame===returnStart*30) hover=focus;
+      if (hover) assert.ok(hover.distanceTo(focus)<.001,"Drone drifted during the pullback");
+      height=y;
+    }
+    assert.ok(hover?.y>crown+.18,"Drone did not clear the crown before the return");
+  }
+});
+
 test("The QTX-3 flies through the tower with an unobstructed view on desktop and mobile",()=>{
   const corridor=[], bounds=new Box3();
-  let previous, crossed=false;
+  let previous;
   for (let frame=descentEnd*30;frame<=returnEnd*30;frame++) {
     const seconds=frame/30, t=sceneTime(seconds), box=new Box3();
     for (const screen of screens) {
       const {eye,focus,range}=lens(t,screen,depthAt(t));
       if (range>=droneRange) continue;
       box.expandByPoint(eye).expandByPoint(focus);
-      // Cross beside the central column, below the first elevated floor.
-      const {x,y,z}=focus;
-      if (Math.abs(z-towerZ)<.2 && x>6 && x<12 && y>11 && y<36) crossed=true;
     }
     if (box.isEmpty()) continue;
     // Cover the eye, the drone and the sightline between successive frames.
@@ -72,10 +107,9 @@ test("The QTX-3 flies through the tower with an unobstructed view on desktop and
     bounds.union(volume);
     previous=box;
   }
-  assert.ok(crossed,"Flight missed the tower opening");
   const tri=new Triangle(), box=new Box3();
   const meshes={
-    tower:towerSurface(createTower()),
+    tower,
     buildings:createMetropolis().position,
     trees:createPark().position,
   };

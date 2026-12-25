@@ -1,6 +1,6 @@
 # City in the Mist
 
-The homepage animation opens above San Francisco. The [city](../../js/journey/metropolis.js), [garden](../../js/journey/park.js) and [steel tower](../../js/journey/tower.js) are fictional. The flight illustrates how a moving object occupies cells in the same Earth-fixed grid as its surroundings.
+The homepage animation opens above San Francisco. The [city](../../js/journey/metropolis.js), [garden](../../js/journey/park.js) and [Steel Babel Tower](../../js/journey/tower.js) are fictional. The flight illustrates how a moving object occupies cells in the same Earth-fixed grid as its surroundings.
 
 ## QTX-3
 

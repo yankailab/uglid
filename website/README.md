@@ -10,7 +10,7 @@ The [homepage](https://yankailab.github.io/uglid/) introduces the grid, links to
 
 ## Camera journey
 
-[City in the Mist](js/journey/timeline.js) opens above San Francisco. During the three-second descent, Earth becomes a faceted blue sphere and a fictional city comes into view. The [camera](js/journey/flight.js) follows the [QTX-3 drone](assets/journey/README.md) between buildings, across a garden and through the steel frame of a tower. The camera returns to orbit for the next 50-second loop.
+[City in the Mist](js/journey/timeline.js) opens above San Francisco. During the three-second descent, Earth becomes a faceted blue sphere and a fictional city comes into view. The [camera](js/journey/flight.js) follows the [QTX-3 drone](assets/journey/README.md) between buildings, across a garden and into the Steel Babel Tower. The drone climbs through the hollow shaft and emerges above the crown. The camera then pulls back to orbit to complete the 50-second loop.
 
 The level, side length and address describe the cell in focus. Around the drone, the grid reaches L32 (31.25 mm). The [city grid](js/journey/grid.js) uses finer cells near the flight path and coarser ones in the distance, skipping tiles outside the camera view.
 

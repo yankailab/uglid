@@ -43,28 +43,19 @@ export function createTower(){
     }
     face(...base,color[0]);
   }
-  // Reflecting plaza, water slots, and the tapering elevator capsule.
+  // The plaza surrounds a low plinth below the entrance gallery.
   turn([[.06,56,iron],[.38,56,zinc],[.38,53,slate],[.38,52,steel],[.38,40,iron],
         [.38,39,glass],[.38,24,light],[.38,23.75,zinc],[.38,13,iron],[.38,3]],60);
   turn([[.3,12,dark],[1.4,12,zinc],[1.6,10,glass],[8,10,iron],[9,18,steel],
     [9.75,18.6,dark],[10,18.6,light],[10.12,18.6,steel],[10.8,17,slate],[11,5],
   ]);
-  turn([[9,5.9,glass],[16,5.45,iron],[17,5.45,cool],[17.16,5.45,dark],[31,5.45,iron],
-        [32,5.45,glass],[52,4.6,dark],[84,4.6,glass],[104,5.5]],30);
+  turn([[11,5,slate],[11,4.6,cool],[11,4.48,dark],[11,.01]]);
   for(let i=0;i<20;i++){
     const a=i*tau/20;
-    const post=[[a,10.6,5.87,.24,.25],[a,16,5.53,.19,.28],[a,32,5.53,.19,.28],
-                [a,52,4.7,.14,.18],[a,91,4.7,.14,.19]];
-    member(post,[steel,slate,iron,slate]);
-    member(post.map(([a,y,r,w,d])=>[a,y,r+d+.009,.052,.014]),i%4===0?cool:light);
     member([[a,.36,8.7,.2,.27],[a,8.9,9.9,.35,.27]],slate);
   }
-  for(let i=0;i<6;i++){
-    const y=18.8+2*i;
-    turn([[y,5.46,slate],[y+.095,5.46]],30);
-  }
-  // Splayed interior supports flank the curved passage. A truss ring and
-  // two illuminated flange strips turn each leg into a portal at eye level.
+
+  // The open bay between the south piers feeds the axial shaft.
   turn([[36.1,5.2,iron],[36.1,17,steel],[36.4,18.7,iron],[37.4,18.7,light],
         [37.55,18.7,white],[38.35,17.8,slate],[38.35,5.1]]);
   for(let i=0;i<8;i++){
@@ -78,10 +69,31 @@ export function createTower(){
       member([[a,28,14.6,.29,.43],[a+side*.43,36.35,17.3,.42,.56]],zinc);
     }
     member([[a,10.67,16.2,.3,.6],[a,18.9,6,.16,.23]],iron);
-    member([[a,27.4,5.63,.21,.32],[a,36.17,16.1,.47,.52]],zinc);
+    member([[a,31.6,5.84,.28,.33],[a,36.17,16.1,.47,.52]],zinc);
   }
-  // Shift one half bay per lift. The two opposing sets of diagonals land
-  // on shared steel collars, leaving a clear diamond at the rear opening.
+  // A continuous open well from the entry bell to the roof. Each pair
+  // gives a steel collar's height and inside radius. The same surfaces
+  // feed the renderer and the occupancy grid, including the inner edges.
+  const hub=[[31.6,5.55],[37.6,4.95],[48,6.4],[60,5.9],[72,5.4],
+             [84,6.2],[95.8,7.35],[104,8.1]];
+  for(const [j,[y,r]] of hub.entries()){
+    turn([[y-.42,r+.62,slate],[y+.42,r+.62,zinc],[y+.42,r+.14,white],
+          [y+.23,r,iron],[y+.08,r,j%2?light:cool],[y-.08,r,slate],
+          [y-.23,r,steel],[y-.42,r+.14,iron],[y-.42,r+.62]],48);
+    if(!j)continue;
+    const [below,lower]=hub[j-1];
+    for(let i=0;i<12;i++){
+      const a=tau*i/12;
+      const post=[[a,below,lower+.33,.18,.28],[a,y,r+.33,.18,.28]];
+      member(post,[slate,zinc,steel,iron]);
+      // Narrow inset lights trace the climb, with a darker brace behind.
+      member(post.map(([a,h,d])=>[a,h,d-.3,.046,.024]),i%3?light:cool);
+      member([[a,below,lower+.52,.14,.13],[a+tau/12,y,r+.52,.14,.13]],
+             [slate,steel,zinc,iron]);
+    }
+  }
+  // Shift the outer diagrid by half a bay at each collar.
+
   const radii=[47,38,31.6,21.35,15.35,13.8,15.25,16.7,13];
   const heights=[.5,14,26.6,42,56,70,84,96,108];
   const angle=(i,j)=>(i+.5*j)*step+8*pi/180;
@@ -107,7 +119,7 @@ export function createTower(){
     member(rows.map(([a,y,r,w,d])=>[a,y,r+d+.03,w*.48,.045]),i%5===1?light:steel);
     const reverse=rows.map(([a,y,r,w,d],j)=>[a-step*j,y,r-.7,w*.54,d*.61]);
     member(reverse,[steel,slate,zinc,slate]);
-    // A slender volume of blue low-emissivity glass encloses the lifts.
+    // Radial supports follow the outside of the shaft.
     const a=i*step;
     member([[a,38,5,.25,.36],[a,47,10.6,.37,.48],[a,74,8,.3,.39],[a,91,10.8,.3,.39]],steel);
   }
@@ -116,7 +128,8 @@ export function createTower(){
   turn([[38,6,glass],[47,10.5,azure],[49,10.5,glass],[74,7.8,iron],[76,8,slate],
     [83,13.5,iron],[85,13.9,azure],[89,14.4,slate],[89.5,14.5,glass],[94,15.6,
     iron],[94.6,15.6,white],[96.2,18.5,light],[96.46,18.5,iron],[97.2,18.5,steel],
-    [98,15.5,glass],[102,14.4,iron],[103,14,steel],[104,13,dark],[104,.1]]);
+    [98,15.5,glass],[102,14.4,iron],[103,14,steel],[104,13,dark],[104,9.2,steel],
+    [104,8.62,iron],[103.5,8.62,slate],[103.5,13]],48);
   for(let i=0;i<40;i++){
     const a=tau*i/40;
     member([[a,82,13,.085,.14],[a,95.7,16,.085,.14]],zinc);
