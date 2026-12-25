@@ -16,7 +16,6 @@ const lon = longitude * R, lat = latitude * R;
 const up = new V(Math.cos(lon)*Math.cos(lat), Math.sin(lon)*Math.cos(lat), Math.sin(lat));
 const east = new V(-Math.sin(lon), Math.cos(lon), 0);
 export const local = new T.Matrix4().makeBasis(east, up, east.clone().cross(up)).setPosition(origin);
-export const duration = 50;
 export const towerZ = -245;
 
 // Cubic Hermite interpolation with slopes in keyframe seconds.

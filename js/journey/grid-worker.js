@@ -9,10 +9,7 @@ self.onmessage = ({data: points}) => {
     }
   }
   for (const [layer] of city.layers) {
-    for (const {data, index} of layer.tiles) {
-      buffers.push(data.buffer);
-      if (index) buffers.push(index.buffer);
-    }
+    for (const {data} of layer.tiles) buffers.push(data.buffer);
   }
   self.postMessage(city, buffers);
 };

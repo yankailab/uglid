@@ -1,7 +1,7 @@
 import * as T from '../vendor/three/three.module.min.js';
-import {V,origin,latitude,longitude,ease,mix,R,curve,duration} from './base.js';
+import {V,origin,latitude,longitude,ease,mix,R,curve} from './base.js';
 import {equator} from '../occlusion.js';
-import {descentStart,returnEnd} from './timeline.js';
+import {morphStart,returnEnd,duration} from './timeline.js';
 import {planet} from './planet.js';
 import {surfaceLayer,setSurface} from '../surface.js';
 import {drawAxes,rootAxes} from '../grid.js';
@@ -39,7 +39,7 @@ export async function earthLayer(renderer,halo){
    const scale=globeScale(screen,depth), planetRadius=equator*scale;
    const center={x:mix(frame.x,w*(.5+shiftAt(w,h)),turn),y:mix(frame.y,h*.5+northing*scale,turn)};
    const view={w,h,frame,lat,lon,detail:0,right,up,direction,scale,center,level:Math.round(depth),planetRadius};
-   const morph=t<duration/2?ease(t,descentStart+1.46,descentStart+1.84):1-ease(t,returnEnd-.32,returnEnd-.02);
+   const morph=t<duration/2?ease(t,morphStart,morphStart+.38):1-ease(t,returnEnd-.32,returnEnd-.02);
    mesh.visible=morph<.99999;
    if(mesh.visible){
      setSurface(mesh,view);

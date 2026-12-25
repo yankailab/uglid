@@ -1,15 +1,18 @@
 import { WebGLRenderer } from "../vendor/three/three.module.min.js";
 import { cellSize, idFromECEF } from "../uglid.js";
 import { resizeCanvas, watchStars } from "../view.js";
-import { duration, ease } from "./base.js";
+import { ease } from "./base.js";
 import { depthAt, earthLayer } from "./earth.js";
-import { descentStart, returnStart, sceneTime } from "./timeline.js";
+import { descentStart, descentEnd, morphStart, returnStart, duration, sceneTime } from "./timeline.js";
 
 const $ = id => document.getElementById(id);
 const panel = $("hero-scene"), framing = $("hero-framing"), halo = $("hero-halo");
 const overlay = $("hero-overlay"), canvas = $("hero-planet");
 const chapters = document.querySelectorAll(".hero-heading .chapter");
-const cues = [0, 5.18, 8.65, 13.25, 25.95, 35.1, returnStart + 1.15];
+const cues = [
+  0, descentStart + 2.18, descentEnd + 2.65, descentEnd + 7.25,
+  descentEnd + 19.95, descentEnd + 29.1, returnStart + 1.15
+];
 const address = $("focus-cell").querySelector("code");
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 let active = 0, previousLevel;
@@ -95,19 +98,21 @@ async function start(context, options) {
       // If a model fails to load the opening Earth is still usable.
       console.warn("City flight unavailable", error);
     }
-    if (time === descentStart && flight) schedule();
+    if (time === morphStart && flight) schedule();
   }
 
   function tick(now) {
     if (last !== undefined) {
       // Bound the time step so a slow frame cannot skip a whole shot.
       time = (time + Math.min((now - last) / 1000, 1 / 6)) % duration;
-      if (!flight) time = Math.min(time, descentStart);
+      // The first part of the zoom only needs Earth. Give the city worker
+      // that time too, then wait if necessary before the polygon transition.
+      if (!flight) time = Math.min(time, morphStart);
       render();
     }
     last = now;
     if (!started) prepare();
-    if (flight || time < descentStart) request = requestAnimationFrame(tick);
+    if (flight || time < morphStart) request = requestAnimationFrame(tick);
   }
 
   function schedule() {

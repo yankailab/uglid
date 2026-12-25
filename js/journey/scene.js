@@ -73,14 +73,15 @@ async function metropolis(renderer){
  attachSurfaces(scene,surfaces);
  const cells=grid(scene,layers);
  sky.renderOrder=2;
- function adjust(eye,range,t){
+ function adjust(shot,t){
+   const {eye,range}=shot;
    const high=ease(range,64,960);
    const above=ease(eye.y,270,1360);
    streets.material.opacity=ease(eye.y,135,650);
    streets.visible=streets.material.opacity>.001;
    scene.fog.density=mix(.0033,.00106,high)*(1-above)+.000064*above;
    sky.position.copy(eye);sky.scale.setScalar(range*1.2+6200);
-   cells.adjust(eye,range);
+   cells.adjust(shot);
    rain(eye,range,t);
  }
  return {scene,adjust};
@@ -104,7 +105,7 @@ export async function createFlight(renderer) {
     camera.position.copy(eye);
     camera.lookAt(focus);
     camera.rotateZ(bank);
-    city.adjust(eye, range, key);
+    city.adjust(shot, key);
     const data = qtx.update(key, shot);
     renderer.render(city.scene, camera);
     return data;
