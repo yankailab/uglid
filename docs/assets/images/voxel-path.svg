@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="280" viewBox="0 0 680 280"
+     role="img" aria-labelledby="title description">
+  <title id="title">From an 8 m cube to a 1 m voxel</title>
+  <desc id="description">The orange point stays fixed. At each split, the bright blue cell contains it. Octants 3, 2 and 5 give the last three digits of the point’s level 27 address.</desc>
+  <style>
+    /* Standalone SVG images need their own font. Label subset of ../fonts/google-sans-flex.woff2 (SIL OFL 1.1). */
+    @font-face {
+      font-family:"Google Sans Flex";
+      font-weight:100 1000;
+      src:url("data:font/woff2;base64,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") format("woff2");
+    }
+    text { text-anchor:middle; fill:#f8fbff; font:600 25px "Google Sans Flex",sans-serif; letter-spacing:-.6px; font-variant-numeric:tabular-nums }
+    .level { fill:#85d7ff; font-size:19px; letter-spacing:1px }
+    .suffix { fill:#a6bfd7; font-size:20px; font-weight:500; letter-spacing:1px }
+    tspan { fill:#59d1ff; font-weight:700 }
+  </style>
+  <defs>
+    <linearGradient id="top" x2=".75" y2="1">
+      <stop stop-color="#d2faff" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#38caff" stop-opacity=".94"/>
+    </linearGradient>
+    <linearGradient id="left" x2=".9" y2="1">
+      <stop stop-color="#1abfff" stop-opacity=".94"/>
+      <stop offset="1" stop-color="#008bc8" stop-opacity=".65"/>
+    </linearGradient>
+    <linearGradient id="right" x2=".4" y2="1">
+      <stop stop-color="#008bc8" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#034591" stop-opacity=".85"/>
+    </linearGradient>
+    <radialGradient id="bloom">
+      <stop stop-color="#008bc8" stop-opacity=".67"/>
+      <stop offset="1" stop-color="#008bc8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glint">
+      <stop stop-color="#ff8523"/>
+      <stop offset="1" stop-color="#ff8523" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Project a child’s local X, Y and Z axes to (−30,12), (30,12) and (0,−38). -->
+    <path id="lid" d="M0-31 30-19 0-7-30-19Z"/>
+    <path id="west" d="M-30-19 0-7V31L-30 19Z"/>
+    <path id="east" d="M30-19 0-7V31L30 19Z"/>
+    <path id="rim" d="M0-31 30-19V19L0 31-30 19V-19ZM-30-19 0-7 30-19M0-7V31" fill="none" stroke-linejoin="round"/>
+    <path id="back" d="M-30 19 0 7 30 19M0-31V7" fill="none"/>
+    <g id="voxel">
+      <use href="#lid" fill="#77cdff" fill-opacity=".23"/>
+      <use href="#west" fill="#008bc8" fill-opacity=".32"/>
+      <use href="#east" fill="#065fa9" fill-opacity=".25"/>
+      <use href="#rim" stroke="#6cc9ff" stroke-opacity=".81" stroke-width="1.35"/>
+    </g>
+    <g id="active">
+      <circle r="39" fill="url(#bloom)"/>
+      <use href="#lid" fill="url(#top)"/>
+      <use href="#west" fill="url(#left)"/>
+      <use href="#east" fill="url(#right)"/>
+      <use href="#back" stroke="#64dfff" stroke-opacity=".55" stroke-dasharray="3 2"/>
+      <use href="#rim" stroke="#c0f4ff" stroke-width="1.8"/>
+    </g>
+    <g id="marker">
+      <circle r="13" fill="url(#glint)"/>
+      <circle r="5" fill="#ff7d1e" stroke="#fff9e7" stroke-width="2"/>
+    </g>
+    <!-- The two layers are pulled apart just enough to expose the split. -->
+    <g id="split">
+      <circle r="75" fill="url(#bloom)" opacity=".31"/>
+      <use href="#voxel" y="9.6" opacity=".16"/>
+      <use href="#voxel" x="36" y="24" opacity=".56"/>
+      <use href="#voxel" x="-36" y="24" opacity=".56"/>
+      <use href="#voxel" y="38.4"/>
+      <use href="#voxel" y="-38.4" opacity=".72"/>
+      <use href="#voxel" x="36" y="-24"/>
+      <use href="#voxel" x="-36" y="-24"/>
+      <use href="#voxel" y="-9.6"/>
+    </g>
+    <path id="arrow" d="M-9 0H9M3-6 9 0 3 6" stroke="#5dcaff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </defs>
+  <g transform="translate(0 120)">
+    <g transform="translate(76)">
+      <circle r="75" fill="url(#bloom)" opacity=".46"/>
+      <g transform="scale(2)">
+        <use href="#lid" fill="url(#top)" opacity=".32"/>
+        <use href="#west" fill="url(#left)" opacity=".55"/>
+        <use href="#east" fill="url(#right)" opacity=".52"/>
+        <use href="#back" stroke="#64dfff" stroke-opacity=".68" stroke-dasharray="2 2" stroke-width=".6"/>
+        <use href="#rim" stroke="#8ae1ff" stroke-width=".94"/>
+      </g>
+      <!-- The guide point is (1.25, 6.50, 5.75) metres from the L24 minimum corner. -->
+      <use href="#marker" x="39.375" y="-17.375"/>
+      <text y="-95" class="level">L24</text>
+      <text y="111">8 m</text>
+      <text y="140" class="suffix">…44</text>
+    </g>
+    <use href="#arrow" x="164"/>
+    <g transform="translate(252)">
+      <use href="#split"/>
+      <use href="#active" x="36" y="-24"/>
+      <use href="#marker" x="45.375" y="-22.375"/>
+      <text y="-95" class="level">L25</text>
+      <text y="111">4 m</text>
+      <text y="140" class="suffix">…44<tspan>3</tspan></text>
+    </g>
+    <use href="#arrow" x="340"/>
+    <g transform="translate(428)">
+      <use href="#split"/>
+      <use href="#active" x="36" y="24"/>
+      <use href="#marker" x="24.75" y="8.25"/>
+      <text y="-95" class="level">L26</text>
+      <text y="111">2 m</text>
+      <text y="140" class="suffix">…443<tspan>2</tspan></text>
+    </g>
+    <use href="#arrow" x="516"/>
+    <g transform="translate(604)">
+      <use href="#split"/>
+      <use href="#active" x="-36" y="-24"/>
+      <use href="#marker" x="-28.5" y="-36.5"/>
+      <text y="-95" class="level">L27</text>
+      <text y="111">1 m</text>
+      <text y="140" class="suffix">…4432<tspan>5</tspan></text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+#earth { position:absolute; inset:0; z-index:-2 }
+#earth canvas { cursor:grab }
+#earth canvas:active { cursor:grabbing }
+#earth:focus-visible { outline-offset:-2px }
+.cesium-widget,.cesium-widget-errorPanel-header,.cesium-widget-errorPanel-scroll { font-family:var(--font) }
+#attribution .cesium-widget-credits { left:6px; bottom:3px; font-size:10px }
+#attribution .cesium-widget-credits img { width:96px; height:auto }
+#credits { position:absolute; bottom:4px; right:8px; color:#cee0f1; font-size:11px; padding:1px 4px; text-align:right }
+#credits:hover { text-decoration:underline }
+@media(max-width:680px) {
+  #credits { font-size:9px; bottom:3px; max-width:calc(100% - 120px) }
+}

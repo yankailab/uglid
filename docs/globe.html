@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#008BC8">
+  <meta name="description" content="Pick a point on Earth and explore all 40 octree splits, or follow the International Space Station and inspect its occupied cells.">
+  <title>Globe explorer · UGLID · Universal Geolocation ID</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-sizes/favicon-32x32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/logo/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/logo/favicon-sizes/favicon-180x180.png">
+  <link rel="preload" as="font" href="assets/fonts/google-sans-flex.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/images/lights.jpg" crossorigin>
+  <link rel="preload" as="image" href="assets/images/earth.jpg" crossorigin>
+  <link rel="modulepreload" href="js/vendor/three/three.module.min.js">
+  <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/explorers.css">
+  <link rel="stylesheet" href="css/globe.css">
+  <script type="module" src="js/explorer.js"></script>
+</head>
+<body>
+  <a href="#markers" class="skip">Skip to the interactive globe</a>
+  <header>
+    <div class="wrap header-row">
+      <a class="brand" href="./" aria-label="UGLID home">
+        <picture class="wordmark">
+          <source type="image/svg+xml" srcset="assets/logo/UGLID-logo-white.svg">
+          <img src="assets/logo/web/UGLID-logo-white.png" width="172" height="48" alt="UGLID">
+        </picture>
+        <span>Universal Geolocation ID</span>
+      </a>
+      <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
+      <nav aria-label="Main" id="nav">
+        <a href="./#what-is-uglid">What's UGLID</a>
+        <a href="./#specifications">Specifications</a>
+        <a href="./#explorers">Explorers</a>
+        <a href="https://github.com/yankailab/uglid" class="git" aria-label="GitHub" title="GitHub" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="assets/images/icons.svg#gh"/></svg></a>
+      </nav>
+    </div>
+  </header>
+  <main id="globe" data-mode="earth" aria-label="Globe explorer">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <div id="hero-halo"></div>
+    <canvas id="hero-planet" aria-hidden="true"></canvas>
+    <div id="map" role="region" aria-label="Earth and child cells">
+      <canvas id="markers" tabindex="0" role="application" aria-label="Pick a point on Earth. Drag to rotate, or pan when zoomed in. Hold Shift to rotate at any level. Scroll or pinch to zoom. Arrow keys move the view. Space follows the selected point through the grid. Enter opens its address."></canvas>
+    </div>
+    <div id="hero-scene" role="region" aria-label="International Space Station orbit" hidden>
+      <canvas id="hero-overlay" tabindex="0" role="application" aria-label="Drag to rotate. Shift-drag, right-drag or use two fingers to pan. Scroll, pinch or press plus and minus to zoom. Space pauses. Home resets the view. Enter opens the ISS address."></canvas>
+      <button id="iss-label" hidden title="Inspect the station’s address and occupied cells"><strong>ISS</strong></button>
+    </div>
+    <div id="framing" aria-hidden="true"></div>
+    <div class="heading">
+      <div id="location" class="eyebrow">WGS 84 · Surface</div>
+      <h1><span id="title">Earth grid</span><button id="sources" aria-label="Controls and sources" title="Controls and sources"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></h1>
+      <p id="fact">Pick a point on Earth to see its cell.</p>
+    </div>
+    <div class="destinations" role="group" aria-label="Choose a view">
+      <button data-site="earth" title="Inspect a point on Earth" aria-pressed="true">
+        <svg viewBox="0 0 40 30"><circle cx="20" cy="15" r="12.5"/><ellipse cx="20" cy="15" rx="6" ry="12.5"/><path d="M7.5 15h25M10 8q10 4 20 0M10 22q10-4 20 0"/></svg>
+        Earth
+      </button>
+      <button data-site="iss" title="Follow the International Space Station" aria-pressed="false">
+        <svg viewBox="0 0 40 30"><g transform="rotate(-24 20 15)"><path d="M3 13V8h11v14H3v-9Zm23 0V8h11v14H26v-9ZM3 15h11m12 0h11M8.5 8v14m23-14v14M14 15h3m6 0h3M17 9h6v12h-6zm3-4v4m0 12v4M17 5h6m-6 20h6"/></g></svg>
+        ISS
+      </button>
+    </div>
+    <div class="readout">
+      <button id="selected" title="Centre the selected point"><i></i><span></span><svg><use href="assets/images/icons.svg#target"/></svg></button>
+      <button id="address" title="Address &amp; Morton path"><code></code><svg><use href="assets/images/icons.svg#forward"/></svg></button>
+    </div>
+    <div class="tools" id="controls" role="group" aria-label="Globe and cell controls">
+      <button id="orbit" title="Pause rotation" aria-label="Pause rotation" aria-pressed="true"><svg><use href="assets/images/icons.svg#pause"/></svg></button>
+      <span class="divider"></span>
+      <button id="finer" title="Zoom in to finer cells (+)" aria-label="Zoom in to finer cells"><svg><use href="assets/images/icons.svg#plus"/></svg></button>
+      <button id="coarser" title="Zoom out to coarser cells (−)" aria-label="Zoom out to coarser cells"><svg><use href="assets/images/icons.svg#minus"/></svg></button>
+      <span id="resolution"><strong>L5</strong><span>4,194.304 km/side</span></span>
+      <span class="divider"></span>
+      <button id="layers" title="Hide all cells" aria-label="Hide all cells" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
+      <button id="reset" title="Reset camera (Home)" aria-label="Reset camera"><svg><use href="assets/images/icons.svg#reset-view"/></svg></button>
+      <button id="full" title="Full screen" aria-label="Full screen" aria-expanded="false"><svg><use href="assets/images/icons.svg#expand"/></svg></button>
+    </div>
+    <div id="trace" role="group" aria-label="Follow the selected point through the octree">
+      <div>
+        <input type="range" min="1" max="40" step="1" value="5" id="depth" aria-label="Child level">
+        <div class="path-labels">
+          <button id="path-root" title="Show all eight children of the root">Root split</button>
+          <button id="path-street" title="Zoom to street scale">L20 · 128 m</button>
+          <button id="path-metre" title="Zoom to one metre">L27 · 1 m</button>
+          <button id="path-leaf" title="Zoom to the finest grid">L40</button>
+        </div>
+      </div>
+      <button id="play-path" title="Follow the point through each grid level"><svg><use href="assets/images/icons.svg#play"/></svg><span>Zoom</span></button>
+    </div>
+    <div id="imagery-credit" hidden></div>
+    <div class="stats">
+      <strong id="altitude"></strong><span id="speed"></span>
+    </div>
+    <noscript>Enable JavaScript to explore the globe and follow the International Space Station.</noscript>
+  </main>
+
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="panel-title"></h2><button aria-label="Close" id="close"><svg><use href="assets/images/icons.svg#cross"/></svg></button></div>
+      <div id="content"></div>
+    </div>
+  </dialog>
+  <template id="credits">
+    <h3>Explore a point on Earth</h3>
+    <p>Click or tap the globe to select a point. The orange pin marks it, and the blue cell contains it. The eight numbers identify children of the same parent cube. Drag to rotate at L1 to L6 or pan from L7. Use Shift-drag to rotate at any scale.</p>
+    <p>Scroll or pinch to zoom, use the slider to jump to a level, or press Zoom to follow the pin through each split. Select the coordinates to return to the pin, or open its UGLID to inspect and copy the address and Morton path. Reset restores the L5 view.</p>
+    <p>On a keyboard, the arrows move the view. Use + and − to zoom, Home for the root split, End for L40, Space to start or pause the zoom and Enter for the address.</p>
+    <h3>Follow the ISS</h3>
+    <p>Choose ISS to see the station up close. Choose Earth to return to your point. Drag to rotate, scroll or pinch to zoom, and use Shift-drag, right-drag or two fingers to pan. On a keyboard, the arrow keys rotate, Space pauses and Home resets the camera.</p>
+    <p>Use + and − to move through levels L5 to L23. The layers button shows or hides the occupancy cells. Open the station’s address to inspect its occupied cells and copy the UGLID. Pausing freezes the orbit and Earth’s rotation. Resuming returns to the current estimate or replay.</p>
+    <h3>International Space Station</h3>
+    <p>The globe uses <a href="https://github.com/shashwatak/satellite-js">satellite.js</a> (<a href="js/vendor/satellite/LICENSE">MIT license</a>) to estimate the station’s position from <a href="https://celestrak.org/NORAD/documentation/gp-data-formats.php">CelesTrak</a> orbital elements. If that feed fails, it checks <a href="https://wheretheiss.at/w/developer">Where the ISS at?</a> for the latest elements. The dashed arc shows the past half orbit. The solid arc predicts the next half. The Earth rotates between samples.</p>
+    <p>Estimates can drift, especially after manoeuvres. A saved orbit older than 72 hours is shown as a replay. The UGLID represents the station centre. Blue cells intersect the surface of an optimized <a href="https://science.nasa.gov/resource/international-space-station-3d-model/">NASA / VTAD model</a> in an illustrative flight attitude. The model depicts an earlier configuration. Cell size does not indicate position accuracy.</p>
+    <p>At a distance, the station is enlarged within its occupied cell. The model uses <a href="js/vendor/iss/meshoptimizer-LICENSE.txt">meshoptimizer</a>. This visualization is intended for exploration only.</p>
+    <h3>Earth</h3>
+    <p>Globe selections use the WGS 84 ellipsoid at height zero. All point and address calculations run in your browser.</p>
+    <p>The eight cells share a parent cube. The blue cell contains the selected point. Near edges appear brighter than distant edges. Faces, edges, axes and cell numbers fade where Earth blocks the view. The orange point stays highlighted.</p>
+    <p>The red X, green Y and blue Z axes span the L0 root cube at every zoom level. They cross at Earth’s centre. Arrows show the positive directions. When the origin is out of view, the small globe shows the axis directions.</p>
+    <p>At close range, a small globe shows your position and the area in view. When you zoom in, the browser requests imagery tiles for the visible area from the providers below. Image dates and coverage vary. Photos are projected onto the ellipsoid at zero height. Roofs in the photos can appear displaced from their ground footprints. Rendered with <a href="js/vendor/three/LICENSE">Three.js</a>.</p>
+    <h3>Satellite and aerial imagery</h3>
+    <p><a href="https://cloudless.eox.at/">EOxCloudless</a> by <a href="https://maps.eox.at/">EOX IT Services GmbH</a> contains modified Copernicus Sentinel data 2016. The global mosaic has a resolution of about 10 m per pixel. Reprojected and colour adjusted under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p>Regional surveys can show individual buildings. Try <strong>L20 · 128 m</strong>. When a cell is smaller than the image detail, faint latitude and longitude lines help track the surface.</p>
+    <ul>
+      <li>United States · <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map">USGS, USDA, The National Map, Orthoimagery and NAIP</a></li>
+      <li>New York · <a href="https://gis.ny.gov/orthoimagery">NYS ITS Geospatial Services</a></li>
+      <li>France · <a href="https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ORTHO">© IGN France, BD ORTHO</a>, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a></li>
+      <li>Netherlands · <a href="https://www.beeldmateriaal.nl/">Beeldmateriaal.nl</a> via PDOK, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li>Austria · Grundkarte: <a href="https://basemap.at/">basemap.at</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></li>
+      <li>Japan · <a href="https://maps.gsi.go.jp/development/ichiran.html#seamlessphoto">国土地理院 (GSI Japan)</a></li>
+      <li>Taiwan · <a href="https://maps.nlsc.gov.tw/S09SOA/">© 內政部國土測繪中心 (NLSC), Taiwan e-Map orthophoto</a></li>
+    </ul>
+    <h3>Globe and typography</h3>
+    <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/fonts/GoogleSansFlex-OFL.txt">Google Sans Flex license</a>.</p>
+  </template>
+</body>
+</html>

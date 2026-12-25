@@ -1,0 +1,470 @@
+import { createWorld } from "./earth.js";
+import { wgs84ToECEF, ecefToWGS84 } from "./uglid.js";
+import { length, splitAt } from "./view.js";
+import { canvasFont, setIcon } from "./ui.js";
+import { clearOfAxes, drawAxes, drawEdges } from "./grid.js";
+
+const rad = Math.PI / 180;
+const tau = Math.PI * 2;
+const panLevel = 7;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const byId = id => document.getElementById(id);
+
+// Downtown Seattle is a surface point inside UGLID1-L5-16667.
+export const defaultPoint = {lat:47.6062,lon:-122.3321,h:0};
+const guideXYZ = [6378137.25,6.5,5.75];
+function coordinates({lat,lon}) {
+  return Math.abs(lat).toFixed(6) + "° " + (lat<0 ? "S" : "N") + "  ·  " +
+    Math.abs(lon).toFixed(6) + "° " + (lon<0 ? "W" : "E");
+}
+
+export function createGlobe(showDetails,updateMotion,layer) {
+  const scene = byId("map"), canvas = byId("markers");
+  const slider = byId("depth"), resolution = byId("resolution");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const fingers = new Map();
+  let lat, lon;
+  let position = defaultPoint;
+  let xyz = wgs84ToECEF(position.lat,position.lon);
+  let split = splitAt(xyz,5);
+  let pan = null, zoom = null, fixedScale = null;
+  let ctx,w,h,frame,insetTop,drag,pinch,transition;
+  let auto = !motion.matches, playing = false, showCells = true;
+  let dirty = true;
+  function invalidate() { dirty = true }
+  const world = createWorld(layer,invalidate);
+  let wheel = 0, wheelTime = 0;
+
+  function setPan(focus) {
+    zoom = null;
+    if (!focus) fixedScale = null;
+    pan = focus;
+    dirty = true;
+  }
+
+  function setAuto(value) {
+    if (value) setPan(null);
+    auto = value;
+    dirty = true;
+    updateMotion(auto,auto ? "Pause rotation" : "Start rotation",auto ? "pause" : "rotate");
+  }
+
+  function pin({x,y}) {
+    ctx.save();
+    ctx.shadowColor = "#ff8c43";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#ff883d";
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x,y,6,0,tau);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffbe89ce";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x,y,11,0,tau);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function labelCells(labels,used,inset,axes) {
+    // Project each centre and make small label offsets only when two labels
+    // coincide or the selected point would be hidden at this orientation.
+    const r = Math.min(w,h) < 400 ? 10 : 12;
+    ctx.save();
+    ctx.font = canvasFont(r+1,600);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const opacity = ctx.globalAlpha;
+    labels.sort((a,b) => a.z-b.z);
+    for (const p of labels) {
+      if (p.x < -r || p.x > w+r || p.y < -r || p.y > h+r) continue;
+      const selected = p.i === split.octant;
+      let x = p.x, y = p.y;
+      for (let j=0; j<32; j++) {
+        if ((j>=16 || clearOfAxes(axes,x,y,r)) &&
+            used.every(q => Math.hypot(x-q.x,y-q.y) > 2*r+4) &&
+            (!inset || Math.hypot(x-inset.x,y-inset.y)>inset.r+r+2)) break;
+        const angle = j * Math.PI/4;
+        const d = (1+Math.floor(j/8)) * (2*r+6);
+        x = clamp(p.x+d*Math.cos(angle),r+3,w-r-3);
+        y = clamp(p.y+d*Math.sin(angle),r+3,h-r-3);
+      }
+      used.push({x,y});
+      ctx.globalAlpha = opacity*p.visibility;
+      ctx.lineWidth = selected ? 2 : 1;
+      ctx.strokeStyle = selected ? "#baf6ff" : "#79c6f0a1";
+      ctx.fillStyle = selected ? "#007fb8" : "#04162fe3";
+      if (x!==p.x || y!==p.y) {
+        ctx.beginPath();
+        ctx.moveTo(p.x,p.y);
+        ctx.lineTo(x,y);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x,y,r,0,tau);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = selected ? "white" : "#bdd9ee";
+      ctx.fillText(String(p.i),x,y+.5);
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    if (!w || !h) return;
+    dirty = false;
+    ctx.clearRect(0,0,w,h);
+    const moving = auto || drag?.moved || (transition && (!transition.automatic || playing));
+    const panning = !!drag?.pan && drag.moved && fingers.size===1;
+    const view = world.draw({ctx,w,h,frame,lat,lon,split,transition,moving,pan,panning,zoom,fixedScale,insetTop,showCells});
+    if (zoom) {
+      // Keep the final focus as a normal pan after the gesture settles.
+      pan = view.focus;
+      if (!transition && !pinch) zoom = null;
+    }
+    ctx.save();
+    if (view.inset) {
+      const {x,y,r} = view.inset;
+      ctx.beginPath();
+      ctx.rect(0,0,w,h);
+      ctx.arc(x,y,r+1,0,tau);
+      ctx.clip("evenodd");
+    }
+    for (const {grid,opacity} of view.grids) drawEdges(ctx,grid,opacity,w,h);
+    const used = drawAxes(ctx,view.root,view.marker,view.inset,frame);
+    // Ease out the old digits and in the new ones as subdivisions appear.
+    if (transition?.automatic && !motion.matches) {
+      ctx.globalAlpha = .25 + .75*Math.abs(2*transition.blend-1);
+    }
+    labelCells(view.labels,used,view.inset,view.root.axes);
+    ctx.globalAlpha = 1;
+    const {x,y} = view.marker;
+    if (x>=-24 && y>=-24 && x<=w+24 && y<=h+24) pin(view.marker);
+    ctx.restore();
+  }
+
+  function readout() {
+    const {level,code,parent} = split;
+    byId("fact").textContent = (touch?"Tap":"Click")+" to select · Drag to "+(level>=panLevel?"pan":"rotate");
+    byId("selected").querySelector("span").textContent = coordinates(position);
+    byId("finer").disabled = level===40;
+    byId("coarser").disabled = level===1;
+    slider.style.setProperty("--progress",100*(level-1)/39+"%");
+    slider.value = level;
+    const size = length(parent.size/2);
+    resolution.firstElementChild.textContent = "L"+level;
+    resolution.lastElementChild.textContent = size+"/side";
+    byId("address").querySelector("code").textContent = code.id;
+    slider.setAttribute("aria-valuetext","Level "+level+", "+size+" per side");
+    byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Zoom";
+    setIcon(byId("play-path"),playing ? "pause" : "play");
+    dirty = true;
+  }
+
+  function levelAt(level,animate=true,{recenter=false,anchor=null}={}) {
+    if (auto) setAuto(false);
+    level = clamp(level,1,40);
+    fixedScale = null;
+    playing = false;
+    const from = split, fromFocus = pan;
+    if (recenter || (!anchor && level<panLevel)) setPan(null);
+    zoom = anchor;
+    split = splitAt(xyz,level);
+    const nearby = Math.abs(level-from.level)<=1 &&
+      (fromFocus || split.point.distanceTo(from.point)<2*from.parent.size);
+    transition = animate && !motion.matches && (anchor || nearby)
+      ? {from,to:split,fromFocus,fromScale:anchor?.scale,progress:0,elapsed:0} : null;
+    readout();
+  }
+
+  function nextSplit() {
+    const to = splitAt(xyz,split.level+1);
+    return {from:split,to,automatic:true,progress:0,blend:0,elapsed:0};
+  }
+
+  function play(on) {
+    if (on) {
+      setAuto(false);
+      setPan(null);
+    }
+    if (on && !transition?.automatic) {
+      if (split.level===40) levelAt(1,false);
+      transition = nextSplit();
+    }
+    playing = on;
+    readout();
+  }
+
+  function advance(dt) {
+    if (!transition || (transition.automatic && !playing)) return;
+    const tr = transition;
+    tr.elapsed += dt;
+    if (!tr.automatic) {
+      const t = Math.min(1,tr.elapsed/300);
+      tr.progress = t*t*(3-2*t);
+      if (t===1) transition = null;
+      dirty = true;
+      return;
+    }
+
+    // Carry fractional time across boundaries, including on displays that
+    // refresh more slowly than 60 Hz. Pause freezes the exact current frame.
+    const duration = 2000;
+    if (tr.elapsed>=duration) {
+      split = tr.to;
+      playing = split.level<40;
+      transition = playing ? nextSplit() : null;
+      readout();
+      if (transition) advance(tr.elapsed-duration);
+      return;
+    }
+    if (motion.matches) return;
+    tr.progress = tr.elapsed/duration;
+    const t = clamp((tr.progress-.12)/.4,0,1);
+    tr.blend = t*t*(3-2*t);
+    if (tr.blend>=.5 && split===tr.from) {
+      split = tr.to;
+      readout();
+    }
+    dirty = true;
+  }
+
+  function aim() {
+    setPan(null);
+    const angle = position.lon * rad;
+    const nearest = Math.round(angle / (Math.PI/2)) * Math.PI/2;
+    lon = nearest + (angle<nearest ? -32 : 32)*rad;
+    lat = (position.lat < 0 ? -25 : 25)*rad;
+  }
+  function choose(point,xy) {
+    setAuto(false);
+    position = {h:0,...point};
+    xyz = wgs84ToECEF(position.lat,position.lon,position.h);
+    // Keep the surface under the tap fixed, even mid-zoom or after a long
+    // pan. The new parent supplies depth, while the map keeps its projection.
+    const anchor = split.level>=panLevel && world.anchorAt(...xy);
+    if (anchor) {
+      levelAt(split.level,false,{anchor});
+      fixedScale = anchor.scale;
+    } else {
+      levelAt(split.level,!world.inOverview(...xy),{recenter:true});
+    }
+  }
+
+  // Direct links open the appropriate split without scrolling past the menu.
+  function activate() {
+    setAuto(auto);
+    if (location.hash==="#street-scale") {
+      levelAt(20,false,{recenter:true});
+    } else if (location.hash==="#guide-example") {
+      // Keep the worked example's original ECEF coordinates exact.
+      xyz = guideXYZ;
+      position = ecefToWGS84(...xyz);
+      aim();
+      levelAt(25,false);
+    } else readout();
+  }
+
+  function showAddress() {
+    play(false);
+    showDetails(split,xyz,position);
+  }
+  byId("play-path").onclick = () => play(!playing);
+  slider.oninput = () => levelAt(slider.valueAsNumber,false);
+  slider.onpointerdown = () => play(false);
+  byId("path-root").onclick = () => levelAt(1);
+  byId("path-street").onclick = () => levelAt(20,true,{recenter:true});
+  byId("path-metre").onclick = () => levelAt(27,true,{recenter:true});
+  byId("path-leaf").onclick = () => levelAt(40,true,{recenter:true});
+
+  function tick(dt,cells) {
+    if (!frame || byId("panel").open) return;
+    if (showCells!==cells) {
+      showCells = cells;
+      dirty = true;
+    }
+    if (pinch?.pending) movePinch();
+    dt = clamp(dt,0,120);
+    advance(dt);
+    if (auto && !drag) {
+      lon += dt*rad*.0015;
+      dirty = true;
+    }
+    if (dirty) draw();
+  }
+  function resize(screen) {
+    ({ctx,w,h,frame,insetTop} = screen);
+    fixedScale = null;
+    dirty = true;
+  }
+
+  function locationOnCanvas(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [event.clientX-rect.left,event.clientY-rect.top];
+  }
+  function gesture() {
+    const [a,b] = fingers.values();
+    const [x,y] = locationOnCanvas({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2});
+    return {x,y,span:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+  }
+  function beginPinch() {
+    const {x,y,span} = gesture();
+    pinch = {span,level:split.level,anchor:world.anchorAt(x,y),pending:false};
+  }
+  function movePinch() {
+    pinch.pending = false;
+    const {x,y,span} = gesture();
+    const depth = clamp(pinch.level+Math.log2(span/pinch.span),1,40);
+    const wanted = Math.round(depth);
+    if (!pinch.anchor) {
+      if (wanted!==split.level) levelAt(wanted);
+      return;
+    }
+    // Follow both the changing span and the moving midpoint without
+    // accumulating error from successive pointer events.
+    const liveScale = pinch.anchor.scale*2**(depth-pinch.level);
+    if (wanted!==split.level || transition) levelAt(wanted,false,{anchor:pinch.anchor});
+    zoom = {...pinch.anchor,x,y,liveScale};
+    dirty = true;
+  }
+  function endPinch() {
+    pinch = null;
+    if (!zoom?.liveScale) return;
+    // Settle onto the nearest integer level about the last midpoint.
+    const {liveScale,...anchor} = zoom;
+    anchor.scale = liveScale;
+    levelAt(split.level,true,{anchor});
+  }
+  function start(event, afterPinch) {
+    const local = split.level>=panLevel && !event.shiftKey && !world.inOverview(...locationOnCanvas(event));
+    drag = { x:event.clientX, y:event.clientY, lat, lon, moved:false, afterPinch,
+      pan:local && world.beginPan() };
+  }
+  canvas.onpointerdown = event => {
+    if (event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId,event);
+    if (playing) play(false);
+    setAuto(false);
+    if (fingers.size === 1) start(event,false);
+    if (fingers.size === 2) {
+      drag.moved = true;
+      beginPinch();
+      dirty = true;
+    }
+  };
+  canvas.onpointermove = event => {
+    if (!fingers.has(event.pointerId)) {
+      if (!drag && event.pointerType==="mouse") {
+        canvas.style.cursor = split.level<panLevel && world.pick(...locationOnCanvas(event)) ? "crosshair" : "grab";
+      }
+      return;
+    }
+    fingers.set(event.pointerId,event);
+    if (fingers.size >= 2) {
+      // Sample both contacts together on the next frame to avoid zoom jitter.
+      pinch.pending = true;
+      return;
+    }
+    const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
+    if (!drag.moved && Math.hypot(dx,dy)<5) return;
+    drag.moved = true;
+    canvas.style.cursor = "grabbing";
+    if (drag.pan) {
+      setPan(drag.pan(dx,dy));
+      return;
+    }
+    setPan(null);
+    const distance = Math.min(frame.w,frame.h)*.4;
+    lon = drag.lon - dx/distance;
+    lat = clamp(drag.lat + dy/distance,-1.56,1.56);
+  };
+  function release(event) {
+    if (fingers.size===2 && pinch?.pending) movePinch();
+    if (!fingers.delete(event.pointerId)) return;
+    if (fingers.size === 2) beginPinch();
+    if (fingers.size === 1) {
+      endPinch();
+      start(fingers.values().next().value,true);
+    }
+    if (fingers.size) return;
+    const tap = event.type === "pointerup" && !drag.afterPinch && !drag.moved &&
+      Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5;
+    drag = null;
+    canvas.style.cursor = "";
+    if (tap) {
+      if (dirty && pan) draw();
+      const xy = locationOnCanvas(event);
+      const point = world.pick(...xy);
+      if (point) choose(point,xy);
+    }
+    dirty = true;
+  }
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = release;
+  scene.addEventListener("wheel",event => {
+    if (!event.deltaY) return;
+    const step = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? h : 1;
+    const delta = clamp(event.deltaY*step,-300,300);
+    // Let page scrolling resume at the ends of the octree.
+    if (!event.ctrlKey && ((split.level===40 && delta<0) || (split.level===1 && delta>0))) return;
+    event.preventDefault();
+    const now = performance.now();
+    if (now-wheelTime>180 || wheel*delta>0) wheel = 0;
+    wheelTime = now;
+    wheel -= delta/(event.ctrlKey ? 48 : 100);
+    if (Math.abs(wheel)>=.45) {
+      const steps = Math.sign(wheel)*Math.max(1,Math.round(Math.abs(wheel)));
+      const anchor = world.anchorAt(...locationOnCanvas(event));
+      levelAt(split.level+steps,true,{anchor});
+      wheel = Math.abs(wheel)>Math.abs(steps) ? wheel-steps : 0;
+    }
+  }, {passive:false});
+
+  function keydown(event) {
+    const step = .17;
+    if (split.level>=panLevel && !event.shiftKey && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      if (playing) play(false);
+      setAuto(false);
+      const dx = Number(event.key==="ArrowLeft")-Number(event.key==="ArrowRight");
+      const dy = Number(event.key==="ArrowUp")-Number(event.key==="ArrowDown");
+      const move = world.beginPan();
+      if (move) setPan(move(dx*frame.w*.15,dy*frame.h*.15));
+      return;
+    }
+    switch (event.key) {
+      case "ArrowLeft": lon -= step; break;
+      case "ArrowRight": lon += step; break;
+      case "ArrowUp": lat = Math.min(1.56,lat+step); break;
+      case "ArrowDown": lat = Math.max(-1.56,lat-step); break;
+      case "Home": levelAt(1); event.preventDefault(); return;
+      case "End": levelAt(40,true,{recenter:true}); event.preventDefault(); return;
+      case " ": if (!event.repeat) play(!playing); event.preventDefault(); return;
+      default: return;
+    }
+    event.preventDefault();
+    if (playing) play(false);
+    setAuto(false);
+    setPan(null);
+  }
+  function toggleMotion() {
+    if (playing) play(false);
+    if (transition?.automatic) { transition = null; readout() }
+    setAuto(!auto);
+  }
+  function focus() {
+    levelAt(split.level,true,{recenter:true});
+    canvas.focus({preventScroll:true});
+  }
+  function reset() {
+    aim();
+    levelAt(5);
+  }
+  aim();
+  return {canvas,activate,resize,invalidate,tick,keydown,showAddress,toggleMotion,focus,reset,
+    step:delta=>levelAt(split.level+delta)};
+}

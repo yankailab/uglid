@@ -118,6 +118,19 @@ website/build.sh "$output/uglid"
 python3 -m http.server 4173 --bind 127.0.0.1 --directory "$output"
 ```
 
-Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build publishes the three Draft 1.3 specifications, illustrated guide, overview diagram and runtime assets. It leaves the full-size and stacked source artwork in the repository. Use a separate output directory. Rebuilding there clears known retired paths and preserves unrelated files.
+Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html).
+
+## Publish to GitHub Pages
+
+The [`docs/`](../docs/) directory on `main` contains the generated site. Configure GitHub Pages to deploy from the `main` branch and the `/docs` folder. The public URL is [yankailab.github.io/uglid/](https://yankailab.github.io/uglid/).
+
+Edit the source in [`website/`](./). Before committing a website or document change, run the following from the repository root and include the updated `docs/` files in the same commit.
+
+```sh
+website/build.sh docs
+git diff --stat -- docs
+```
+
+The build includes the three Draft 1.3 specifications, illustrated guide, overview diagram and runtime assets. It leaves the full-size and stacked artwork in the source tree. Rebuilding clears known retired paths and preserves unrelated files.
 
 Older `explorer/` bookmarks and homepage links ending in `#explorer`, `#street-scale` or `#guide-example` redirect to the corresponding view on `globe.html`. The [standalone explorer](../guide/UGLID_Voxel_Explorer_Draft_1.3.html) remains available offline.
