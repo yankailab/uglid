@@ -1,167 +1,149 @@
-import * as T from "../vendor/three/three.module.min.js";
-import { initialOrbit, loadOrbit, orbitProvider } from "../orbit.js";
+import { WebGLRenderer } from "../vendor/three/three.module.min.js";
 import { cellSize, idFromECEF } from "../uglid.js";
-import { orbitHalo, resizeCanvas, watchStars } from "../view.js";
-import { createSpace } from "./space.js";
-import { cycle, descent, returnStart, journeyAt, pullback, homeward } from "./warp.js";
-import { flyby, orbitDuration, trackingStart, zoomStart } from "./flyby.js";
-import { blend, itinerary, lon, localToECEF, origin, radians } from "./route.js";
+import { resizeCanvas, watchStars } from "../view.js";
+import { duration, ease } from "./base.js";
+import { depthAt, earthLayer } from "./earth.js";
+import { descentStart, returnStart, sceneTime } from "./timeline.js";
 
-const $=id=>document.getElementById(id);
-const scene=$("hero-scene"), framing=$("hero-framing"), overlay=$("hero-overlay");
-const address=$("focus-cell").querySelector("code"), halo=$("hero-halo");
-const subjectLabel=$("subject"), creditLink=$("credits"), loading=$("loading");
-const heading=document.querySelector(".hero-heading");
-const chapters=heading.querySelectorAll(".chapter");
-let chapter=0;
-function showChapter(next) {
-  if (next===chapter) return;
-  chapters[chapter].classList.remove("active");
-  chapters[next].classList.add("active");
-  chapter=next;
+const $ = id => document.getElementById(id);
+const panel = $("hero-scene"), framing = $("hero-framing"), halo = $("hero-halo");
+const overlay = $("hero-overlay"), canvas = $("hero-planet");
+const chapters = document.querySelectorAll(".hero-heading .chapter");
+const cues = [0, 5.18, 8.65, 13.25, 25.95, 35.1, returnStart + 1.15];
+const address = $("focus-cell").querySelector("code");
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+let active = 0, previousLevel;
+
+function chapter(time) {
+  let cue = 0;
+  while (time >= cues[cue + 1]) cue++;
+  const index = cue % chapters.length;
+  if (active !== index) {
+    chapters[active].classList.remove("active");
+    chapters[active].setAttribute("aria-hidden", "true");
+    active = index;
+    chapters[active].classList.add("active");
+    chapters[active].removeAttribute("aria-hidden");
+  }
+  const start = cues[cue], end = cues[cue + 1];
+  const fadeIn = cue ? ease(time, start, start + .52) : 1;
+  const fadeOut = end ? ease(time, end - .5, end) : 0;
+  const opacity = String(fadeIn * (1 - fadeOut));
+  if (chapters[active].style.opacity !== opacity) chapters[active].style.opacity = opacity;
 }
 
-const mix=(a,b,t)=>a+(b-a)*t;
-const renderer=new T.WebGLRenderer({canvas:$("hero-planet"),alpha:true,antialias:true,powerPreference:"high-performance"});
-renderer.autoClear=false;
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=T.PCFShadowMap;
-const drawSpace=createSpace(renderer);
-let orbit=initialOrbit(), pending, startLon, startLat, screen, ground;
-let last, elapsed=0, previousLevel;
+function indicators({ level, focus, subject }) {
+  if (level !== previousLevel) {
+    const side = cellSize(level);
+    $("hero-level").textContent = "L" + level;
+    $("hero-size").textContent = (side < 1 ? side * 1000 + " mm" : side.toLocaleString("en-US") + " m") + "/side";
+    previousLevel = level;
+  }
+  const label = " · " + subject;
+  if ($("subject").textContent !== label) $("subject").textContent = label;
+  const id = idFromECEF(focus.x, focus.y, focus.z, level);
+  if (address.textContent !== id) address.textContent = id;
+}
 
-// The homepage scrolls past the journey. Keep its clock running but
-// spare the GPU while the reader is below the hero.
-let visible=true;
-new IntersectionObserver(([entry])=>{visible=entry.isIntersecting}).observe(scene);
+async function start(context, options) {
+  const renderer = new WebGLRenderer({ canvas, context, ...options });
+  renderer.autoClear = false;
+  const earth = await earthLayer(renderer, halo);
+  let screen, flight, overlayDrawn = false, started = false, visible = false;
+  let time = 0, last, request;
 
-// Keep the same pass from the first zoom frame. A late fallback can
-// have a very different meridian, especially when replacing a replay.
-function refresh() {
-  loadOrbit().then(next=>{
-    if (next.epoch!==orbit.epoch || next.source!==orbit.source || next.provider!==orbit.provider) {
-      const {clock}=journeyAt(elapsed);
-      if (clock<zoomStart) {
-        orbit=next;
-        align();
-      } else pending=next;
+  function render() {
+    const key = sceneTime(time), depth = depthAt(key);
+    const blend = ease(depth, 15.78, 18.1);
+    renderer.clear();
+    const city = blend > 0 && flight(screen, key, depth);
+    // Keep the 2D overlay clear during the street flight without clearing
+    // a full high-DPI canvas on every frame.
+    if (overlayDrawn) screen.ctx.clearRect(0, 0, screen.w, screen.h);
+    overlayDrawn = blend < 1;
+    const globe = earth(screen, time, depth, 1 - blend);
+    chapter(time);
+    indicators(blend < .45 ? globe : city);
+  }
+
+  function resize() {
+    const w = panel.clientWidth, h = panel.clientHeight;
+    if (!w || !h) return;
+    const map = panel.getBoundingClientRect(), safe = framing.getBoundingClientRect();
+    if (screen && w === screen.w && h === screen.h && screen.dpr === devicePixelRatio &&
+        screen.frame.w === safe.width && screen.frame.h === safe.height) return;
+    const frame = { x: safe.left - map.left + safe.width / 2, y: safe.top - map.top + safe.height / 2,
+      w: safe.width, h: safe.height };
+    if (w > h) {
+      const title = chapters[0].getBoundingClientRect();
+      frame.heading = { right: title.right - map.left + 10, top: title.top - map.top - 10,
+        bottom: title.bottom - map.top + 10 };
     }
-  });
-}
-function align(wall=Date.now()) {
-  if (pending) { orbit=pending; pending=null }
-  const [x,y,z]=orbit.positionAt(orbit.time(wall));
-  startLon=Math.atan2(y,x)-53*radians;
-  startLat=(z<0?-21:21)*radians;
-  startLon=lon+Math.atan2(Math.sin(startLon-lon),Math.cos(startLon-lon));
-}
-function prepare() {
-  import("./ground.js").then(module=>module.createGround()).then(world=>{
-    ground=world;
-    world.prepare(renderer);
-    loading.hidden=true;
-  }).catch(error=>{
-    console.error(error);
-    loading.textContent="Airport data unavailable. Reload to retry.";
-    loading.hidden=false;
-  });
-}
-
-// Keep the original home framing for the greeting, then compose the
-// subject beside the title. The same focal point drives both projections.
-function resize() {
-  const map=scene.getBoundingClientRect(),safe=framing.getBoundingClientRect();
-  const w=scene.clientWidth,h=scene.clientHeight;
-  if (!w || !h) return;
-  const opening={w:safe.width,h:safe.height,
-    x:safe.left-map.left+safe.width/2,y:safe.top-map.top+safe.height/2};
-  const title=heading.firstElementChild.getBoundingClientRect();
-  const portrait=matchMedia("(orientation:portrait)").matches;
-  if (!portrait) {
-    opening.heading={right:title.right-map.left+10,top:title.top-map.top-10,
-      bottom:heading.getBoundingClientRect().bottom-map.top+10};
+    // Bound multisample memory even on very large or high-DPI displays.
+    const ratio = Math.min(1.65, devicePixelRatio, Math.sqrt(2900000 / (w * h)));
+    renderer.setDrawingBufferSize(w, h, ratio);
+    screen = { w, h, frame, dpr: devicePixelRatio, ctx: resizeCanvas(overlay, w, h) };
+    render();
   }
-  const fit=portrait ? .91 : .79+.11*blend(w/h,1.25,2.2);
-  const subject={x:portrait?w/2:w*.626,y:portrait?opening.y:h*.5,w:w*fit,h:h*fit};
-  screen={w,h,opening,subject,ctx:resizeCanvas(overlay,w,h)};
-  renderer.setSize(w,h,false);
+
+  async function prepare() {
+    started = true;
+    try {
+      const { createFlight } = await import("./scene.js");
+      flight = await createFlight(renderer);
+    } catch (error) {
+      // If a model fails to load the opening Earth is still usable.
+      console.warn("City flight unavailable", error);
+    }
+    if (time === descentStart && flight) schedule();
+  }
+
+  function tick(now) {
+    if (last !== undefined) {
+      // Bound the time step so a slow frame cannot skip a whole shot.
+      time = (time + Math.min((now - last) / 1000, 1 / 6)) % duration;
+      if (!flight) time = Math.min(time, descentStart);
+      render();
+    }
+    last = now;
+    if (!started) prepare();
+    if (flight || time < descentStart) request = requestAnimationFrame(tick);
+  }
+
+  function schedule() {
+    cancelAnimationFrame(request);
+    last = undefined;
+    if (!visible || document.hidden || !screen) return;
+    if (motion.matches) {
+      if (time === 0) return;
+      time = 0;
+      render();
+    } else request = requestAnimationFrame(tick);
+  }
+
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(panel);
+  observer.observe(framing);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    schedule();
+  }).observe(panel);
+  document.addEventListener("visibilitychange", schedule);
+  motion.addEventListener("change", schedule);
 }
 
-function indicators(depth,focus,station,replay,view,terrain) {
-  const level=Math.round(depth);
-  if (previousLevel!==level) {
-    $("hero-level").textContent="L"+level;
-    const side=cellSize(level);
-    $("hero-size").textContent=side<.001 ? (side*1000).toFixed(3)+" mm/side"
-      : side.toLocaleString("en-US",{maximumFractionDigits:8})+" m/side";
-    previousLevel=level;
-  }
-  const id=idFromECEF(focus.x,focus.y,focus.z,level);
-  if (address.textContent!==id) address.textContent=id;
-  const subject=station ? replay?" · ISS replay":" · ISS" : "";
-  if (subjectLabel.textContent!==subject) subjectLabel.textContent=subject;
-  orbitHalo(halo,view);
-  const hideCredits=!view && !terrain;
-  if (creditLink.hidden!==hideCredits) creditLink.hidden=hideCredits;
-  if (hideCredits) return;
-  const credits=terrain?"EOX · Sentinel 2016 · Mapzen":"NASA · "+orbitProvider(orbit);
-  if (creditLink.textContent!==credits) creditLink.textContent=credits;
+function fallback() {
+  framing.classList.add("static-earth");
+  document.querySelector(".telemetry").hidden = true;
+  panel.setAttribute("aria-label", "Earth seen from space");
 }
 
-function loop(now) {
-  requestAnimationFrame(loop);
-  const dt=last===undefined?0:Math.min((now-last)/1000,.15);
-  last=now;
-  if (document.hidden || !screen) return;
-  const before=elapsed;
-  elapsed+=dt;
-  if (!ground && elapsed>=descent) {
-    elapsed=descent;
-    if (loading.hidden) loading.hidden=false;
-  }
-  // Aim the return at the next pass while still indoors, so applying
-  // refreshed ISS elements cannot snap the camera when the loop wraps.
-  if (before<returnStart && elapsed>=returnStart) align(Date.now()+1000*(cycle-elapsed));
-  if (elapsed>=cycle) elapsed-=cycle;
-  if (!visible) return;
-
-  const {w,h,ctx,opening,subject}=screen;
-  ctx.clearRect(0,0,w,h);
-  renderer.clear();
-  const {clock,t,out,chapter}=journeyAt(elapsed);
-  const approach=clock<orbitDuration;
-  showChapter(chapter);
-  const tip=elapsed>=descent && ground?.update(t);
-  const groundPose=tip ? out>=0 ? pullback(out,tip) : itinerary(t,tip) : null;
-  const terrain=groundPose && groundPose.depth>8.6 ? {
-    depth:groundPose.depth,
-    render:()=>ground.draw(renderer,screen,groundPose).applyMatrix4(localToECEF)
-  } : null;
-  let focus=origin, view, station, replay, depth=groundPose?.depth;
-  if (approach || depth<12) {
-    const wall=Date.now(),ms=orbit.time(wall);
-    replay=orbit.staleAt(wall);
-    const state=orbit.at(ms);
-    const pose=approach ? flyby(clock,new T.Vector3(...state.xyz),new T.Vector3(...state.velocity),startLon,startLat)
-      : homeward(out,depth,startLon,startLat);
-    depth=pose.depth;
-    const u=blend(clock,zoomStart,trackingStart)*(1-(pose.framing??0)),frame={};
-    for (const k of ["w","h","x","y"]) frame[k]=mix(opening[k],subject[k],u);
-    if (!u) frame.heading=opening.heading;
-    ({view,focus,station}=drawSpace({...screen,frame},{...state,ms,orbit,clock,pose},terrain));
-  } else {
-    focus=terrain.render();
-  }
-  indicators(depth,focus,station,replay,view,terrain && terrain.depth<22.6);
-}
-
-align();
-refresh();
-setInterval(refresh,7200000);
 watchStars($("hero-stars"));
-const observer=new ResizeObserver(resize);
-for (const element of [scene,framing,heading]) observer.observe(element);
-resize();
-requestAnimationFrame(loop);
-prepare();
+const options = { alpha: true, antialias: true, powerPreference: "high-performance" };
+const context = canvas.getContext("webgl2", options);
+if (context) start(context, options).catch(error => {
+  console.warn("Globe unavailable", error);
+  fallback();
+});
+else fallback();

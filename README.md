@@ -8,7 +8,7 @@
 
 UGLID gives each cubic cell, or *voxel*, in a global 3D grid a unique 128-bit address. Machines can share the addresses of the cells they occupy to plan routes and avoid collisions in real time.
 
-[**Follow the camera journey**](https://yankailab.github.io/uglid/) from the International Space Station to Hong Kong International Airport. Watch an Airbus A350 take off, then follow an inspection drone into a hangar where a robot fastens a Boeing 787 engine panel. As soon as the driver retracts, the camera pulls straight back to orbit.
+[**Watch City in the Mist**](https://yankailab.github.io/uglid/). Descend from orbit above San Francisco into a fictional city. Follow the QTX-3 drone through a garden and a steel tower as the cell size drops from over 2,000 km to 31.25 mm.
 
 [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications) · [Website documentation](website/README.md)
 

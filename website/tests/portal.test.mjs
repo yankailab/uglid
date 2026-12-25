@@ -18,6 +18,12 @@ const pages = ["index.html","globe.html","landscape.html","mro.html"];
 
 test("Fresh and incremental builds exclude retired pages, scripts, styles, fonts and logos",()=>{
   const retired=[
+    "js/journey/airfield.js","js/journey/flyby.js","js/journey/ground.js",
+    "js/journey/maintenance.js","js/journey/repair.js","js/journey/route.js",
+    "js/journey/space.js","js/journey/stud.js","js/journey/terrain-cells.js",
+    "js/journey/terrain.js","js/journey/warp.js","assets/journey/delta.webp",
+    "assets/journey/hong-kong.webp","assets/journey/lantau.webp","assets/journey/region.webp",
+    "assets/journey/relief.bin",
     "airport.html","hangar.html","explorer.html","hero.html",
     "assets/fonts/geist-sans.woff2","assets/fonts/Geist-OFL.txt",
     "js/airport.js","js/hangar.js","js/hero.js","js/home.js","css/airport.css","css/portal.css","css/explorer.css",
@@ -133,7 +139,7 @@ test("The homepage can load its sections without preloading the 3D scene",()=>{
   const home=read("index.html");
   const assets=home.match(/<template id="journey-assets">.*?<\/template>/s)?.[0];
   assert.ok(assets);
-  for (const file of ["earth.jpg","lights.jpg","station.glb","three.module.min.js","journey/main.js"]) {
+  for (const file of ["earth.jpg","lights.jpg","QTX-3.glb","three.module.min.js","journey/main.js"]) {
     assert.ok(assets.includes(file),file);
     assert.ok(!home.replace(assets,"").includes(file),file+" loads outside the deferred template");
   }
@@ -180,12 +186,16 @@ test("Documentation and published credit files link to existing local resources"
   }
 });
 
-test("The portal reuses the journey and links all three explorers with local scene previews",()=>{
+test("The portal shows City in the Mist without preview controls and links all three explorers with local scene previews",()=>{
   const home=read("index.html");
   assert.match(home,/id="hero-scene"/);
   assert.match(home,/<h1><span>UGLID:<\/span> Universal Geolocation ID<\/h1>/);
-  assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,5);
-  assert.match(home,/Submillimetre.*L40.*0\.122 mm/s);
+  assert.equal([...home.matchAll(/class="chapter[ "]/g)].length,6);
+  assert.match(home,/QTX-3.*31\.25 millimetres.*steel tower/s);
+  const hero=home.match(/<main id="hero">.*?<\/main>/s)[0];
+  assert.doesNotMatch(hero,/<(?:button|input|dialog)\b/);
+  assert.doesNotMatch(home,/station\.glb|preview\.css/);
+  assert.ok(existsSync(join(site,"assets/journey/QTX-3.glb")));
   assert.match(home,/js\/portal\.js/);
   assert.match(read("js/portal.js"),/journey\/main\.js/);
   assert.doesNotMatch(home,/id="hero-tools"|js\/home\.js/);

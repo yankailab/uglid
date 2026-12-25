@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#008BC8">
-  <meta name="description" content="Explore UGLID, a 128-bit address system for 3D space. Follow the grid from Earth orbit to aircraft maintenance, read the Draft 1.3 specifications and try the interactive explorers.">
+  <meta name="description" content="Explore UGLID, a 128-bit address system for 3D space. Follow the grid from orbit into a city in the mist, read the Draft 1.3 specifications and try the interactive explorers.">
   <title>UGLID: Universal Geolocation ID</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-sizes/favicon-32x32.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/logo/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/logo/favicon-sizes/favicon-180x180.png">
   <link rel="preload" as="font" href="assets/fonts/google-sans-flex.woff2" type="font/woff2" crossorigin>
   <template id="journey-assets">
-    <link rel="preload" as="image" href="assets/images/lights.jpg" crossorigin>
-    <link rel="preload" as="image" href="assets/images/earth.jpg" crossorigin>
-    <link rel="preload" as="fetch" href="assets/iss/station.glb" crossorigin>
+    <link rel="preload" as="image" href="assets/images/lights.jpg">
+    <link rel="preload" as="image" href="assets/images/earth.jpg">
+    <link rel="preload" as="fetch" href="assets/journey/QTX-3.glb" media="(prefers-reduced-motion: no-preference)" crossorigin>
     <link rel="modulepreload" href="js/vendor/three/three.module.min.js">
     <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
-    <link rel="modulepreload" href="js/vendor/iss/loaders.min.js">
+    <link rel="modulepreload" href="js/vendor/iss/loaders.min.js" media="(prefers-reduced-motion: no-preference)">
     <link rel="modulepreload" href="js/journey/main.js">
   </template>
   <script>
@@ -30,7 +30,6 @@
 <body>
   <a href="#what-is-uglid" class="skip">Skip to introduction</a>
   <div class="universe" id="globe">
-    <span id="iss" aria-hidden="true"></span>
     <canvas id="hero-stars" aria-hidden="true"></canvas>
     <header>
       <div class="wrap header-row">
@@ -56,36 +55,39 @@
           <h1><span>UGLID:</span> Universal Geolocation ID</h1>
           <p>A real-time 3D occupancy grid for machines in the quantum age.</p>
         </div>
-        <div class="chapter">
-          <h2><span>One grid</span> at every scale</h2>
-          <p>Each level halves the cell size, from orbital distances to submillimetre detail.</p>
+        <div class="chapter" aria-hidden="true">
+          <h2>One grid, <span>many scales</span></h2>
+          <p>Each level halves the length of a cell’s side.</p>
         </div>
-        <div class="chapter">
-          <h2><span>Shared space</span> in real time</h2>
-          <p>Aircraft, drones and robots share the cells they occupy so others can steer clear.</p>
+        <div class="chapter" aria-hidden="true">
+          <h2>A city in <span>three dimensions</span></h2>
+          <p>Every rooftop, tower and treetop has a place in the same grid.</p>
         </div>
-        <div class="chapter">
-          <h2><span>Seamless</span> navigation</h2>
-          <p>One coordinate system guides the drone from the apron into the hangar.</p>
+        <div class="chapter" aria-hidden="true">
+          <h2>Follow the <span>QTX-3</span></h2>
+          <p>At level 32, a cell measures just 31.25 millimetres on each side.</p>
         </div>
-        <div class="chapter">
-          <h2><span>Submillimetre</span> resolution</h2>
-          <p>At L40, each UGLID cell inside the hex socket is just 0.122 mm wide.</p>
+        <div class="chapter" aria-hidden="true">
+          <h2>Between <span>the trees</span></h2>
+          <p>As the drone moves, its occupied cells change with it.</p>
+        </div>
+        <div class="chapter" aria-hidden="true">
+          <h2>Through the <span>steel tower</span></h2>
+          <p>The QTX-3 slips between the braces and circles the central core.</p>
         </div>
       </div>
-      <div id="hero-scene" role="img" aria-label="A flyby of the ISS leads to an A350 departure and inspection at Hong Kong airport. Inside a hangar, a robot installs a corner bolt on a Boeing 787 engine panel. As soon as the driver retracts, the camera pulls straight back to orbit.">
+      <div id="hero-scene" role="img" aria-label="City in the Mist. From orbit above San Francisco, the camera follows a QTX-3 drone through a fictional city, across gardens and through a steel tower. UGLID cells show the space occupied by the drone and its surroundings.">
         <div id="hero-halo"></div>
         <canvas id="hero-planet" aria-hidden="true"></canvas>
         <canvas id="hero-overlay" aria-hidden="true"></canvas>
         <div class="shade"></div>
-        <div id="loading" role="status" hidden>Preparing the airport…</div>
       </div>
       <div id="hero-framing" aria-hidden="true"></div>
       <div class="telemetry wrap" aria-live="off">
         <div class="scale"><span id="hero-level">L6</span><span id="hero-size">2,097,152 m/side</span></div>
         <div id="focus-cell"><strong>Focus cell</strong><span id="subject"></span><code></code></div>
       </div>
-      <a id="credits" href="assets/journey/README.md" aria-label="Imagery and model credits">NASA · CelesTrak</a>
+      <a id="credits" href="assets/journey/README.md" aria-label="Imagery and model credits">NASA · OpenKAI</a>
     </main>
   </div>
 
@@ -169,8 +171,8 @@
     <p>At a distance, the station is enlarged within its occupied cell. The model uses <a href="js/vendor/iss/meshoptimizer-LICENSE.txt">meshoptimizer</a>. This visualization is intended for exploration only.</p>
     <h3>Earth</h3>
     <p>The <a href="js/vendor/three/LICENSE">Three.js</a> globe shows the WGS 84 ellipsoid. The red X, green Y and blue Z axes meet at Earth’s centre. The surface grid adapts to the zoom level. The <a href="globe.html#iss">ISS globe</a> lets you follow the station at your own pace.</p>
-    <h3>Hong Kong airport</h3>
-    <p>The airport, inspection flights and repairs are simulated. Regional imagery and elevations come from EOX and Mapzen. See the <a href="assets/journey/README.md">imagery and model credits</a>.</p>
+    <h3>City in the Mist</h3>
+    <p>The QTX-3 flies through a fictional city anchored at San Francisco. The buildings, gardens and steel tower are simulated. See the <a href="assets/journey/README.md">imagery and model credits</a>.</p>
     <h3>Globe and typography</h3>
     <p>Static base maps from NASA Earth Observatory, <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">Blue Marble</a> (Reto Stöckli, NASA / GSFC) and <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/">Black Marble</a> (NASA Earth Observatory, Joshua Stevens, Suomi NPP VIIRS). <a href="assets/fonts/GoogleSansFlex-OFL.txt">Google Sans Flex license</a>.</p>
   </template>

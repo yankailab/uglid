@@ -10,11 +10,11 @@ The [homepage](https://yankailab.github.io/uglid/) introduces the grid, links to
 
 ## Camera journey
 
-The [90-second loop](js/journey/warp.js) holds the opening view for one second. The [flyby](js/journey/flyby.js) reaches L23 at the ISS and joins the descent to Hong Kong International Airport at L15. The first pass keeps its starting orbit once the camera begins moving. If fresher elements arrive later, the return flight lines up with the next pass.
+[City in the Mist](js/journey/timeline.js) opens above San Francisco. During the three-second descent, Earth becomes a faceted blue sphere and a fictional city comes into view. The [camera](js/journey/flight.js) follows the [QTX-3 drone](assets/journey/README.md) between buildings, across a garden and through the steel frame of a tower. The camera returns to orbit for the next 50-second loop.
 
-The [airport route](js/journey/route.js) follows an A350 taking off, an inspection scanner and a drone flying over one wing and into the 787 hangar. The grid stays at L28 (50 cm) during the drone flight. A robot seats a [flush panel stud](assets/journey/README.md#nacelle-panel-fastener). At L34 (7.8125 mm), the driver retracts and the camera returns directly to space. You can inspect the finest level, L40, in the globe explorer.
+The level, side length and address describe the cell in focus. Around the drone, the grid reaches L32 (31.25 mm). The [city grid](js/journey/grid.js) uses finer cells near the flight path and coarser ones in the distance, skipping tiles outside the camera view.
 
-The page scrolls independently of the camera. Direct links to the introduction, specifications and explorers defer the journey download until the hero enters view. Once running, the camera clock continues while the renderer skips offscreen frames. A [worker](js/journey/terrain-cells.js) prepares terrain cells during the approach. If workers are unavailable, the renderer computes the cells on demand using the same triangles.
+The page scrolls independently of the camera. Rendering pauses offscreen and in hidden tabs. With reduced motion enabled, the opening globe stays still and the city and drone are skipped. Direct links to the introduction, specifications and explorers defer the journey download until the hero enters view. A [worker](js/journey/grid-worker.js) builds the [city meshes](js/journey/city.js) and [occupied cells](js/journey/grid-build.js) in the background. If workers are unavailable, the browser runs the same calculation on the main thread.
 
 ## Explore a split
 
@@ -37,7 +37,7 @@ Select the UGLID or press **Enter** to capture the station’s estimated centre 
 
 [The surface grid](js/surface-grid.js) traverses the Earth-fixed octree from the root, keeping cells that intersect the WGS 84 ellipsoid. It skips the back and offscreen cells, combines shared edges and uses coarser cells where finer ones would crowd the horizon. The station’s bright cells always use the level shown on the toolbar.
 
-The browser checks for [CelesTrak GP data](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON) when the journey or ISS mode opens. If the request fails, times out or returns unusable or older data, the browser requests [ISS two-line elements](https://api.wheretheiss.at/v1/satellites/25544/tles) from [Where the ISS at?](https://wheretheiss.at/w/developer). It checks the station identity, checksums and epoch before using the new orbit. Both pages share the latest valid elements in a browser cache, rechecked after two hours in line with [CelesTrak’s guidance](https://celestrak.org/NORAD/documentation/gp-data-formats.php).
+The browser checks for [CelesTrak GP data](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON) when ISS mode opens. If the request fails, times out or returns unusable or older data, the browser requests [ISS two-line elements](https://api.wheretheiss.at/v1/satellites/25544/tles) from [Where the ISS at?](https://wheretheiss.at/w/developer). It checks the station identity, checksums and epoch before using the new orbit. The browser caches the latest valid elements and rechecks them after two hours in line with [CelesTrak’s guidance](https://celestrak.org/NORAD/documentation/gp-data-formats.php).
 
 [The propagator](js/orbit.js) uses a local ESM bundle of [satellite.js 7.2.0](https://www.npmjs.com/package/satellite.js/v/7.2.0) ([MIT license](js/vendor/satellite/LICENSE)). SGP4 predicts a TEME position for each UTC timestamp. A Greenwich sidereal rotation gives approximate Earth-fixed coordinates, converted from kilometres to metres before UGLID encoding.
 
@@ -45,7 +45,7 @@ While the requests are pending or if both feeds fail, tracking uses cached eleme
 
 [The simplified NASA model](assets/iss/README.md) is 97,260 bytes. The truss spans 109 m across the direction of flight, with local vertical pointing away from Earth. This pose is illustrative and the model depicts an earlier configuration. [The occupancy calculation](js/occupancy.js) tests the true-size mesh against half-open Earth-fixed cells in that pose. The L23 limit (16 m per side) keeps the full station visible and bounds the cost of testing intersections on phones.
 
-At a distance the station is enlarged for visibility. The [shared orbital renderer](js/flight-scene.js) calculates the trajectory and occupancy at physical scale. The [homepage](js/journey/space.js) keeps the miniature anchored to the orbit during the opening splits. An orange dot marks the estimated centre when the model is offset. Close up the model appears at its calculated position and scale.
+At a distance the station is enlarged for visibility. The [orbital renderer](js/flight-scene.js) calculates the trajectory and occupancy at physical scale. An orange dot marks the estimated centre when the model is offset. Close up the model appears at its calculated position and scale.
 
 ## Aircraft MRO
 
@@ -103,9 +103,9 @@ The portal self-hosts the Latin variable font for [Google Sans Flex](https://fon
 | [Aircraft MRO](mro.html) | [mro/main.js](js/mro/main.js) | [mro.css](css/mro.css) |
 | [Landscape](landscape.html) | [landscape.js](js/landscape.js) | [landscape.css](css/landscape.css) |
 
-All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for both the homepage journey and MRO. The [globe explorer](js/explorer.js) loads [Earth](js/globe.js) and [ISS tracking](js/iss.js) on first use and retains both cameras when switching modes. The two views share [one renderer and one set of Earth textures](js/planet-layer.js).
+All four pages share the [theme](css/site.css) and [navigation and dialogs](js/ui.js). The three explorers share [explorers.css](css/explorers.css). The [airport](js/airport/) and [hangar](js/hangar/) modules supply the aircraft, equipment and structures for the MRO explorer. The [globe explorer](js/explorer.js) loads [Earth](js/globe.js) and [ISS tracking](js/iss.js) on first use and retains both cameras when switching modes. The two views share [one renderer and one set of Earth textures](js/planet-layer.js).
 
-The [assets](assets/) directory holds the font, imagery, ISS model and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules and the terrain worker.
+The [assets](assets/) directory holds the font, imagery, QTX-3 and ISS models and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules.
 
 ## Build and test
 

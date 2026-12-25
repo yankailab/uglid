@@ -283,8 +283,7 @@ function setStationCamera(camera,view,display,icon) {
   camera.updateProjectionMatrix();
 }
 
-// Both the journey and explorer use the same metre-scale station, lighting
-// and occupancy model. Draw the planet first, then the ISS above the terrain.
+// Draw the planet first, then the ISS above the terrain.
 export function createStationScene(renderer,invalidate,onError) {
   const camera = new T.OrthographicCamera(), planet = new T.Scene(), station = new T.Scene();
   const light = new T.DirectionalLight(0xfff7e8,2.4);

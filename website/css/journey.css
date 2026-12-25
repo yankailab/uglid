@@ -1,5 +1,4 @@
-/* Native scrolling over the full-width scene. All five chapters share one grid area. */
-#iss { position:absolute; top:0; left:0 }
+/* Native scrolling over the full-width scene. Chapters share one grid area. */
 .universe {
   position:relative; overflow:hidden; display:flex; flex-direction:column;
   min-height:100svh; min-height:100dvh; border-bottom:1px solid var(--line);
@@ -17,22 +16,12 @@
 .chapter :is(h1,h2) span { color:var(--sky) }
 .chapter h1 span { display:block; color:var(--brand) }
 .hero-heading p { font-weight:500; line-height:1.4; text-wrap:balance; color:#e6f1ff }
-.chapter {
-  grid-area:1/1;
-  visibility:hidden; opacity:0;
-  transition:opacity .2s ease-in, visibility 0s .2s;
-}
-.chapter.active {
-  visibility:visible; opacity:1;
-  transition:opacity .3s ease-out .2s, visibility 0s .2s;
-}
-@media (prefers-reduced-motion:reduce) {
-  .chapter,.chapter.active { transition:none }
-}
+.chapter { grid-area:1/1; opacity:0; visibility:hidden }
+.chapter.active { opacity:1; visibility:visible }
 .shade {
   position:absolute; inset:0;
-  background:linear-gradient(90deg, #010a1ced 0%, #030e20c2 21%, #04112600 47%),
-    linear-gradient(0deg, #01081ac7, transparent 24%);
+  background:linear-gradient(90deg, #000819ed, #000a1ba8 23%, transparent 47%),
+    linear-gradient(0deg, #000c20bd, transparent 25%);
 }
 .telemetry {
   grid-row:3; align-self:end; margin:0 auto max(4.6svh,28px,env(safe-area-inset-bottom));
@@ -56,7 +45,6 @@
   text-shadow:0 1px 4px #010819;
 }
 #credits:hover { text-decoration:underline }
-#loading:not([hidden]) { position:absolute; top:65%; left:55%; padding:12px 16px; border-radius:10px; background:#061427ef; color:#d0eaff }
 @media(max-height:820px), (max-width:940px) {
   .chapter :is(h1,h2) { margin-bottom:8px }
 }
@@ -84,14 +72,14 @@
 }
 @media (orientation:portrait) {
   #hero { grid-template-rows:auto 1fr auto; min-height:500px }
-  .hero-heading { grid-row:1; margin:clamp(22px,5svh,60px) auto 0 }
+  .hero-heading { grid-row:1; margin:clamp(22px,3.5svh,60px) auto 0 }
   .hero-heading > * { max-width: min(91%,440px) }
   .hero-heading :is(h1,h2) { font-size:clamp(26px,7vw,40px) }
   .hero-heading p { font-size:clamp(14px,3.8vw,18px); max-width:min(80%,345px) }
+  .chapter h1 span { display:inline }
   #hero-framing { grid-row:2 }
-  .shade { background:linear-gradient(180deg,#01091cef 0%,#00102cb0 16%,transparent 36%,transparent 70%,#010a1ce8 97%) }
+  .shade { background:linear-gradient(180deg,#001128ea,#000c1e80 20%,transparent 38%,transparent 69%,#020c20ed 98%) }
   #focus-cell code { font-size:clamp(9px,2.95vw,14px); overflow-wrap:anywhere }
-  #loading:not([hidden]) { left:50%; transform:translateX(-50%) }
 }
 @media(max-width:800px) and (orientation:portrait) {
   .hero-heading :is(h1,h2) { line-height:1.09; margin-bottom:10px }
@@ -110,4 +98,13 @@
   #focus-cell code { font-size:10px }
   #hero-level { font-size:18px }
   .scale { margin-bottom:3px }
+}
+
+/* A static globe for browsers without WebGL 2. */
+#hero-framing.static-earth { container-type:size; display:grid; place-items:center }
+.static-earth::before {
+  content:""; width:78cqi; max-width:78cqb; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 65% 30%,#008bc824,#02163580 53%,#01091cf5 75%),
+    url("../assets/images/earth.jpg") 7% 31% / 225% auto;
+  box-shadow:0 0 16px #008bc890, inset 0 0 15px #44caff;
 }

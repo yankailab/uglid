@@ -31,6 +31,8 @@ cp -- "$site/$logo"/favicon-sizes/favicon-{32x32,180x180,256x256}.png "$out/$log
 # Clean only known retired paths when refreshing an existing build.
 rm -f -- "$out"/{airport,hangar,explorer,hero}.html \
   "$out"/js/{airport,hangar,hero,home}.js "$out"/css/{airport,explorer,portal}.css \
+  "$out"/js/journey/{airfield,flyby,ground,maintenance,repair,route,space,stud,terrain-cells,terrain,warp}.js \
+  "$out"/assets/journey/{delta.webp,hong-kong.webp,lantau.webp,region.webp,relief.bin} \
   "$out"/assets/fonts/{geist-sans.woff2,Geist-OFL.txt} \
   "$out/assets/images/mark.svg" "$out/$logo"/{favicon,UGLID-logo-black,UGLID-logo-white}.png \
   "$out/$logo"/stacked/UGLID-stacked-{black,white}.{svg,png} \
