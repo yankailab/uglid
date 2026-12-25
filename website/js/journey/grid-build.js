@@ -40,8 +40,7 @@ function surface(tris,points){
  }};
 }
 
-// Match BufferGeometry.computeBoundingSphere in tile-local coordinates,
-// before wide edges repeat the same anchor four times for their strip.
+// Match BufferGeometry.computeBoundingSphere in tile-local coordinates.
 // One extra cell accounts for the endpoint expanded by the vertex shader.
 function bounds(tile,wide){
  const box=new T.Box3(),v=new V(),step=wide?4:3;
@@ -56,7 +55,7 @@ function bounds(tile,wide){
 
 // Build ECEF surface cells once. Store edge coordinates as offsets from a
 // nearby octree vertex, so the GPU never subtracts large Earth coordinates.
-function layer(source,level,tint,bucket,{width=1,radius=Infinity,reach=Infinity,park=false}={}) {
+function layer(source,level,tint,bucket,{width=1,highlight,radius=Infinity,reach=Infinity,park=false}={}) {
  const d=cellSize(level),base=origin.clone().divideScalar(d).round();
  const radius2=(reach+3+d)**2;
  // Index the sample points by longitudinal slab. Near cells inspect only
@@ -104,29 +103,16 @@ function layer(source,level,tint,bucket,{width=1,radius=Infinity,reach=Infinity,
      else tile.push(a,b,c,a+(axis===0),b+(axis===1),c+(axis===2));
    }
  }
- const tiles=[];
- for(const tile of bins.values()){
-   if(wide){
-     const data=new Int16Array(tile.length*4);
-     const index=tile.length>65535?new Uint32Array(tile.length*1.5):new Uint16Array(tile.length*1.5);
-     for(let i=0,j=0;i<tile.length;i+=4){
-       for(let k=i*4;k<i*4+16;k+=4){
-         data[k]=tile[i];data[k+1]=tile[i+1];data[k+2]=tile[i+2];data[k+3]=tile[i+3];
-       }
-       index[j++]=i;index[j++]=i+2;index[j++]=i+1;
-       index[j++]=i+2;index[j++]=i+3;index[j++]=i+1;
-     }
-     tiles.push({data,index,bounds:bounds(tile,true)});
-   }else tiles.push({data:new Int16Array(tile),bounds:bounds(tile,false)});
- }
- return {tiles,transform:matrix.toArray(),d,tint,width,ground};
+ // Each wide edge instances one shared strip using only its anchor and axis.
+ const tiles=Array.from(bins.values(),tile=>({data:new Int16Array(tile),bounds:bounds(tile,wide)}));
+ return {tiles,transform:matrix.toArray(),d,tint,width,ground,highlight};
 }
 
 export function buildGrid({points,meshes}){
  const path=points.map(p=>new V(...p));
  const [ground,city,trees,steel]=meshes.map(tris=>surface(tris,path));
- // Only the closest meshes use broad antialiased strips. The rest use
- // compact packed 16-bit line pairs and frustum-cull by spatial tile.
+ // The closest layers use antialiased strips. Highlight distances (metres)
+ // reflect the width of the street, the garden path and the tower shaft.
  return [
    [layer(ground,19,0x729dbf,1800,{radius:6200}),.10,1350,110,3],
    [layer(ground,24,0x3599be,84,{reach:110}),.14,110,0],
@@ -134,11 +120,11 @@ export function buildGrid({points,meshes}){
    [layer(city,22,0x27bbe2,210,{reach:610}),.32,610,150],
    [layer(city,24,0x2fc7eb,78,{reach:150}),.37,150,62],
    [layer(city,25,0x31c8f5,32,{reach:62}),.44,62,34],
-   [layer(city,26,0x5adbff,21,{reach:34,width:1.28}),.59,34,0],
+   [layer(city,26,0x5adbff,21,{reach:34,width:1.28,highlight:[20,34]}),.59,34,0],
    [layer(trees,27,0x41d0f6,21,{reach:28,park:true}),.30,28,10],
-   [layer(trees,28,0x6ce6ff,10,{reach:10,park:true}),.37,10,0],
+   [layer(trees,28,0x6ce6ff,10,{reach:10,park:true,width:1.1,highlight:[3,10]}),.37,10,0],
    [layer(steel,25,0x2bc3eb,40),.26,340,40],
    [layer(steel,26,0x35ccf4,21,{reach:40}),.33,40,17],
-   [layer(steel,27,0x60dcff,12,{reach:17,width:1.16}),.43,17,0]
+   [layer(steel,27,0x60dcff,12,{reach:17,width:1.16,highlight:[2.5,10]}),.43,17,0]
  ];
 }

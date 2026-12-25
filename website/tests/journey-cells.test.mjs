@@ -7,6 +7,7 @@ import { local } from "../js/journey/base.js";
 import { createCells, prepareBatches, surfaceReader } from "../js/journey/cells.js";
 import { depthAt } from "../js/journey/earth.js";
 import { lens } from "../js/journey/flight.js";
+import { grid } from "../js/journey/grid.js";
 import { buildGrid } from "../js/journey/grid-build.js";
 import { cellHierarchy, cellSize, fromECEF } from "../js/uglid.js";
 
@@ -98,17 +99,45 @@ test("City layers pack one wire cube per occupied cell and omit distant fine det
   const layers=buildGrid({points:[[0,0,0]],meshes});
   assert.ok(layers.some(([layer])=>layer.tiles.length===2));
   assert.ok(layers.some(([layer])=>layer.d<=.5));
-  for (const [{tiles,transform,d}] of layers) {
+  for (const [{tiles,transform,d,width}] of layers) {
     if (d<=2) assert.equal(tiles.length,1);
     const world=local.clone().multiply(new T.Matrix4().fromArray(transform));
-    for (const {data,index} of tiles) {
-      // Thin edges use two XYZ vertices. Wide strips use four XYZA vertices and two triangles.
-      assert.equal(data.length,12*(index?16:6));
-      if (index) assert.equal(index.length,12*6);
+    for (const {data} of tiles) {
+      // Thin edges use two XYZ vertices. Wide edges use one XYZ anchor and axis.
+      assert.equal(data.length,12*(width>1?4:6));
+      if (width>1) {
+        const axes=[0,0,0];
+        for (let i=3;i<data.length;i+=4) axes[data[i]]++;
+        assert.deepEqual(axes,[4,4,4]);
+      }
       const corner=new V().fromArray(data).applyMatrix4(world).divideScalar(d);
       assert.ok(corner.distanceTo(corner.clone().round())<1e-8);
     }
   }
+});
+
+test("Building, tree and tower strips follow the QTX-3 independently of the camera",()=>{
+  const meshes=Array.from({length:4},()=>new Float64Array([0,0,0,.001,0,0,0,.001,0]));
+  const scene=new T.Scene();
+  const cells=grid(scene,buildGrid({points:[[0,0,0]],meshes}));
+  const strips=scene.children.filter(o=>o.geometry.isInstancedBufferGeometry);
+  assert.deepEqual(strips.map(o=>o.material.uniforms.sideLength.value),[2,.5,1]);
+  const eye=new V(4,2,0),focus=new V(3,2,0);
+  cells.adjust({eye,focus,range:1});
+  for (const {geometry,material} of strips) {
+    assert.equal(geometry.instanceCount,12);
+    assert.equal(geometry.getAttribute("segment").count,12);
+    assert.equal(geometry.index.count,6);
+    const {drone,highlight,horizon}=material.uniforms;
+    assert.deepEqual(drone.value.toArray(),[3,2,0,1]);
+    const [inner,outer]=highlight.value;
+    assert.ok(inner>0 && inner<outer && outer<=horizon.value);
+  }
+  focus.set(4,2,1);
+  cells.adjust({eye,focus,range:1});
+  for (const strip of strips) assert.deepEqual(strip.material.uniforms.drone.value.toArray(),[4,2,1,1]);
+  cells.adjust({eye:new V(4,2,101),focus,range:100});
+  for (const strip of strips) assert.equal(strip.material.uniforms.drone.value.w,0);
 });
 
 async function loadQTX() {

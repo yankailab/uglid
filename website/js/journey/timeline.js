@@ -1,7 +1,11 @@
+// Elapsed seconds. Each shot keeps its length if the opening hold changes.
+export const descentStart=2, descentEnd=descentStart+3;
+export const morphStart=descentStart+1.46;
+export const returnStart=descentEnd+40, returnEnd=returnStart+2;
+export const duration=returnEnd+2;
+
 // Map elapsed seconds to the authored flight keyframes.
-export const descentStart=3, descentEnd=6;
 export const cityStart=17, cityEnd=65.3;
-export const returnStart=46, returnEnd=48;
 const rate=(cityEnd-cityStart)/(returnStart-descentEnd);
 export function sceneTime(t) {
   if (t<=descentStart) return 0;

@@ -10,9 +10,9 @@ The [homepage](https://yankailab.github.io/uglid/) introduces the grid, links to
 
 ## Camera journey
 
-[City in the Mist](js/journey/timeline.js) opens above San Francisco. During the three-second descent, Earth becomes a faceted blue sphere and a fictional city comes into view. The [camera](js/journey/flight.js) follows the [QTX-3 drone](assets/journey/README.md) between buildings, across a garden and into the Steel Babel Tower. The drone climbs through the hollow shaft and emerges above the crown. The camera then pulls back to orbit to complete the 50-second loop.
+[City in the Mist](js/journey/timeline.js) opens in orbit above San Francisco. The camera holds for two seconds as Earth rotates. During the three-second descent, Earth becomes a faceted blue sphere and a fictional city comes into view. The [camera](js/journey/flight.js) follows the [QTX-3 drone](assets/journey/README.md) between buildings, across a garden and into the Steel Babel Tower. The drone climbs through the hollow shaft and emerges above the crown. The camera then pulls back to orbit to complete the 49-second loop.
 
-The level, side length and address describe the cell in focus. Around the drone, the grid reaches L32 (31.25 mm). The [city grid](js/journey/grid.js) uses finer cells near the flight path and coarser ones in the distance, skipping tiles outside the camera view.
+The level, side length and address describe the cell in focus. Around the drone, the grid reaches L32 (31.25 mm). The [city grid](js/journey/grid.js) uses finer cells near the flight path and coarser ones in the distance, skipping tiles outside the camera view. The edges of occupied cells on buildings, trees and the tower grow bolder as the QTX-3 approaches and fade back as it passes.
 
 The page scrolls independently of the camera. Rendering pauses offscreen and in hidden tabs. With reduced motion enabled, the opening globe stays still and the city and drone are skipped. Direct links to the introduction, specifications and explorers defer the journey download until the hero enters view. A [worker](js/journey/grid-worker.js) builds the [city meshes](js/journey/city.js) and [occupied cells](js/journey/grid-build.js) in the background. If workers are unavailable, the browser runs the same calculation on the main thread.
 

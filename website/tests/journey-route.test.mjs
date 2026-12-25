@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, Triangle, Vector3 } from "../js/vendor/three/three.module.min.js";
 import { wgs84ToECEF } from "../js/uglid.js";
-import { duration, local, origin, towerZ } from "../js/journey/base.js";
+import { local, origin, towerZ } from "../js/journey/base.js";
 import { depthAt } from "../js/journey/earth.js";
 import { droneRange, lens } from "../js/journey/flight.js";
 import { createMetropolis } from "../js/journey/metropolis.js";
@@ -10,7 +10,7 @@ import { createPark } from "../js/journey/park.js";
 import { towerSurface } from "../js/journey/city.js";
 import { createTower } from "../js/journey/tower.js";
 import {
-  cityStart, cityEnd, descentStart, descentEnd, returnStart, returnEnd, sceneTime
+  cityStart, cityEnd, descentStart, descentEnd, returnStart, returnEnd, duration, sceneTime
 } from "../js/journey/timeline.js";
 
 const screens=[
@@ -31,8 +31,10 @@ test("The San Francisco city grid meets the globe at street level and points up"
   }
 });
 
-test("The 50-second loop descends in three seconds and returns in two",()=>{
-  assert.deepEqual([descentStart,descentEnd,returnStart,returnEnd,duration],[3,6,46,48,50]);
+test("The 49-second loop holds for two seconds, descends in three and returns in two",()=>{
+  assert.deepEqual([descentStart,descentEnd,returnStart,returnEnd,duration],[2,5,45,47,49]);
+  assert.equal(sceneTime(2),0);
+  assert.ok(sceneTime(2+1/60)>0,"Descent should begin right after the opening hold");
   assert.deepEqual([descentStart,descentEnd,returnStart,returnEnd].map(sceneTime),[0,cityStart,cityEnd,80]);
   assert.equal(depthAt(sceneTime(0)),6);
   assert.equal(depthAt(sceneTime(duration)),6);
