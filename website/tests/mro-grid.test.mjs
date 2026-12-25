@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BufferGeometry, Group, Mesh, Vector3 } from "../js/vendor/three/three.module.min.js";
+import { BufferGeometry, Group, Mesh, PerspectiveCamera, Vector3 } from "../js/vendor/three/three.module.min.js";
 import { fromECEF, wgs84ToECEF } from "../js/uglid.js";
 import { rotation, StandGrid } from "../js/airport/grid.js";
+import { controlCamera } from "../js/airport/camera.js";
 import { createOverlays } from "../js/airport/overlays.js";
 import { create787 } from "../js/hangar/b787.js";
 import { openHall } from "../js/hangar/open.js";
@@ -141,14 +142,33 @@ test("The hangar uses the sensors' world positions and marks only adjacent wing 
   }
 });
 
-test("Manual panning can traverse the apron and return to the A350 without resetting",async()=>{
-  const {PerspectiveCamera}=await import("../js/vendor/three/three.module.min.js");
-  const {controlCamera}=await import("../js/airport/camera.js");
+test("Paused zoom wakes the camera until the lens settles beyond the orbit radius",()=>{
+  const canvas={style:{},addEventListener(){}};
+  const camera=new PerspectiveCamera(34,.5,.13,640);
+  let requests=0;
+  const orbit=controlCamera(camera,canvas,()=>{},bay.position.x,()=>requests++);
+  orbit.focus(new Vector3(0,5,0),250,null,{yaw:-1,pitch:.6});
+  assert.equal(requests,1);
+  assert.equal(orbit.update(0),false);
+  const pose=camera.matrixWorld.clone();
+  assert.equal(camera.zoom,.8);
+  orbit.zoom(1.6);
+  assert.equal(requests,2);
+  assert.equal(orbit.update(.1),true);
+  assert.ok(camera.zoom<.8 && camera.zoom>.5);
+  for(let n=0;n<30;n++) if(!orbit.update(.1)) break;
+  assert.equal(orbit.update(.1),false);
+  assert.equal(camera.zoom,.5);
+  assert.ok(camera.matrixWorld.equals(pose));
+});
+
+test("Manual panning can traverse the apron and return to the A350 without resetting",()=>{
   const handlers={};
   const canvas={style:{},clientHeight:660,clientWidth:1200,setPointerCapture(){},
     addEventListener:(event,handler)=>{handlers[event]=handler}};
   const camera=new PerspectiveCamera(34,1200/660,.13,640);
-  const orbit=controlCamera(camera,canvas,()=>assert.fail("Pan triggered a pick"),bay.position.x);
+  let requests=0;
+  const orbit=controlCamera(camera,canvas,()=>assert.fail("Pan triggered a pick"),bay.position.x,()=>requests++);
   orbit.focus(new Vector3(0,5,0),94,null,{yaw:-Math.PI/2,pitch:.22});
   orbit.update(0);
   for(const sign of [1,-1]) {
@@ -156,7 +176,9 @@ test("Manual panning can traverse the apron and return to the A350 without reset
       const start=sign>0?40:520, end=sign>0?520:40;
       const e={pointerId:1,button:2,clientX:200,clientY:start};
       handlers.pointerdown(e);
+      const before=requests;
       handlers.pointermove({...e,clientY:end});
+      assert.ok(requests>before);
       handlers.pointerup({...e,clientY:end,type:"pointerup"});
       const last=orbit.center.x;
       orbit.update(.02);

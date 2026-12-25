@@ -55,19 +55,11 @@ export function drawSurfaceGrid(ctx,view) {
   const across = [right.x*scale,right.y*scale,right.z*scale];
   const down = [-up.x*scale,-up.y*scale,-up.z*scale];
 
-  function edge(axis,x,y,z,size) {
-    // Adjacent cells share edges. The half-step X coordinate uniquely
-    // identifies the depth as well as the column in a dyadic grid.
-    const key = (x+size/2)*3+axis;
-    let column = columns.get(key);
-    if (!column) {
-      column = new Set();
-      columns.set(key,column);
-    }
-    const pair = y*stride+z;
-    if (column.has(pair)) return;
-    column.add(pair);
+  // Skip edges entirely outside the frame, keeping an antialiasing margin.
+  const xMin = frame.x-frame.w/2-2, xMax = frame.x+frame.w/2+2;
+  const yMin = frame.y-frame.h/2-2, yMax = frame.y+frame.h/2+2;
 
+  function edge(axis,x,y,z,size) {
     // Each edge lies on just one side of its varying coordinate's zero
     // plane. It can therefore enter or exit Earth at most once.
     const begin = axis===0 ? x : axis===1 ? y : z;
@@ -88,17 +80,34 @@ export function drawSurfaceGrid(ctx,view) {
     const px = center.x+scale*(x*right.x+y*right.y+z*right.z);
     const py = center.y-scale*(x*up.x+y*up.y+z*up.z);
     const dx = across[axis], dy = down[axis];
+    const ax = px+a*dx, ay = py+a*dy, bx = px+b*dx, by = py+b*dy;
+    if ((ax<xMin && bx<xMin) || (ax>xMax && bx>xMax) ||
+        (ay<yMin && by<yMin) || (ay>yMax && by>yMax)) return;
     const light = (Math.max(0,nearA)+Math.max(0,nearB))/(2*equator);
     const bin = Math.min(batches.length-1,Math.floor(light*batches.length));
-    batches[bin].push(px+a*dx,py+a*dy,px+b*dx,py+b*dy);
+    batches[bin].push(ax,ay,bx,by);
   }
 
   visitSurfaceCells(view,(x,y,z,size)=>{
-    for (let i=0;i<4;i++) {
-      const a = i&1 ? size : 0, b = i&2 ? size : 0;
-      edge(0,x,y+a,z+b,size);
-      edge(1,x+a,y,z+b,size);
-      edge(2,x+a,y+b,z,size);
+    // The half-step X coordinate identifies both column and depth.
+    // Each set bit in i places this corner at the high end of that
+    // axis, so only clear bits can start edges. Record those edges once
+    // per corner across adjacent cubes. Corner 7 has no outgoing edges.
+    for (let i=0;i<7;i++) {
+      const u = x+(i&1 ? size : 0), v = y+(i&2 ? size : 0), w = z+(i&4 ? size : 0);
+      const key = u+size/2;
+      let column = columns.get(key);
+      if (!column) {
+        column = new Map();
+        columns.set(key,column);
+      }
+      const pair = v*stride+w, seen = column.get(pair) || 0;
+      const fresh = 7 & ~(seen|i);
+      if (!fresh) continue;
+      column.set(pair,seen|fresh);
+      if (fresh&1) edge(0,u,v,w,size);
+      if (fresh&2) edge(1,u,v,w,size);
+      if (fresh&4) edge(2,u,v,w,size);
     }
   });
 

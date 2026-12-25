@@ -70,12 +70,21 @@ test("Dense and sparse cell tracking keep identical first-hit order on overlappi
   assert.deepEqual(dense,voxelize([...lower,...upper],27));
   // A single remote point expands the volume without changing the local
   // hits. Both packed and oversized sparse keys must preserve the order.
-  for (const far of [100,1000000]) {
+  for (const far of [100,500,1000000]) {
     const spread = [...faces,...Array(9).fill(far)];
     const sparse = voxelize(spread,27);
     assert.deepEqual(sparse.slice(0,-3),dense);
     assert.deepEqual(voxelize(spread,27,{center:[0,0,0],radius:5}),dense);
   }
+});
+
+test("The occupancy bitmap keeps adjacent 32-bit words and rows independent", () => {
+  const hits = [31,32,0,63,64,1,65,2,33];
+  const points = hits.flatMap(x => [x,0,0,x,0,0,x,0,0]);
+  const twice = [...points,...points];
+  const shifted = twice.map((v,i) => i%3===1 ? v+1 : v);
+  const actual = centres(voxelize([...twice,...shifted],27));
+  assert.deepEqual(actual,[0,1].flatMap(y => hits.map(x => [x+.5,y+.5,.5])));
 });
 
 test("Thin diagonal structures cross cell corners without filling the bounding volume", () => {

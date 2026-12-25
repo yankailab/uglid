@@ -84,3 +84,24 @@ test("Exposed edges begin exactly at the ellipsoid and shared edges are stroked 
   }
   assert.ok(strokes>0 && strokes<=10);
 });
+
+test("Zoomed surface edges keep crossings and skip segments entirely outside the frame",()=>{
+  for (const level of [8,16,23]) {
+    const v=view(level,22,125);
+    v.center.x+=.98*equator*v.scale;
+    const {x,y,w,h}=v.frame;
+    const inside=(p,q)=>Math.abs(p)<=w/2 && Math.abs(q)<=h/2;
+    let a,b,crossing=false;
+    drawSurfaceGrid({
+      save(){},restore(){},beginPath(){},rect(){},clip(){},stroke(){},
+      moveTo(u,v){a=u-x; b=v-y},
+      lineTo(u,v){
+        const c=u-x,d=v-y;
+        assert.ok(Math.max(a,c)>=-w/2-2 && Math.min(a,c)<=w/2+2);
+        assert.ok(Math.max(b,d)>=-h/2-2 && Math.min(b,d)<=h/2+2);
+        if (inside(a,b)!==inside(c,d)) crossing=true;
+      }
+    },v);
+    assert.ok(crossing,"Boundary edges were clipped away");
+  }
+});

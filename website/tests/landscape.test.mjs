@@ -27,32 +27,49 @@ test("Growing a landmark mesh keeps positions and shaded colors aligned",()=>{
 
 test("Landscape layers share edges and preserve all twelve selected edges",()=>{
   const highlight=[255,211,82,255], normal=[55,226,255,96];
-  const {positions,colors,count}=wireMesh([
+  const {positions,colors,indices,count}=wireMesh([
     {centers:[-8,8,-8],color:highlight},
-    {centers:Float64Array.of(-8,8,-8, 8,8,-8),color:normal},
+    {centers:Float64Array.of(-8,8,-8, 8,8,-8, 24,8,-8),color:normal},
   ],16);
-  assert.equal(count,2);
-  assert.equal(positions.length,20*6);
-  assert.equal(colors.length,20*8);
+  assert.equal(count,3);
+  // Eight highlighted corners plus twelve shared by two adjacent normal cells.
+  assert.equal(positions.length,20*3);
+  assert.equal(colors.length,20*4);
+  assert.ok(indices instanceof Uint16Array);
+  assert.equal(indices.length,28*2);
   const edges=new Set();
-  for (let i=0;i<20;i++) {
-    const [x,y,z,u,v,w]=positions.subarray(i*6,i*6+6);
+  for (let i=0;i<28;i++) {
+    const a=indices[i*2], b=indices[i*2+1];
+    const [x,y,z]=positions.subarray(a*3,a*3+3);
+    const [u,v,w]=positions.subarray(b*3,b*3+3);
     assert.equal(Math.hypot(x-u,y-v,z-w),16);
     const color=i<12 ? highlight : normal;
-    assert.deepEqual(Array.from(colors.subarray(i*8,i*8+8)),[...color,...color]);
+    for (const j of [a,b]) assert.deepEqual(Array.from(colors.subarray(j*4,j*4+4)),color);
     if (i<12) assert.ok(x<=0 && u<=0);
     edges.add([x,y,z,u,v,w].join(","));
   }
-  assert.equal(edges.size,20);
+  assert.equal(edges.size,28);
 });
 
 test("A faraway selection cannot alias a nearby grid corner",()=>{
-  const {count,positions}=wireMesh([
+  const {count,positions,indices}=wireMesh([
     {centers:[.5,.5,.5],color:[255,211,82,255]},
     {centers:Float64Array.of(.5,1.5,.5, 65536.5,.5,.5),color:[55,226,255,96]},
   ],1);
   assert.equal(count,3);
-  assert.equal(positions.length,32*6);
+  assert.equal(positions.length,24*3);
+  assert.equal(indices.length,32*2);
+});
+
+test("Large wire grids can address vertices beyond the 16-bit limit",()=>{
+  const n=8193, centers=new Float64Array(n*3);
+  for (let i=0;i<n;i++) centers[i*3]=i*2;
+  const {count,positions,indices}=wireMesh([{centers,color:[0,139,200,255]}],1);
+  assert.equal(count,n);
+  assert.equal(positions.length,8*n*3);
+  assert.equal(indices.length,24*n);
+  assert.ok(indices instanceof Uint32Array);
+  assert.equal(indices.at(-1),8*n-1);
 });
 
 test("Only full landmark grids are reused, by geometry and level",()=>{

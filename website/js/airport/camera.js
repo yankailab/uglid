@@ -4,7 +4,7 @@ const clamp = T.MathUtils.clamp;
 const overhead = Math.PI/2 - 1e-4;
 
 // The MRO view sets the initial framing with focus() before the first update.
-export function controlCamera(camera,canvas,onPick,eastward) {
+export function controlCamera(camera,canvas,onPick,eastward,wake=()=>{}) {
   const target = new T.Vector3(0,5,0), center = target.clone();
   const axis = new T.Vector3();
   let yaw, pitch, distance;
@@ -21,25 +21,31 @@ export function controlCamera(camera,canvas,onPick,eastward) {
     follow=tracker;
     target.copy(point);
     distance = clamp(metres,6,maxRange());
+    wake();
   }
   function zoom(factor) {
     distance = clamp(distance*factor,6,maxRange());
+    wake();
   }
 
   function update(dt) {
     if (follow) target.copy(follow());
-    if (range===undefined) {
+    // At long range only the lens moves. Camera position alone cannot
+    // tell the render loop when it is safe to sleep.
+    const turn=range===undefined?0:Math.atan2(Math.sin(yaw-azimuth),Math.cos(yaw-azimuth));
+    const moving=range!==undefined && (center.distanceToSquared(target)>1e-10 ||
+      Math.abs(turn)>1e-7 || Math.abs(pitch-tilt)>1e-7 || Math.abs(distance-range)>1e-5);
+    if (moving) {
+      const blend = 1-Math.exp(-dt*(fingers.size ? 24 : 8));
+      center.lerp(target,blend);
+      azimuth += turn*blend;
+      tilt += (pitch-tilt)*blend;
+      range *= Math.pow(distance/range,blend);
+    } else {
       center.copy(target);
       azimuth=yaw;
       tilt=pitch;
       range=distance;
-    } else {
-      const blend = 1-Math.exp(-dt*(fingers.size ? 24 : 8));
-      center.lerp(target,blend);
-      const turn = yaw-azimuth;
-      azimuth += Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
-      tilt += (pitch-tilt)*blend;
-      range *= Math.pow(distance/range,blend);
     }
     // Tall screens can need a wider field than the 200 m orbit affords.
     const radius = Math.min(range,200), lens = radius/range;
@@ -51,6 +57,7 @@ export function controlCamera(camera,canvas,onPick,eastward) {
     camera.position.setFromSphericalCoords(radius,Math.PI/2-angle,azimuth).add(center);
     camera.lookAt(center);
     camera.updateMatrixWorld();
+    return moving;
   }
 
   function pan(dx,dy) {
@@ -102,6 +109,7 @@ export function controlCamera(camera,canvas,onPick,eastward) {
       pitch = clamp(pitch+step*dy,-.45,overhead);
     }
     fingers.set(e.pointerId,e);
+    wake();
   });
   function release(e) {
     if (!fingers.delete(e.pointerId)) return;

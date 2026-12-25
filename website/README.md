@@ -14,7 +14,7 @@ The [homepage](https://yankailab.github.io/uglid/) introduces the grid, links to
 
 The level, side length and address describe the cell in focus. Around the drone, the grid reaches L32 (31.25 mm). The [city grid](js/journey/grid.js) uses finer cells near the flight path and coarser ones in the distance, skipping tiles outside the camera view. Bold edges mark occupied cells along the route ahead of the QTX-3. They follow the bend into the tower and then climb the shaft. The highlight fades before the drone reaches each cell, while the address continues to track the drone itself.
 
-The page scrolls independently of the camera. Rendering pauses offscreen and in hidden tabs. With reduced motion enabled, the opening globe stays still and the city and drone are skipped. Direct links to the introduction, specifications and explorers defer the journey download until the hero enters view. A [worker](js/journey/grid-worker.js) builds the [city meshes](js/journey/city.js) and [occupied cells](js/journey/grid-build.js) in the background. If workers are unavailable, the browser runs the same calculation on the main thread.
+The page scrolls independently of the camera. Rendering pauses offscreen and in hidden tabs. With reduced motion enabled, the opening globe stays still and the city and drone are skipped. If the browser cannot create a WebGL 2 context, the page shows a static Earth and stars without downloading Three.js, the night texture or the drone model. Direct links to the introduction, specifications and explorers defer the journey download until the hero enters view. A [worker](js/journey/grid-worker.js) builds the [city meshes](js/journey/city.js) and [occupied cells](js/journey/grid-build.js) in the background. If workers are unavailable, the browser runs the same calculation on the main thread.
 
 ## Explore a split
 
@@ -49,7 +49,7 @@ At a distance the station is enlarged for visibility. The [orbital renderer](js/
 
 ## Aircraft MRO
 
-In the [maintenance explorer](https://yankailab.github.io/uglid/mro.html), switch between the A350 stand, the 787 hangar and an overview of both. Drag to orbit, scroll or pinch to zoom, and Shift-drag, right-drag or use two fingers to pan. Choose a machine label or select a unit in the equipment list to follow its sensor. **Space** pauses both areas.
+In the [maintenance explorer](https://yankailab.github.io/uglid/mro.html), switch between the A350 stand, the 787 hangar and an overview of both. Drag to orbit, scroll or pinch to zoom, and Shift-drag, right-drag or use two fingers to pan. Choose a machine label or select a unit in the equipment list to follow its sensor. **Space** pauses both areas. Once the camera settles, the paused view redraws only on input or resize.
 
 **Replay near miss** shows crane C01 stopping short of the A350 fuselage or deck W01 stopping above the 787 wing. Only cells that would conflict on the proposed move turn red. The display spans L25–L29. Static surfaces reuse their L28 cells for coarser levels and cache the finer L29 surface. Adjacent cells share a single rendered edge. The simulation keeps checking occupancy at L28 (50 cm) even with the grid hidden. The geometry and movement are illustrative and unsuitable for operational clearance.
 

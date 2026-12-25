@@ -147,6 +147,25 @@ test("The homepage can load its sections without preloading the 3D scene",()=>{
   assert.match(home,/<link rel="preload" as="font"/);
 });
 
+test("The static homepage can draw stars without importing a 3D renderer",()=>{
+  // Follow only static imports. The WebGL journey is a separate dynamic import.
+  const seen=new Set();
+  function visit(file) {
+    if (seen.has(file)) return;
+    seen.add(file);
+    assert.ok(!file.startsWith("js/vendor/") && !file.startsWith("js/journey/"),file);
+    for (const [,path] of read(file).matchAll(/^import .*? from ["']([^"']+)["']/gm)) {
+      visit(posix.join(posix.dirname(file),path));
+    }
+  }
+  visit("js/portal.js");
+  assert.ok(seen.has("js/canvas.js"));
+  const home=read("index.html").replace(/<template id="journey-assets">.*?<\/template>/s,"");
+  for (const [,file] of home.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)) {
+    assert.ok(seen.has(file),file+" is preloaded on the static path");
+  }
+});
+
 test("Earth and ISS share one globe and bookmarked guide examples survive the move",()=>{
   const home=read("index.html"), globe=read("globe.html");
   assert.match(home,/href="globe\.html#guide-example"/);

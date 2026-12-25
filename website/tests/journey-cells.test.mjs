@@ -232,6 +232,20 @@ test("Batched QTX-3 cells match direct triangle tests from the skyline to the to
   times.forEach((t,i)=>assert.deepEqual(sample(t),expected[i],"Flight time "+t));
 });
 
+test("Packed bounds preserve cell hits for rotated, reflected and scaled instances",()=>{
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(2,1,3,3,2,2),new T.MeshBasicMaterial(),3);
+  const pose=new T.Matrix4().makeRotationY(.8).scale(new V(-.5,1.5,.75));
+  mesh.setMatrixAt(0,pose.setPosition(-4,2,1));
+  mesh.setMatrixAt(1,pose.setPosition(1,-2,-1));
+  mesh.setMatrixAt(2,pose.setPosition(30,40,50));
+  const read=surfaceReader(new T.Matrix4());
+  const hits=()=>read(mesh,27,new V(),8);
+  const direct=hits();
+  assert.ok(direct.length>6);
+  prepareBatches(mesh);
+  assert.deepEqual(hits(),direct);
+});
+
 test("A small model fully inside one coarse cell still respects empty draw ranges",()=>{
   const grid=createCells(new T.Matrix4());
   const model=new T.Mesh(new T.BoxGeometry(2,4,10));

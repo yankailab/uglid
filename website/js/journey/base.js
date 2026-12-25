@@ -19,16 +19,15 @@ export const local = new T.Matrix4().makeBasis(east, up, east.clone().cross(up))
 export const towerZ = -245;
 
 // Cubic Hermite interpolation with slopes in keyframe seconds.
-export function curve(keys,t) {
+export function curve(keys,t,result=[]) {
   let i=0;
   while (i<keys.length-2 && t>keys[i+1][0]) i++;
   const a=keys[i], b=keys[i+1], span=b[0]-a[0], u=clamp((t-a[0])/span);
   const before=keys[Math.max(0,i-1)], after=keys[Math.min(keys.length-1,i+2)];
-  const result=[];
   for (let j=1; j<a.length; j++) {
     const incoming=(b[j]-before[j])/(b[0]-before[0]);
     const outgoing=(after[j]-a[j])/(after[0]-a[0]);
-    result.push(a[j]+(b[j]-a[j])*u*u*(3-2*u)+span*u*(1-u)*((1-u)*incoming-u*outgoing));
+    result[j-1]=a[j]+(b[j]-a[j])*u*u*(3-2*u)+span*u*(1-u)*((1-u)*incoming-u*outgoing);
   }
   return result;
 }
