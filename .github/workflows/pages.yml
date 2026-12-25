@@ -1,0 +1,87 @@
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Finish any deployment already in progress before publishing the next one.
+concurrency:
+  group: publish-gh-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Test and build
+        run: |
+          node --test website/tests/*.test.mjs
+          website/build.sh "$RUNNER_TEMP/site"
+
+      - name: Check out the publishing branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: published
+
+      - name: Publish to gh-pages and verify the Pages build
+        working-directory: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A queued run or manual retry must never roll back a newer release.
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "A newer main commit superseded this run."
+            exit 0
+          fi
+
+          # Stage only the clean output, including .nojekyll and file removals.
+          git --work-tree="$RUNNER_TEMP/site" add --all
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Publish website from $GITHUB_SHA"
+            git push origin HEAD:refs/heads/gh-pages
+          fi
+
+          # GITHUB_TOKEN pushes do not automatically trigger branch-based Pages.
+          target=$(git rev-parse HEAD)
+          builds="repos/$GITHUB_REPOSITORY/pages/builds"
+          previous=$(gh api "$builds/latest" --jq .url)
+          gh api --method POST "$builds" --silent
+
+          for attempt in {1..60}; do
+            result=$(gh api "$builds/latest")
+            if jq -e --arg old "$previous" --arg sha "$target" \
+              '.url != $old and .commit == $sha' <<<"$result" >/dev/null; then
+              case $(jq -r .status <<<"$result") in
+                built) echo "GitHub Pages published $target."; exit 0 ;;
+                errored) jq -r .error.message <<<"$result" >&2; exit 1 ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo "::error::Timed out waiting for GitHub Pages to publish $target."
+          exit 1

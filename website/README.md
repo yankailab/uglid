@@ -107,6 +107,12 @@ All four pages share the [theme](css/site.css) and [navigation and dialogs](js/u
 
 The [assets](assets/) directory holds the font, imagery, QTX-3 and ISS models and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules.
 
+## Automatic publishing
+
+[Publish website](../.github/workflows/pages.yml) runs on every push to `main`. It runs the website tests, builds the site in a clean directory and commits changed output to `gh-pages`. GitHub Pages serves the root of that branch. The workflow requests a Pages build and waits for GitHub to confirm the published commit.
+
+To retry a deployment, open [Publish website in Actions](https://github.com/yankailab/uglid/actions/workflows/pages.yml), choose **Run workflow** and select `main`. The workflow uses GitHub’s built-in token with write access to repository contents and Pages.
+
 ## Build and test
 
 From the repository root, run the following commands with Bash, Python 3 and Node.js 22.7 or later.
@@ -118,6 +124,6 @@ website/build.sh "$output/uglid"
 python3 -m http.server 4173 --bind 127.0.0.1 --directory "$output"
 ```
 
-Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). GitHub Pages serves the contents of the generated `uglid/` directory at the root of the `gh-pages` branch. The build publishes the three Draft 1.3 specifications, illustrated guide, overview diagram and runtime assets. It leaves the full-size and stacked source artwork in the repository. Use a separate output directory. Rebuilding there clears known retired paths and preserves unrelated files.
+Open the local [homepage](http://127.0.0.1:4173/uglid/) or [explorer](http://127.0.0.1:4173/uglid/globe.html). The build publishes the three Draft 1.3 specifications, illustrated guide, overview diagram and runtime assets. It leaves the full-size and stacked source artwork in the repository. Use a separate output directory. Rebuilding there clears known retired paths and preserves unrelated files.
 
 Older `explorer/` bookmarks and homepage links ending in `#explorer`, `#street-scale` or `#guide-example` redirect to the corresponding view on `globe.html`. The [standalone explorer](../guide/UGLID_Voxel_Explorer_Draft_1.3.html) remains available offline.
