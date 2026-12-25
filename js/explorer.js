@@ -1,7 +1,7 @@
 import { createPlanetLayer } from "./planet-layer.js";
 import { details } from "./details.js";
 import { label, setIcon, setupPage, toggleFullScreen } from "./ui.js";
-import { resizeCanvas, watchStars } from "./view.js";
+import { resizeCanvas, watchStars } from "./canvas.js";
 
 const $ = id => document.getElementById(id);
 const globe = $("globe"), framing = $("framing"), heading = document.querySelector(".heading");

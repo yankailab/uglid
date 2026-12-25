@@ -10,21 +10,26 @@ const directions=[X,Y,Z];
 
 // Decode rigid drone parts once. Each batch keeps its original index order,
 // but its vertex IDs need not be contiguous or exclusive to this batch.
-const batches=new WeakMap(), batchSize=64*3;
+// Groups of ten triangles keep the boxes tight around the thin rotors.
+const batches=new WeakMap(), batchSize=10*3;
 export function prepareBatches(model) {
   const point=new V();
   model.traverse(({geometry:g})=>{
     const index=g?.index;
     if (!index || index.count<=batchSize || batches.has(g)) return;
-    const parts=[],p=g.attributes.position;
+    const parts=new Float64Array(6*Math.ceil(index.count/batchSize)),p=g.attributes.position;
+    const box=new T.Box3();
     const positions=new Float64Array(p.count*3);
     for(let i=0;i<p.count;i++) point.fromBufferAttribute(p,i).toArray(positions,i*3);
     for (let i=0;i<index.count;i+=batchSize) {
-      const box=new T.Box3(), stop=Math.min(index.count,i+batchSize);
+      box.makeEmpty();
+      const stop=Math.min(index.count,i+batchSize);
       for (let j=i;j<stop;j++) {
         box.expandByPoint(point.fromArray(positions,index.getX(j)*3));
       }
-      parts.push(box);
+      const slot=6*(i/batchSize);
+      box.min.toArray(parts,slot);
+      box.max.toArray(parts,slot+3);
     }
     batches.set(g,{parts,positions});
   });
@@ -71,6 +76,20 @@ export function surfaceReader(localToECEF) {
       }
       return true;
     }
+    // Project each interval once instead of transforming all eight corners.
+    // Keep the sums in the same order as Vector3.applyMatrix4 for vertices
+    // close to a grid plane.
+    function projectBounds(parts,h) {
+      const m=transform.elements;
+      for (let i=0;i<3;i++) {
+        const x=m[i], y=m[i+4], z=m[i+8], shift=m[i+12];
+        const x0=x*parts[h], x1=x*parts[h+3];
+        const y0=y*parts[h+1], y1=y*parts[h+4];
+        const z0=z*parts[h+2], z1=z*parts[h+5];
+        bounds.min.setComponent(i,Math.min(x0,x1)+Math.min(y0,y1)+Math.min(z0,z1)+shift);
+        bounds.max.setComponent(i,Math.max(x0,x1)+Math.max(y0,y1)+Math.max(z0,z1)+shift);
+      }
+    }
     function mesh(geometry) {
       const p=geometry.attributes.position, index=geometry.index;
       if (!p) return;
@@ -101,7 +120,7 @@ export function surfaceReader(localToECEF) {
       }
       for (let i=start;i+2<end;i+=3) {
         if (batch && i%batchSize===0) {
-          bounds.copy(batch.parts[i/batchSize]).applyMatrix4(transform);
+          projectBounds(batch.parts,6*(i/batchSize));
           if (covered()) { i+=batchSize-3; continue }
         }
         const a=project(i), b=project(i+1), c=project(i+2);

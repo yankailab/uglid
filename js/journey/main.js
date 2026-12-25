@@ -1,6 +1,6 @@
 import { WebGLRenderer } from "../vendor/three/three.module.min.js";
 import { cellSize, idFromECEF } from "../uglid.js";
-import { resizeCanvas, watchStars } from "../view.js";
+import { resizeCanvas } from "../canvas.js";
 import { ease } from "./base.js";
 import { depthAt, earthLayer } from "./earth.js";
 import { descentStart, descentEnd, morphStart, returnStart, duration, sceneTime } from "./timeline.js";
@@ -48,7 +48,7 @@ function indicators({ level, focus, subject }) {
   if (address.textContent !== id) address.textContent = id;
 }
 
-async function start(context, options) {
+export async function start(context, options) {
   const renderer = new WebGLRenderer({ canvas, context, ...options });
   renderer.autoClear = false;
   const earth = await earthLayer(renderer, halo);
@@ -137,18 +137,3 @@ async function start(context, options) {
   document.addEventListener("visibilitychange", schedule);
   motion.addEventListener("change", schedule);
 }
-
-function fallback() {
-  framing.classList.add("static-earth");
-  document.querySelector(".telemetry").hidden = true;
-  panel.setAttribute("aria-label", "Earth seen from space");
-}
-
-watchStars($("hero-stars"));
-const options = { alpha: true, antialias: true, powerPreference: "high-performance" };
-const context = canvas.getContext("webgl2", options);
-if (context) start(context, options).catch(error => {
-  console.warn("Globe unavailable", error);
-  fallback();
-});
-else fallback();

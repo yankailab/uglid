@@ -21,7 +21,7 @@ export function landmarkCells(positions,level,area) {
 
 // One batch per mesh. Translucent cell edges test against the depth buffer
 // but never write into it, so a pick resolves to the underlying structure.
-export function batch(collection,{positions,colors},lines=false,translucent=lines) {
+export function batch(collection,{positions,colors,indices},lines=false,translucent=lines) {
   if (!positions.length) return;
   const attribute = (type,n,values,normalize=false) => new C.GeometryAttribute({
     componentDatatype:type, componentsPerAttribute:n, values, normalize,
@@ -31,6 +31,7 @@ export function batch(collection,{positions,colors},lines=false,translucent=line
       position:attribute(C.ComponentDatatype.DOUBLE,3,positions),
       color:attribute(C.ComponentDatatype.UNSIGNED_BYTE,4,colors,true),
     },
+    indices,
     primitiveType:lines ? C.PrimitiveType.LINES : C.PrimitiveType.TRIANGLES,
     boundingSphere:C.BoundingSphere.fromVertices(positions),
   });
@@ -66,24 +67,21 @@ export function parisBuildings(site, data) {
   });
 }
 
-// Each edge starts on one of the four corners normal to its axis.
-const edgeOffsets=[];
-for (let axis=0;axis<3;axis++) for (let k=0;k<4;k++) {
-  const d=[0,0,0];
-  if (k&1) d[(axis+1)%3]=1;
-  if (k&2) d[(axis+2)%3]=1;
-  edgeOffsets.push({axis,dx:d[0],dy:d[1],dz:d[2]});
-}
+// Bit i selects the high endpoint along axis i. Four edges per axis
+// connect each low corner to its corresponding high corner.
+const edgeStarts=[[0,2,4,6],[0,4,1,5],[0,1,2,3]];
 
 // Bits 0–2 mark the edges leaving a corner along X, Y and Z. Bit 3 marks
-// a cell at that corner. Earlier layers own shared edges, including the
-// highlighted cell on top of the landmark and the ground.
+// a cell at that corner. Layers share edge flags, but each has its own
+// vertex colors so the selected cell keeps all twelve highlighted edges.
 export function wireMesh(layers,size) {
   const [ox,oy,oz]=layers[0].centers;
-  const flags=new Map(), cellBit=1<<3;
-  const capacity=layers.reduce((n,{centers})=>n+centers.length/3,0)*12;
-  const positions=new Float64Array(capacity*6), colors=new Uint8Array(capacity*8);
-  let count=0, edges=0;
+  const byCorner=new Map(), cellBit=1<<3;
+  const capacity=layers.reduce((n,{centers})=>n+centers.length/3,0)*8;
+  const positions=new Float64Array(capacity*3), colors=new Uint8Array(capacity*4);
+  const indices=capacity<=65535 ? new Uint16Array(capacity*3) : new Uint32Array(capacity*3);
+  const flags=new Uint8Array(capacity), corners=new Uint32Array(8);
+  let count=0, vertices=0, used=0;
   // Three signed 16-bit indices fit exactly in a Number. Use a string
   // when the selected point is too far from the landmark for that range.
   const stride=2**16;
@@ -92,31 +90,42 @@ export function wireMesh(layers,size) {
       ? x+stride*(y+stride*z) : x+","+y+","+z;
   }
   for (const {centers,color} of layers) {
-    const edgeColor=Uint8Array.of(...color,...color);
+    const first=vertices;
     for (let i=0;i<centers.length;i+=3) {
       const x=(centers[i]-ox)/size, y=(centers[i+1]-oy)/size, z=(centers[i+2]-oz)/size;
-      const origin=key(x,y,z), mask=flags.get(origin) || 0;
-      if (mask&cellBit) continue;
-      flags.set(origin,mask|cellBit);
+      const origin=byCorner.get(key(x,y,z));
+      if (origin!==undefined && (flags[origin]&cellBit)) continue;
       count++;
-      for (const {axis,dx,dy,dz} of edgeOffsets) {
-        const bit=1<<axis, u=x+dx, v=y+dy, w=z+dz;
-        const start=key(u,v,w), seen=flags.get(start) || 0;
-        if (seen&bit) continue;
-        flags.set(start,seen|bit);
-        const p=edges*6;
-        positions[p]=ox+(u-.5)*size;
-        positions[p+1]=oy+(v-.5)*size;
-        positions[p+2]=oz+(w-.5)*size;
-        positions[p+3]=positions[p]+(axis===0 ? size : 0);
-        positions[p+4]=positions[p+1]+(axis===1 ? size : 0);
-        positions[p+5]=positions[p+2]+(axis===2 ? size : 0);
-        colors.set(edgeColor,edges*8);
-        edges++;
+      for (let j=0;j<8;j++) {
+        const u=x+(j&1), v=y+((j>>1)&1), w=z+(j>>2);
+        const corner=key(u,v,w);
+        let index=byCorner.get(corner);
+        if (index===undefined || index<first) {
+          if (index!==undefined) flags[vertices]=flags[index];
+          index=vertices++;
+          byCorner.set(corner,index);
+          positions[index*3]=ox+(u-.5)*size;
+          positions[index*3+1]=oy+(v-.5)*size;
+          positions[index*3+2]=oz+(w-.5)*size;
+          colors.set(color,index*4);
+        }
+        corners[j]=index;
+      }
+      flags[corners[0]]|=cellBit;
+      for (let axis=0;axis<3;axis++) {
+        const bit=1<<axis;
+        for (const j of edgeStarts[axis]) {
+          const a=corners[j];
+          if (flags[a]&bit) continue;
+          flags[a]|=bit;
+          indices[used++]=a;
+          indices[used++]=corners[j|bit];
+        }
       }
     }
   }
-  return {positions:positions.subarray(0,edges*6),colors:colors.subarray(0,edges*8),count};
+  return {positions:positions.subarray(0,vertices*3),colors:colors.subarray(0,vertices*4),
+    indices:indices.subarray(0,used),count};
 }
 
 export function coverage(collection, {site,point,address,model,city,showTerrain}) {

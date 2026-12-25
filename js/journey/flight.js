@@ -19,8 +19,9 @@ const path=[
  [59.8,0,51,towerZ],[62.2,0,96,towerZ],[63.5,0,116,towerZ],
  [64.5,0,125,towerZ],[cityEnd,0,hoverHeight,towerZ]
 ];
-function route(t){
- const point=new V(...curve(path,t));
+const coordinates=[0,0,0];
+function route(t,point=new V()){
+ point.fromArray(curve(path,t,coordinates));
  // Ease horizontal speed to zero without carrying spline overshoot into
  // the vertical leg. The drone hovers above the fins during the pullback.
  const align=clamp((t-57.8)/.8)**2;
@@ -33,15 +34,20 @@ function route(t){
 // Walk the same spline as the drone, sampling by distance so the highlighted
 // stretch stays the same length through speed changes and the vertical turn.
 // Each point stores local XYZ and cumulative metres, capped at the final hover.
+const segmentStart=new V(),segmentEnd=new V();
 export function sampleAhead(t,points){
- const stride=5;
- let a=route(t),b=a,from=0,to=0;
+ const stride=5,a=segmentStart,b=segmentEnd;
+ route(t,b);
+ a.copy(b);
+ let from=0,to=0;
  for(let i=0;i<points.length;i++){
    const target=i*stride;
    while(to<target && t<cityEnd){
      t=Math.min(t+.12,cityEnd);
-     a=b;b=route(t);
-     from=to;to+=a.distanceTo(b);
+     a.copy(b);
+     route(t,b);
+     from=to;
+     to+=a.distanceTo(b);
    }
    const u=to>from?Math.min(1,(target-from)/(to-from)):0;
    points[i].set(mix(a.x,b.x,u),mix(a.y,b.y,u),mix(a.z,b.z,u),Math.min(target,to));

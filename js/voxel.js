@@ -49,18 +49,20 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
   const z1 = Math.floor(Math.min(maxZ,fz+radius)/side);
   const nx = x1-x0+1, ny = y1-y0+1, nz = z1-z0+1;
   if (nx <= 0 || ny <= 0 || nz <= 0) return new Float64Array();
-  // Small focus windows contain thousands of overlapping faces. A byte
-  // per cell makes duplicate checks cheap. Keep a sparse set for long
-  // structures whose bounding volume can be much larger than the mesh.
+  // A bit per cell lets whole city blocks use the same fast duplicate
+  // checks as the small drone grid. Cap the bitmap at 4 MiB and switch
+  // to sparse keys for structures with a larger bounding volume.
   const volume = nx*ny*nz;
-  const dense = volume <= 64**3 ? new Uint8Array(volume) : null;
+  const dense = volume <= 2**25 ? new Uint32Array(Math.ceil(volume/32)) : null;
   const packed = Number.isSafeInteger(volume);
   const seen = dense ? null : new Set(), result = [];
 
   function covered(i,j,k,u,v,w) {
     for (let z=k; z<=w; z++) for (let y=j; y<=v; y++) {
       const row = nx*(y-y0 + ny*(z-z0)) - x0;
-      for (let x=i; x<=u; x++) if (!dense[row+x]) return false;
+      for (let key=row+i; key<=row+u; key++) {
+        if (!(dense[key>>>5] & (1<<(key&31)))) return false;
+      }
     }
     return true;
   }
@@ -104,14 +106,14 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
     let key;
     if (leaf) {
       key = packed ? i-x0 + nx*(j-y0 + ny*(k-z0)) : i+","+j+","+k;
-      if (dense ? dense[key] : seen.has(key)) return;
+      if (dense ? (dense[key>>>5] & (1<<(key&31))) : seen.has(key)) return;
     }
     const lx=i*side, ly=j*side, lz=k*side;
     const hx=(u+1)*side, hy=(v+1)*side, hz=(w+1)*side;
     if (focus && outside(lx,ly,lz,hx,hy,hz)) return;
     if (count && !intersects(lx-ax,ly-ay,lz-az,hx-ax,hy-ay,hz-az)) return;
     if (leaf) {
-      if (dense) dense[key]=1;
+      if (dense) dense[key>>>5] |= 1<<(key&31);
       else seen.add(key);
       result.push(lx+side/2,ly+side/2,lz+side/2);
     } else if (u-i >= v-j && u-i >= w-k) {
@@ -149,10 +151,11 @@ export function voxelize(positions, level, {center, radius = Infinity} = {}) {
     if (dimensions > 1) {
       ux=bx-ax; uy=by-ay; uz=bz-az;
       vx=cx-ax; vy=cy-ay; vz=cz-az;
+      // Reject boxes above or below the face before testing its edges.
+      axis(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
       edge(ux,uy,uz);
       edge(vx,vy,vz);
       edge(cx-bx,cy-by,cz-bz);
-      axis(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
     }
     visit(i,j,k,u,v,w);
   }

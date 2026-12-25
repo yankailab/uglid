@@ -10,9 +10,11 @@
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/logo/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/logo/favicon-sizes/favicon-180x180.png">
   <link rel="preload" as="font" href="assets/fonts/google-sans-flex.woff2" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/canvas.js">
   <template id="journey-assets">
     <link rel="preload" as="image" href="assets/images/lights.jpg">
-    <link rel="preload" as="image" href="assets/images/earth.jpg">
+    <link id="earth-texture" rel="preload" as="image" href="assets/images/earth.jpg" fetchpriority="high">
     <link rel="preload" as="fetch" href="assets/journey/QTX-3.glb" media="(prefers-reduced-motion: no-preference)" crossorigin>
     <link rel="modulepreload" href="js/vendor/three/three.module.min.js">
     <link rel="modulepreload" href="js/vendor/three/three.core.min.js">
@@ -20,7 +22,10 @@
     <link rel="modulepreload" href="js/journey/main.js">
   </template>
   <script>
-    if (!location.hash) document.head.append(document.getElementById("journey-assets").content);
+    if (!location.hash) {
+      const assets = document.getElementById("journey-assets").content;
+      document.head.append(assets.getElementById("earth-texture"));
+    }
   </script>
   <link rel="stylesheet" href="css/site.css">
   <link rel="stylesheet" href="css/home.css">
@@ -129,17 +134,17 @@
     <h2 id="explorer-heading">Explorers</h2>
     <div class="previews">
       <a href="globe.html">
-        <img loading="lazy" src="assets/images/explorer-globe.webp" width="960" height="576" alt="">
+        <img loading="lazy" fetchpriority="low" src="assets/images/explorer-globe.webp" width="960" height="576" alt="">
         <h3>Globe <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></h3>
         <p>Pick a point on Earth to explore its cells or follow the ISS in orbit.</p>
       </a>
       <a href="mro.html">
-        <img loading="lazy" src="assets/images/explorer-mro.webp" width="960" height="576" alt="">
+        <img loading="lazy" fetchpriority="low" src="assets/images/explorer-mro.webp" width="960" height="576" alt="">
         <h3>Aircraft MRO <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></h3>
         <p>Move between the A350 stand and the 787 hangar to see how robots avoid collisions.</p>
       </a>
       <a href="landscape.html">
-        <img loading="lazy" src="assets/images/explorer-landscape.webp" width="960" height="576" alt="">
+        <img loading="lazy" fetchpriority="low" src="assets/images/explorer-landscape.webp" width="960" height="576" alt="">
         <h3>Landscape <svg aria-hidden="true"><use href="assets/images/icons.svg#forward"/></svg></h3>
         <p>Explore landmarks from the Eiffel Tower to Mount Fuji, one cell at a time.</p>
       </a>

@@ -26,12 +26,25 @@ function setup() {
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
   const camera=new T.PerspectiveCamera(34,1,.13,640);
-  const orbit=controlCamera(camera,canvas,pick,separation);
+  const orbit=controlCamera(camera,canvas,pick,separation,schedule);
   const world=createWorld();
   const {stand,hangar}=world, areas=[stand,hangar];
   let current=stand, view="stand", preset=true;
   let level=27, showGrid=true, dirty=true, playing=!matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let width,height,quality=1;
+  let width,height,quality=1,scheduled=false;
+
+  // Coalesce UI and camera input. A paused scene needs no animation
+  // callbacks once the camera has settled. Closing a sheet resumes playback.
+  function schedule() {
+    if(scheduled) return;
+    scheduled=true;
+    requestAnimationFrame(render);
+  }
+  function invalidate() {
+    dirty=true;
+    schedule();
+  }
+  panel.addEventListener("close",schedule);
 
   // There is a single orbit target in world metres. The view buttons
   // move it without changing playback, selection or cell resolution.
@@ -42,7 +55,7 @@ function setup() {
       current===stand?"Stand 04 · Airbus A350-900":"Hangar 02 · Boeing 787-9";
     views.forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===which));
     label($("replay"),current===stand?"Replay crane near miss":"Replay docking near miss");
-    dirty=true;
+    invalidate();
   }
   function frame(which) {
     select(which);
@@ -119,7 +132,7 @@ function setup() {
     level=T.MathUtils.clamp(n,25,29);
     $("finer").disabled=level===29;
     $("coarser").disabled=level===25;
-    dirty=true;
+    invalidate();
   }
   function toggle(run) {
     playing=run;
@@ -127,7 +140,7 @@ function setup() {
     label($("play"),run?"Pause simulation":"Play simulation");
     $("play").setAttribute("aria-pressed",run);
     $("fleet").querySelector("i").style.background=run?"":"#ffc36e";
-    dirty=true;
+    invalidate();
   }
   function replay() {
     current.snapshot=null;
@@ -149,7 +162,7 @@ function setup() {
     showGrid=!showGrid;
     label($("layers"),showGrid?"Hide all cells":"Show all cells");
     $("layers").setAttribute("aria-pressed",showGrid);
-    dirty=true;
+    invalidate();
   };
   $("replay").onclick=replay;
   $("full").onclick=toggleFullScreen;
@@ -312,13 +325,14 @@ function setup() {
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
     if(preset) frame(view);
-    dirty=true;
+    invalidate();
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
   let last=0,elapsed=0,slow=0;
-  const previousView=new T.Matrix4(), loading=$("load");
+  const loading=$("load");
   function render(now) {
+    scheduled=false;
     const dt=last?Math.min(.2,(now-last)/1000):0;
     last=now;
     if(playing&&!panel.open) {
@@ -327,24 +341,20 @@ function setup() {
       for(const area of areas) area.seek(area.time+dt);
       elapsed+=dt;
     }
-    orbit.update(dt);
+    const moving=orbit.update(dt);
     // A manual pan selects the nearest work area after crossing the apron.
     if(!preset) {
       if(orbit.target.x<separation*.44 && view!=="stand") select("stand");
       if(orbit.target.x>separation*.56 && view!=="hangar") select("hangar");
     }
-    const update=dirty||elapsed>=.09;
-    if(update) {refresh(); elapsed=0}
-    if(update||playing&&!panel.open||camera.matrixWorld.elements.some((e,i)=>Math.abs(previousView.elements[i]-e)>1e-6)) {
-      previousView.copy(camera.matrixWorld);
-      world.update(camera,orbit.center);
-      placeTags();
-      renderer.render(world.scene,camera);
-      if(!loading.hidden) loading.hidden=true;
-    }
-    requestAnimationFrame(render);
+    if(dirty||elapsed>=.09) {refresh(); elapsed=0}
+    world.update(camera,orbit.center);
+    placeTags();
+    renderer.render(world.scene,camera);
+    if(!loading.hidden) loading.hidden=true;
+    if(moving||(playing&&!panel.open)) schedule();
+    else last=0;
   }
-  requestAnimationFrame(render);
 }
 
 try { setup() }
