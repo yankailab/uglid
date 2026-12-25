@@ -1,6 +1,6 @@
 import { makeMesh } from "./mesh.js";
 import { elevation, terrainPatch } from "./terrain.js";
-import { voxelize } from "./voxel.js";
+import { voxelize } from "../voxel.js";
 import { cellSize, cellHierarchy, ecefToWGS84, wgs84ToECEF } from "../uglid.js";
 
 const C = globalThis.Cesium;
@@ -92,6 +92,7 @@ export function wireMesh(layers,size) {
       ? x+stride*(y+stride*z) : x+","+y+","+z;
   }
   for (const {centers,color} of layers) {
+    const edgeColor=Uint8Array.of(...color,...color);
     for (let i=0;i<centers.length;i+=3) {
       const x=(centers[i]-ox)/size, y=(centers[i+1]-oy)/size, z=(centers[i+2]-oz)/size;
       const origin=key(x,y,z), mask=flags.get(origin) || 0;
@@ -110,8 +111,7 @@ export function wireMesh(layers,size) {
         positions[p+3]=positions[p]+(axis===0 ? size : 0);
         positions[p+4]=positions[p+1]+(axis===1 ? size : 0);
         positions[p+5]=positions[p+2]+(axis===2 ? size : 0);
-        colors.set(color,edges*8);
-        colors.set(color,edges*8+4);
+        colors.set(edgeColor,edges*8);
         edges++;
       }
     }

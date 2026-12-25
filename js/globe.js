@@ -18,7 +18,7 @@ function coordinates({lat,lon}) {
     Math.abs(lon).toFixed(6) + "° " + (lon<0 ? "W" : "E");
 }
 
-export function createGlobe(showDetails,updateMotion,layer) {
+export function createGlobe(showDetails,updateMotion,layer,schedule) {
   const scene = byId("map"), canvas = byId("markers");
   const slider = byId("depth"), resolution = byId("resolution");
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -32,7 +32,7 @@ export function createGlobe(showDetails,updateMotion,layer) {
   let ctx,w,h,frame,insetTop,drag,pinch,transition;
   let auto = !motion.matches, playing = false, showCells = true;
   let dirty = true;
-  function invalidate() { dirty = true }
+  function invalidate() { dirty = true; schedule() }
   const world = createWorld(layer,invalidate);
   let wheel = 0, wheelTime = 0;
 
@@ -40,13 +40,13 @@ export function createGlobe(showDetails,updateMotion,layer) {
     zoom = null;
     if (!focus) fixedScale = null;
     pan = focus;
-    dirty = true;
+    invalidate();
   }
 
   function setAuto(value) {
     if (value) setPan(null);
     auto = value;
-    dirty = true;
+    invalidate();
     updateMotion(auto,auto ? "Pause rotation" : "Start rotation",auto ? "pause" : "rotate");
   }
 
@@ -162,7 +162,7 @@ export function createGlobe(showDetails,updateMotion,layer) {
     slider.setAttribute("aria-valuetext","Level "+level+", "+size+" per side");
     byId("play-path").querySelector("span").textContent = playing ? "Pause" : transition?.automatic ? "Resume" : level===40 ? "Replay" : "Zoom";
     setIcon(byId("play-path"),playing ? "pause" : "play");
-    dirty = true;
+    invalidate();
   }
 
   function levelAt(level,animate=true,{recenter=false,anchor=null}={}) {
@@ -295,11 +295,12 @@ export function createGlobe(showDetails,updateMotion,layer) {
       dirty = true;
     }
     if (dirty) draw();
+    return (auto && !drag) || playing || (transition && !transition.automatic);
   }
   function resize(screen) {
     ({ctx,w,h,frame,insetTop} = screen);
     fixedScale = null;
-    dirty = true;
+    invalidate();
   }
 
   function locationOnCanvas(event) {
@@ -354,7 +355,7 @@ export function createGlobe(showDetails,updateMotion,layer) {
     if (fingers.size === 2) {
       drag.moved = true;
       beginPinch();
-      dirty = true;
+      invalidate();
     }
   };
   canvas.onpointermove = event => {
@@ -368,6 +369,7 @@ export function createGlobe(showDetails,updateMotion,layer) {
     if (fingers.size >= 2) {
       // Sample both contacts together on the next frame to avoid zoom jitter.
       pinch.pending = true;
+      schedule();
       return;
     }
     const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
@@ -402,7 +404,7 @@ export function createGlobe(showDetails,updateMotion,layer) {
       const point = world.pick(...xy);
       if (point) choose(point,xy);
     }
-    dirty = true;
+    invalidate();
   }
   canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = release;
   scene.addEventListener("wheel",event => {

@@ -2,32 +2,31 @@
 // in double precision until only the small offsets from the focus cell remain.
 import * as T from "../vendor/three/three.module.min.js";
 import { cellSize } from "../uglid.js";
-import { voxelize } from "../landscape/voxel.js";
+import { voxelize } from "../voxel.js";
 
 const V=T.Vector3;
 const X=4096, Y=64, Z=1, origin=32*(X+Y+Z);
 const directions=[X,Y,Z];
 
-// Cache bounds for small batches of adjacent triangles on rigid drone parts.
+// Decode rigid drone parts once. Each batch keeps its original index order,
+// but its vertex IDs need not be contiguous or exclusive to this batch.
 const batches=new WeakMap(), batchSize=64*3;
 export function prepareBatches(model) {
   const point=new V();
   model.traverse(({geometry:g})=>{
     const index=g?.index;
     if (!index || index.count<=batchSize || batches.has(g)) return;
-    const parts=[];
+    const parts=[],p=g.attributes.position;
+    const positions=new Float64Array(p.count*3);
+    for(let i=0;i<p.count;i++) point.fromBufferAttribute(p,i).toArray(positions,i*3);
     for (let i=0;i<index.count;i+=batchSize) {
       const box=new T.Box3(), stop=Math.min(index.count,i+batchSize);
-      let lo=Infinity, hi=0;
       for (let j=i;j<stop;j++) {
-        const id=index.getX(j);
-        lo=Math.min(lo,id);
-        hi=Math.max(hi,id);
-        box.expandByPoint(point.fromBufferAttribute(g.attributes.position,id));
+        box.expandByPoint(point.fromArray(positions,index.getX(j)*3));
       }
-      parts.push({box,lo,hi});
+      parts.push(box);
     }
-    batches.set(g,parts);
+    batches.set(g,{parts,positions});
   });
 }
 
@@ -37,7 +36,7 @@ export function prepareBatches(model) {
 export function surfaceReader(localToECEF) {
   const transform=new T.Matrix4(), parent=new T.Matrix4();
   const point=new V(), bounds=new T.Box3(), sphere=new T.Sphere();
-  let vertices=new Float64Array(0), triangles=new Float64Array(0);
+  let vertices=new Float64Array(0), projected=new Uint8Array(0), triangles=new Float64Array(0);
   // Stamp each pass to avoid clearing the scratch volume on every frame.
   const marks=new Uint8Array(64**3);
   let stamp=0;
@@ -81,27 +80,31 @@ export function surfaceReader(localToECEF) {
       const {start,count}=geometry.drawRange;
       const end=Math.min(start+count,index?.count??p.count);
       if (end-start<3 || covered()) return;
-      if (vertices.length<p.count*6) vertices=new Float64Array(p.count*6);
-      function project(lo,hi) {
-        for (let i=lo; i<=hi; i++) {
-          point.fromBufferAttribute(p,i).applyMatrix4(transform);
-          const h=i*6;
-          vertices[h]=point.x; vertices[h+1]=point.y; vertices[h+2]=point.z;
-          vertices[h+3]=Math.floor(point.x/side)-ax;
-          vertices[h+4]=Math.floor(point.y/side)-ay;
-          vertices[h+5]=Math.floor(point.z/side)-az;
-        }
+      if (projected.length<p.count) {
+        projected=new Uint8Array(p.count);
+        vertices=new Float64Array(p.count*6);
+      } else projected.fill(0,0,p.count);
+      const batch=!start && end===index?.count && batches.get(geometry);
+      // Transform each referenced vertex at most once for this instance.
+      function project(i) {
+        const id=index?index.getX(i):i, h=id*6;
+        if (projected[id]) return h;
+        projected[id]=1;
+        if (batch) point.fromArray(batch.positions,id*3);
+        else point.fromBufferAttribute(p,id);
+        point.applyMatrix4(transform);
+        vertices[h]=point.x; vertices[h+1]=point.y; vertices[h+2]=point.z;
+        vertices[h+3]=Math.floor(point.x/side)-ax;
+        vertices[h+4]=Math.floor(point.y/side)-ay;
+        vertices[h+5]=Math.floor(point.z/side)-az;
+        return h;
       }
-      const parts=!start && end===index?.count && batches.get(geometry);
-      if (!parts) project(0,p.count-1);
       for (let i=start;i+2<end;i+=3) {
-        if (parts && i%batchSize===0) {
-          const {box,lo,hi}=parts[i/batchSize];
-          bounds.copy(box).applyMatrix4(transform);
+        if (batch && i%batchSize===0) {
+          bounds.copy(batch.parts[i/batchSize]).applyMatrix4(transform);
           if (covered()) { i+=batchSize-3; continue }
-          project(lo,hi);
         }
-        const a=(index?index.getX(i):i)*6, b=(index?index.getX(i+1):i+1)*6, c=(index?index.getX(i+2):i+2)*6;
+        const a=project(i), b=project(i+1), c=project(i+2);
         const x=vertices[a+3], y=vertices[a+4], z=vertices[a+5];
         const u=vertices[b+3], v=vertices[b+4], w=vertices[b+5];
         const r=vertices[c+3], s=vertices[c+4], t=vertices[c+5];
@@ -169,8 +172,7 @@ export function createCells(localToECEF) {
   const skin=new T.Mesh(cube,new T.MeshBasicMaterial({color:0xffb43c,transparent:true,depthWrite:false,fog:false}));
   const outline=new T.LineSegments(new T.EdgesGeometry(cube),
     new T.LineBasicMaterial({color:0xffd15d,transparent:true,depthWrite:false,fog:false}));
-  // A subdued continuation through the body keeps the addressed cell
-  // legible when the camera crosses a wing or a socket jaw turns in front.
+  // Keep the focus cell visible through the drone body and propeller guards.
   const hidden=new T.LineSegments(outline.geometry,
     new T.LineBasicMaterial({color:0xffc54e,transparent:true,depthWrite:false,depthFunc:T.GreaterDepth,fog:false}));
   outline.add(hidden);
@@ -187,8 +189,8 @@ export function createCells(localToECEF) {
   const tint=new T.Color();
   let positions,colors,rgbaWords,n=0;
   function grow() {
-    // Reserve the runway grid up front to avoid reallocating during takeoff.
-    const capacity=Math.max(16384,2*n);
+    // The closest drone pass needs fewer than 2,048 wire vertices.
+    const capacity=Math.max(2048,2*n);
     const next=new T.BufferAttribute(new Int8Array(capacity*3),3).setUsage(T.DynamicDrawUsage);
     const rgba=new T.BufferAttribute(new Uint8Array(capacity*4),4,true).setUsage(T.DynamicDrawUsage);
     if (positions) {

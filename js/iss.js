@@ -13,7 +13,7 @@ export function spinLongitude(lon,elapsedMs) {
   return lon - elapsedMs * rad * .0015;
 }
 
-export function createTracker(showDetails,motion,layer) {
+export function createTracker(showDetails,motion,layer,schedule) {
   let orbit = initialOrbit(), paused;
   function refresh() {
     loadOrbit().then(next=>{
@@ -29,7 +29,7 @@ export function createTracker(showDetails,motion,layer) {
   const plus = $("finer"), minus = $("coarser");
   const resolution = $("resolution"), selection = $("selected").querySelector("span");
   let dirty = true, previousCells;
-  function invalidate() { dirty = true }
+  function invalidate() { dirty = true; schedule() }
   const drawFlight = createFlightScene(layer,invalidate);
   const angles = {panX:0,panY:0};
   const fingers = new Map();
@@ -107,6 +107,7 @@ export function createTracker(showDetails,motion,layer) {
       : elements.source === "snapshot" ? "Saved orbit estimate" : "Orbit estimate";
     sample = {time:now,orbit:elements,ms,source,provider:orbitProvider(elements),epoch:elements.epoch,xyz,level,speed,getCells:result.getCells};
     indicators(result,idFromECEF(...xyz,level),replay);
+    return !paused || depth!==target;
   }
 
   let touchStart, moved;
@@ -121,6 +122,7 @@ export function createTracker(showDetails,motion,layer) {
     target = clamp(to,minLevel,maxLevel);
     plus.disabled = target>=maxLevel;
     minus.disabled = target<=minLevel;
+    schedule();
   }
   function updateMotion() {
     motion(!paused,paused?"Resume orbit":"Pause orbit",paused?"play":"pause");
@@ -128,6 +130,7 @@ export function createTracker(showDetails,motion,layer) {
   function toggleMotion() {
     paused = paused ? null : sample ?? {time:Date.now(),orbit};
     updateMotion();
+    schedule();
   }
   function activate() {
     halo.style.opacity = "";

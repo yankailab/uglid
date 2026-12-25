@@ -33,6 +33,8 @@ function attachSurfaces(scene, surfaces) {
     const group = new T.Group();
     group.name = name;
     if (name === 'tower') group.position.z = towerZ;
+    group.updateMatrix();
+    group.matrixAutoUpdate = false;
     // Keep the thin boulevard markings above the terrain at aerial scale.
     group.renderOrder = name === "terrain" ? -1 : -3;
     for (const [i, tile] of tiles.entries()) {
@@ -43,6 +45,7 @@ function attachSurfaces(scene, surfaces) {
       geometry.boundingSphere = new T.Sphere(new T.Vector3(...tile.center), tile.radius);
       const material = name === 'tower' && i === 1 ? materials.lights : materials[name];
       const mesh = new T.Mesh(geometry, material);
+      mesh.matrixAutoUpdate = false;
       mesh.castShadow = name !== 'terrain';
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -53,6 +56,9 @@ function attachSurfaces(scene, surfaces) {
 
 async function metropolis(renderer){
  const scene=new T.Scene();
+ // Static surface tiles and grid strips keep their world matrices. Dynamic
+ // objects such as the drone and the sky still update on every frame.
+ scene.matrixAutoUpdate=false;
  const pending=prepareCity();
  const streets=quays();
  scene.add(boulevard(),streets);
@@ -71,7 +77,7 @@ async function metropolis(renderer){
  scene.fog=new T.FogExp2(0x8194a4,.00258);
  const {surfaces,layers}=await pending;
  attachSurfaces(scene,surfaces);
- const cells=grid(scene,layers);
+ const cells=grid(scene,layers,renderer);
  sky.renderOrder=2;
  function adjust(shot,t){
    const {eye,range}=shot;

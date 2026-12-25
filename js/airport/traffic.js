@@ -26,9 +26,9 @@ function drone(t,number,lift=0) {
   return {head:vec(x,y,z),yaw:phase+(number===1?0:Math.PI/2),target,lift};
 }
 
-function clearanceRoute(t,height) {
+function climbFactor(t) {
   // Return to survey altitude outside the shared crossing.
-  return height*ease((11-Math.abs(20*Math.sin(turn(t-6))))/6);
+  return ease((11-Math.abs(20*Math.sin(turn(t-6))))/6);
 }
 
 // Minimise added height at fixed cycle time over the candidate crossing
@@ -38,20 +38,23 @@ function allocateCrossing(sim) {
   const {control:grid,aircraft}=sim;
   const slots=[];
   for(let t=0;t<period;t+=.25) {
+    // Outside the crossing every candidate puts D02 at the same altitude.
+    // Validate it with the rest of the fleet and release that time slot.
+    const factor=climbFactor(t);
     const busy=new Set();
     for(const u of sim.sample(t).units) {
-      if(u.id==="D02") continue;
+      if(factor && u.id==="D02") continue;
       const footprint=grid.machine(u,u.base?0:.52);
       for(const k of footprint) {
         if(aircraft.has(k)||busy.has(k)) throw new Error("Blocked inspection route: "+u.id);
         busy.add(k);
       }
     }
-    slots.push({t,busy});
+    if(factor) slots.push({t,factor,busy});
   }
   for(let h=0;h<=7;h+=.5) {
-    const blocked=slots.some(({t,busy})=>{
-      const reserved=grid.machine(drone(t,2,clearanceRoute(t,h)),.52);
+    const blocked=slots.some(({t,factor,busy})=>{
+      const reserved=grid.machine(drone(t,2,factor*h),.52);
       for(const key of reserved) if (busy.has(key)||aircraft.has(key)) return true;
       return false;
     });
@@ -95,7 +98,7 @@ export class Inspection {
     const withdrawing=t>=16&&t<21;
     const z1=23+3*Math.sin(a*2+.5);
     const z2=-19-4*Math.cos(a*2);
-    const lift=clearanceRoute(t,this.climb);
+    const lift=this.climb*climbFactor(t);
     // The lift lowers to roll along the chord and raises at each inspection stop.
     const x=-1.3+1.8*(ease((t-7)/6)-ease((t-27)/6));
     const raised=1-ease((t-4)/3)+ease((t-13)/3)-ease((t-24)/3)+ease((t-33)/3);
