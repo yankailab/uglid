@@ -8,7 +8,16 @@
 
 UGLID gives each cubic cell, or *voxel*, in a global 3D grid a unique 128-bit address. Machines can share the addresses of the cells they occupy to plan routes and avoid collisions in real time.
 
-[**Watch City in the Mist**](https://yankailab.github.io/uglid/). Descend from orbit above San Francisco into a fictional city. Follow the QTX-3 drone through a garden and a steel tower as the cell size drops from over 2,000 km to 31.25 mm.
+<a href="https://yankailab.github.io/uglid/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="guide/city-in-the-mist-still.webp">
+    <img src="guide/city-in-the-mist.webp" width="100%" alt="City in the Mist. From orbit above San Francisco, the view descends into a fictional city. Bold cyan cells trace the QTX-3’s route past buildings and trees and up a hollow steel tower.">
+  </picture>
+</a>
+
+[**City in the Mist · Watch the full 49-second flight**](https://yankailab.github.io/uglid/)
+
+Follow the QTX-3 from the rooftops to the garden and up the steel tower. **Bold cyan edges** mark occupied cells ahead of the drone. The **focus cell** tracks the drone itself. The same grid spans cells over 2,000 km wide in orbit and just 31.25 mm wide around the drone.
 
 [Illustrated guide (PDF)](guide/UGLID_Illustrated_Guide_Draft_1.3.pdf) · [Draft 1.3 specifications](#draft-13-specifications) · [Website documentation](website/README.md)
 

@@ -179,7 +179,11 @@ test("Documentation and published credit files link to existing local resources"
   for (const dir of ["iss","journey","landscape"]) files.push(join(site,"assets",dir,"README.md"));
   for (const file of files) {
     const markdown = readFileSync(file,"utf8");
-    for (const [,link] of markdown.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const links = [
+      ...markdown.matchAll(/\]\(([^)\s]+)\)/g),
+      ...markdown.matchAll(/(?:src|srcset|href)="([^"]+)"/g)
+    ];
+    for (const [,link] of links) {
       if (/^(?:https?:|#)/.test(link)) continue;
       const target = join(dirname(file),link.split("#")[0]);
       assert.ok(existsSync(target),file+" has a missing link to "+link);

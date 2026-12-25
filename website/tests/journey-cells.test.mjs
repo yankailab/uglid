@@ -6,7 +6,8 @@ import { GLTFLoader, MeshoptDecoder } from "../js/vendor/iss/loaders.min.js";
 import { local } from "../js/journey/base.js";
 import { createCells, prepareBatches, surfaceReader } from "../js/journey/cells.js";
 import { depthAt } from "../js/journey/earth.js";
-import { lens } from "../js/journey/flight.js";
+import { lens, sampleAhead } from "../js/journey/flight.js";
+import { cityEnd } from "../js/journey/timeline.js";
 import { grid } from "../js/journey/grid.js";
 import { buildGrid } from "../js/journey/grid-build.js";
 import { cellHierarchy, cellSize, fromECEF } from "../js/uglid.js";
@@ -129,7 +130,31 @@ test("Distant buildings keep distinct edge flags across grid pages",()=>{
   assert.deepEqual(tiles.map(t=>t.data.length/4),[12,12]);
 });
 
-test("Building, tree and tower strips follow the QTX-3 independently of the camera",()=>{
+test("Lookahead follows the flight in metres through the tower turn and stops at the hover",()=>{
+  const points=Array.from({length:7},()=>new T.Vector4());
+  const screen={w:1280,h:720,frame:{w:1216,h:525}};
+  const at=t=>lens(t,screen,depthAt(t)).focus;
+  // Compare with a dense walk along the actual animated focus, including
+  // the turn where the drone's horizontal heading no longer tracks its motion.
+  for (const start of [32,44.2,57.8,60,64,cityEnd]) {
+    sampleAhead(start,points);
+    let time=start,position=at(time),distance=0;
+    for (const point of points) {
+      while (distance<point.w && time<cityEnd) {
+        time=Math.min(time+.005,cityEnd);
+        const next=at(time);
+        distance+=position.distanceTo(next);
+        position=next;
+      }
+      assert.ok(position.distanceTo(point)<.2,`key ${start}, ${point.w} m ahead`);
+    }
+    if (start<64) assert.equal(points.at(-1).w,30);
+    if (start===64) assert.ok(points.at(-1).w>5 && points.at(-1).w<10);
+    if (start===cityEnd) assert.ok(points.every(p=>p.w===0));
+  }
+});
+
+test("Building, tree and tower strips share one forward path independently of the camera",()=>{
   const meshes=Array.from({length:4},()=>new Float64Array([0,0,0,.001,0,0,0,.001,0]));
   const scene=new T.Scene();
   let reads=0;
@@ -140,25 +165,31 @@ test("Building, tree and tower strips follow the QTX-3 independently of the came
   const cells=grid(scene,buildGrid({points:[[0,0,0]],meshes}),renderer);
   const strips=scene.children.filter(o=>o.geometry.isInstancedBufferGeometry);
   assert.deepEqual(strips.map(o=>o.material.uniforms.sideLength.value),[2,.5,1]);
-  const eye=new V(4,2,0),focus=new V(3,2,0);
-  cells.adjust({eye,focus,range:1});
+  const eye=new V(4,2,0);
+  cells.adjust({eye,range:1},37);
+  const points=strips[0].material.uniforms.path.value;
+  const ahead=points.map(p=>p.clone());
+  assert.ok(points.at(-1).z<points[0].z);
   assert.equal(reads,1);
   for (const {geometry,material} of strips) {
     assert.equal(geometry.instanceCount,12);
     assert.equal(geometry.getAttribute("segment").count,12);
     assert.equal(geometry.index.count,6);
-    const {drone,highlight,horizon}=material.uniforms;
+    const {path,pathWeight,highlight,horizon}=material.uniforms;
     assert.deepEqual(material.uniforms.screen.value.toArray(),[1280,720]);
     assert.equal(material.uniforms.pixelRatio.value,1.5);
-    assert.deepEqual(drone.value.toArray(),[3,2,0,1]);
+    assert.equal(path.value,points);
+    assert.equal(pathWeight.value,1);
     const [inner,outer]=highlight.value;
     assert.ok(inner>0 && inner<outer && outer<=horizon.value);
   }
-  focus.set(4,2,1);
-  cells.adjust({eye,focus,range:1});
-  for (const strip of strips) assert.deepEqual(strip.material.uniforms.drone.value.toArray(),[4,2,1,1]);
-  cells.adjust({eye:new V(4,2,101),focus,range:100});
-  for (const strip of strips) assert.equal(strip.material.uniforms.drone.value.w,0);
+  cells.adjust({eye:new V(-3,1,0),range:1},37);
+  assert.deepEqual(points,ahead);
+  cells.adjust({eye,range:1},60);
+  assert.ok(points.at(-1).y>points[0].y);
+  assert.ok(points.every(p=>p.z===points[0].z));
+  cells.adjust({eye:new V(4,2,101),range:100},60);
+  for (const strip of strips) assert.equal(strip.material.uniforms.pathWeight.value,0);
 });
 
 async function loadQTX() {

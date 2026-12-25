@@ -87,7 +87,7 @@ async function metropolis(renderer){
    streets.visible=streets.material.opacity>.001;
    scene.fog.density=mix(.0033,.00106,high)*(1-above)+.000064*above;
    sky.position.copy(eye);sky.scale.setScalar(range*1.2+6200);
-   cells.adjust(shot);
+   cells.adjust(shot,t);
    rain(eye,range,t);
  }
  return {scene,adjust};
