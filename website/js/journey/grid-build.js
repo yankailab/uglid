@@ -1,11 +1,11 @@
 import * as T from '../vendor/three/three.core.min.js';
 import {V,local,origin} from './base.js';
-import {voxelize} from '../landscape/voxel.js';
+import {voxelize} from '../voxel.js';
 import {cellSize} from '../uglid.js';
 
 // The input triangle lists are private, so transform them in place after
 // measuring local bounds against the camera path.
-function surface(tris,points){
+function surface(tris,points,blocks){
  const v=new V(),box=new T.Box3(),distance=new Float64Array(tris.length/9);
  for(let i=0;i<tris.length;){
    box.makeEmpty();
@@ -18,12 +18,19 @@ function surface(tris,points){
    // for the exact triangle-cell intersections in Earth-fixed coordinates.
    const lo=box.min,hi=box.max;
    let min=Infinity;
-   for(const pt of points){
-     const dz=Math.max(0,lo.z-pt.z,pt.z-hi.z);
-     if(dz*dz>=min)continue;
-     const dx=Math.max(0,lo.x-pt.x,pt.x-hi.x);
-     const dy=Math.max(0,lo.y-pt.y,pt.y-hi.y);
-     min=Math.min(min,dx*dx+dy*dy+dz*dz);
+   for(const {min:a,max:b,samples} of blocks){
+     // Skip a whole stretch of flight if its box is already farther away.
+     const x=Math.max(0,lo.x-b.x,a.x-hi.x);
+     const y=Math.max(0,lo.y-b.y,a.y-hi.y);
+     const z=Math.max(0,lo.z-b.z,a.z-hi.z);
+     if(x*x+y*y+z*z>=min)continue;
+     for(const pt of samples){
+       const dz=Math.max(0,lo.z-pt.z,pt.z-hi.z);
+       if(dz*dz>=min)continue;
+       const dx=Math.max(0,lo.x-pt.x,pt.x-hi.x);
+       const dy=Math.max(0,lo.y-pt.y,pt.y-hi.y);
+       min=Math.min(min,dx*dx+dy*dy+dz*dz);
+     }
    }
    distance[i/9-1]=Math.sqrt(min);
  }
@@ -72,7 +79,13 @@ function layer(source,level,tint,bucket,{width=1,highlight,radius=Infinity,reach
  const cells=voxelize(triangles,level,{center:origin.toArray(),radius});
  const matrix=local.clone().invert().multiply(new T.Matrix4().makeScale(d,d,d)
    .setPosition(base.clone().multiplyScalar(d)));
- const seen=new Map(),bins=new Map(),v=new V(),wide=width>1;
+ // Flatten grid corners using the actual layer bounds, including the far
+ // corner of the last cell. Allocate edge flags only for occupied pages.
+ const box=new T.Box3().setFromArray(cells);
+ const {x:nx,y:ny}=box.getSize(new V()).divideScalar(d).round().addScalar(2);
+ const low=box.min.divideScalar(d).floor().sub(base);
+ const offset=low.x+nx*(low.y+ny*low.z);
+ const pages=[],bins=new Map(),v=new V(),wide=width>1;
  // Smoothly suppress near-horizontal occupancy on the bridge so the tree
  // canopies remain legible across the water and paving.
  const ground=park ? .28 : 1;
@@ -96,9 +109,10 @@ function layer(source,level,tint,bucket,{width=1,highlight,radius=Infinity,reach
      const a=x+(axis===0?0:axis===1?high:low);
      const b=y+(axis===1?0:axis===2?high:low);
      const c=z+(axis===2?0:axis===0?high:low);
-     const id=a*16777216+b*4096+c,mask=1<<axis,have=seen.get(id)||0;
-     if(have&mask)continue;
-     seen.set(id,have|mask);
+     const id=a+nx*(b+ny*c)-offset,mask=1<<axis;
+     const page=pages[Math.floor(id/512)]??=new Uint8Array(512);
+     if(page[id%512]&mask)continue;
+     page[id%512]|=mask;
      if(wide)tile.push(a,b,c,axis);
      else tile.push(a,b,c,a+(axis===0),b+(axis===1),c+(axis===2));
    }
@@ -110,7 +124,13 @@ function layer(source,level,tint,bucket,{width=1,highlight,radius=Infinity,reach
 
 export function buildGrid({points,meshes}){
  const path=points.map(p=>new V(...p));
- const [ground,city,trees,steel]=meshes.map(tris=>surface(tris,path));
+ const blocks=[];
+ for(let i=0;i<path.length;i+=12){
+   const samples=path.slice(i,i+12);
+   const {min,max}=new T.Box3().setFromPoints(samples);
+   blocks.push({samples,min,max});
+ }
+ const [ground,city,trees,steel]=meshes.map(tris=>surface(tris,path,blocks));
  // The closest layers use antialiased strips. Highlight distances (metres)
  // reflect the width of the street, the garden path and the tower shaft.
  return [

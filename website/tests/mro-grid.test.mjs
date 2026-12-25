@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Group, Vector3 } from "../js/vendor/three/three.module.min.js";
+import { BufferGeometry, Group, Mesh, Vector3 } from "../js/vendor/three/three.module.min.js";
 import { fromECEF, wgs84ToECEF } from "../js/uglid.js";
 import { rotation, StandGrid } from "../js/airport/grid.js";
 import { createOverlays } from "../js/airport/overlays.js";
@@ -62,6 +62,28 @@ test("Projected and cached hangar shells match independently rasterized surfaces
       const revisit=new StandGrid(level,bay.position);
       assert.equal(revisit.surface(steel,sim.control,sim.structures.get(steel)),shell);
     }
+  }
+});
+
+test("Translated indexed and plain meshes fill the same triangular patch at each level",()=>{
+  const patch=new Group();
+  patch.position.copy(bay.position);
+  for(let level=25;level<=29;level++) {
+    const grid=new StandGrid(level,patch.position);
+    const origin=grid.key(new Vector3()), x=1<<20, y=1<<10;
+    const expected=new Set();
+    // In grid units this triangle runs from (.5,.5) to (3.7,.5) and
+    // (.5,3.7), so the inside corners satisfy i+j <= 4.
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++) {
+      if(i+j<=4) expected.add(origin+i*x+j*y);
+    }
+    const start=grid.center(origin);
+    const points=[start,...[x,y].map(step=>start.clone().lerp(grid.center(origin+step),3.2))];
+    const geometry=new BufferGeometry().setFromPoints(points);
+    patch.clear().add(new Mesh(geometry));
+    assert.deepEqual(grid.aircraft(patch),expected);
+    geometry.setIndex([2,0,1]);
+    assert.deepEqual(grid.aircraft(patch),expected);
   }
 });
 

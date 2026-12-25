@@ -303,7 +303,7 @@ export function createDocks() {
       if(id==="W01") sensor.set(1.2,-.55,2.8);
       const carriage=mount(group,id+" carriage",p=>platform(fittings(p,0,0,wing),length,breadth,sign,wing,sensor));
       floorMesh(group,width,depth,tread);
-      const unit={id,group,sensor,size:new T.Vector3(width,1.75,depth),pose(y){group.position.y=y}};
+      const unit={id,group,sensor,pose(y){group.position.y=y}};
       if(wing) {
         const housing=mount(group,"Wing scanner",p=>scanner(fittings(p,0,0,true)));
         housing.position.set(sensor.x,0,sensor.z);

@@ -91,6 +91,22 @@ function tileAt(provider,z,u,v) {
   return {provider,z,x,y,key:provider.name+"/"+z+"/"+x+"/"+y};
 }
 
+// Panning changes the surface under each sample, but not the order in
+// which we prioritise screen positions. Keep just the current viewport.
+let samples;
+function sampleGrid(w,h,{x,y}) {
+  if (samples && samples.w===w && samples.h===h && samples.x===x && samples.y===y) return samples.points;
+  const cols = clamp(Math.ceil(w/82),6,32), rows = clamp(Math.ceil(h/82),5,22);
+  const points = [];
+  for (let i=0;i<=cols;i++) for (let j=0;j<=rows;j++) {
+    const px = w*i/cols, py = h*j/rows;
+    points.push({x:px,y:py,distance:Math.hypot(px-x,py-y)});
+  }
+  points.sort((a,b)=>a.distance-b.distance);
+  samples = {w,h,x,y,points};
+  return points;
+}
+
 // Determine coverage from the visible ellipsoid, not from the selected
 // point. This tracks rotation, off-centre framing and longitude wrap.
 export function plan(view,moving=false) {
@@ -110,29 +126,36 @@ export function plan(view,moving=false) {
   if (!opacity) return null;
 
   const points = [];
-  const cols = clamp(Math.ceil(w/82),6,32), rows = clamp(Math.ceil(h/82),5,22);
   function add(x,y) {
     const p = sample(x,y);
     if (!p) return;
     const uv = mercator(p.lat,p.lon);
-    if (!uv) return;
-    points.push({...uv,distance:Math.hypot(x-frame.x,y-frame.y)});
+    if (uv) points.push(uv);
   }
   add(frame.x,frame.y);
-  for (let i=0;i<=cols;i++) for (let j=0;j<=rows;j++) add(w*i/cols,h*j/rows);
+  for (const {x,y} of sampleGrid(w,h,frame)) add(x,y);
   if (!points.length) return null;
-  points.sort((a,b)=>a.distance-b.distance);
 
   // Bound the number of requests on wide screens and grazing views.
   const start = Math.min(max,Math.floor(raw+(moving ? -.60 : .15)));
+  const budget = moving ? 12 : 32;
   for (let z=start; ; z--) {
+    // At a fixed zoom, x*n+y is unique. Stop an over-budget level early
+    // and build provider keys only for the chosen level's distinct tiles.
+    const unique = new Map(), n = 2**z;
+    for (const point of points) {
+      const key = Math.floor(point.u*n)*n + Math.floor(point.v*n);
+      if (!unique.has(key)) unique.set(key,point);
+      if (unique.size>budget && z>5) break;
+    }
+    if (unique.size>budget && z>5) continue;
     const wanted = new Map();
     const available = providers.filter(p=>p===sentinel || z>=14);
-    for (const {u,v} of points) {
+    for (const {u,v} of unique.values()) {
       const tile = tileAt(available[0],z,u,v);
-      if (!wanted.has(tile.key)) wanted.set(tile.key,{...tile,u,v,sources:available});
+      wanted.set(tile.key,{...tile,u,v,sources:available});
     }
-    if (wanted.size<=(moving ? 12 : 32) || z<=5) return {wanted,opacity,z};
+    return {wanted,opacity,z};
   }
 }
 

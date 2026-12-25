@@ -116,19 +116,40 @@ test("City layers pack one wire cube per occupied cell and omit distant fine det
   }
 });
 
+test("Distant buildings keep distinct edge flags across grid pages",()=>{
+  // These two L26 cells would share a key with a fixed 4096-cell row stride.
+  const inverse=local.clone().invert();
+  const corner=new V().applyMatrix4(local).divideScalar(2).floor().multiplyScalar(2);
+  const points=[[1,1,1],[1,3,1-2*4096]].map(offset=>
+    new V(...offset).add(corner).applyMatrix4(inverse).toArray());
+  const city=new Float64Array(points.flatMap(([x,y,z])=>[x,y,z,x+.01,y,z,x,y+.01,z]));
+  const empty=()=>new Float64Array();
+  const layers=buildGrid({points,meshes:[empty(),city,empty(),empty()]});
+  const [{tiles}]=layers.find(([l])=>l.d===2 && l.width>1);
+  assert.deepEqual(tiles.map(t=>t.data.length/4),[12,12]);
+});
+
 test("Building, tree and tower strips follow the QTX-3 independently of the camera",()=>{
   const meshes=Array.from({length:4},()=>new Float64Array([0,0,0,.001,0,0,0,.001,0]));
   const scene=new T.Scene();
-  const cells=grid(scene,buildGrid({points:[[0,0,0]],meshes}));
+  let reads=0;
+  const renderer={
+    getDrawingBufferSize(out) { reads++; return out.set(1280,720) },
+    getPixelRatio() { return 1.5 }
+  };
+  const cells=grid(scene,buildGrid({points:[[0,0,0]],meshes}),renderer);
   const strips=scene.children.filter(o=>o.geometry.isInstancedBufferGeometry);
   assert.deepEqual(strips.map(o=>o.material.uniforms.sideLength.value),[2,.5,1]);
   const eye=new V(4,2,0),focus=new V(3,2,0);
   cells.adjust({eye,focus,range:1});
+  assert.equal(reads,1);
   for (const {geometry,material} of strips) {
     assert.equal(geometry.instanceCount,12);
     assert.equal(geometry.getAttribute("segment").count,12);
     assert.equal(geometry.index.count,6);
     const {drone,highlight,horizon}=material.uniforms;
+    assert.deepEqual(material.uniforms.screen.value.toArray(),[1280,720]);
+    assert.equal(material.uniforms.pixelRatio.value,1.5);
     assert.deepEqual(drone.value.toArray(),[3,2,0,1]);
     const [inner,outer]=highlight.value;
     assert.ok(inner>0 && inner<outer && outer<=horizon.value);

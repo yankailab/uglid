@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const globe = $("globe"), framing = $("framing"), heading = document.querySelector(".heading");
 const views = document.querySelector(".destinations");
 const modes = {};
-let active, last, cells = true;
+let active, last, pending, cells = true;
 const layer = createPlanetLayer($("hero-planet"),() => active?.invalidate());
 
 const handleEscape = setupPage("Imagery & credits","credits");
@@ -45,7 +45,7 @@ async function openView() {
     const create = iss ? (await import("./iss.js")).createTracker
                        : (await import("./globe.js")).createGlobe;
     if (iss!==(location.hash==="#iss")) return;
-    modes[mode] ??= create(details,motion,layer);
+    modes[mode] ??= create(details,motion,layer,schedule);
   }
   globe.dataset.mode = mode;
   $("map").hidden = iss;
@@ -84,6 +84,7 @@ $("layers").onclick = () => {
   cells = !cells;
   $("layers").setAttribute("aria-pressed",cells);
   label($("layers"),cells?"Hide all cells":"Show all cells");
+  schedule();
 };
 $("full").onclick = toggleFullScreen;
 document.addEventListener("keydown",event=>{
@@ -98,15 +99,22 @@ document.addEventListener("keydown",event=>{
   event.preventDefault();
 });
 
-function loop(time) {
-  const dt = last ? time-last : 0;
-  last = time;
-  if (!document.hidden) active.tick(dt,cells);
-  requestAnimationFrame(loop);
+// A paused globe needs no polling. Input, tile fades and model loads wake
+// the active view, with at most one outstanding callback across both modes.
+function schedule() {
+  if (pending===undefined && !document.hidden) pending = requestAnimationFrame(loop);
 }
+function loop(time) {
+  pending = undefined;
+  const dt = last ? time-last : 0;
+  if (!document.hidden && active.tick(dt,cells)) schedule();
+  last = pending===undefined ? 0 : time;
+}
+document.addEventListener("visibilitychange",schedule);
+$("panel").addEventListener("close",schedule);
 watchStars($("stars"));
 const observer = new ResizeObserver(resize);
 for (const element of [globe,framing,heading,views]) observer.observe(element);
 // A paused view needs a redraw when its canvas labels switch from the fallback.
 if (document.fonts?.status==="loading") document.fonts.ready.then(resize);
-requestAnimationFrame(loop);
+schedule();

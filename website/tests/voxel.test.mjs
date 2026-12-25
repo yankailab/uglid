@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Box3, Triangle, Vector3 } from "../js/vendor/three/three.module.min.js";
 import { cellHierarchy, cellSize, fromECEF, wgs84ToECEF } from "../js/uglid.js";
-import { voxelize } from "../js/landscape/voxel.js";
+import { voxelize } from "../js/voxel.js";
 
 function centres(xyz) {
   assert.ok(xyz instanceof Float64Array);

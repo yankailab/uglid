@@ -154,7 +154,7 @@ export function createOrbitTrack() {
   };
 }
 
-export function drawPath(ctx,view,points,mini=false) {
+function drawPath(ctx,view,points,mini=false) {
   const {w,h,direction,center,right,up,scale} = view;
   const middle = (points.length-1)/2;
   const alpha = ctx.globalAlpha;
@@ -195,18 +195,18 @@ export function drawPath(ctx,view,points,mini=false) {
 // The highlighted cubes are ECEF-aligned even as the spacecraft turns.
 // Stroke each edge just once; more transparent strokes at high speed keep
 // individual panels visible as the station crosses hundreds of cells/s.
-export function drawCells(ctx,view,cells,highlight=false,width=1.75) {
+function drawCells(ctx,view,cells) {
   const {right,up,scale,level} = view;
   const side = cellSize(level);
   const corners = Array.from({length:8},(_,i)=>{
     const v = new V(i&4?1:-1,i&2?1:-1,i&1?1:-1).multiplyScalar(side/2);
     return {x:scale*v.dot(right),y:-scale*v.dot(up)};
   });
-  const strength = ctx.globalAlpha*(highlight ? 1 : 1-.69*smoothstep(level,17,23));
+  const strength = ctx.globalAlpha*(1-.69*smoothstep(level,17,23));
   ctx.save();
-  ctx.strokeStyle = highlight?"#ffd15d":"#68e5ff";
-  ctx.lineWidth = highlight?1.15:width;
-  ctx.fillStyle = highlight?"#ffb43c":"#008bc8";
+  ctx.strokeStyle = "#68e5ff";
+  ctx.lineWidth = level<16 ? 1.75 : 1.1;
+  ctx.fillStyle = "#008bc8";
   ctx.globalAlpha = .13*strength;
   const lines = new Path2D();
   const faces = [[0,1,3,2],[0,4,5,1],[0,2,6,4]];
@@ -284,7 +284,7 @@ function setStationCamera(camera,view,display,icon) {
 }
 
 // Draw the planet first, then the ISS above the terrain.
-export function createStationScene(renderer,invalidate,onError) {
+function createStationScene(renderer,invalidate,onError) {
   const camera = new T.OrthographicCamera(), planet = new T.Scene(), station = new T.Scene();
   const light = new T.DirectionalLight(0xfff7e8,2.4);
   station.add(new T.AmbientLight(0xdbeaff,1.75),light);
@@ -305,25 +305,25 @@ export function createStationScene(renderer,invalidate,onError) {
     onError?.();
   });
 
-  function prepare(view,display,icon,depth,reveal=1) {
+  function prepare(view,display,icon,depth) {
     setStationCamera(camera,view,display,icon);
-    shade.material.opacity = reveal*(1-smoothstep(depth,16,21));
+    shade.material.opacity = 1-smoothstep(depth,16,21);
     shade.visible = shade.material.opacity>0;
     shade.scale.setScalar(234*display.factor);
   }
-  function render(display,reveal=1) {
+  function render(display) {
     if (!model) return;
     model.quaternion.copy(display.pose);
-    model.scale.setScalar(display.factor*reveal);
+    model.scale.setScalar(display.factor);
     light.position.set(.91,.19,1.2).applyQuaternion(display.pose);
     renderer.render(station,camera);
   }
   return scene;
 }
 
-export function maskStation(ctx,icon,span,radius=.63) {
+function maskStation(ctx,icon,span) {
   ctx.save();
-  const mask = ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,radius*span);
+  const mask = ctx.createRadialGradient(icon.x,icon.y,0,icon.x,icon.y,.63*span);
   mask.addColorStop(.48,"#000");
   mask.addColorStop(1,"transparent");
   ctx.globalCompositeOperation = "destination-out";
@@ -332,7 +332,7 @@ export function maskStation(ctx,icon,span,radius=.63) {
   ctx.restore();
 }
 
-export function drawStationPin(ctx,pin,icon,span,loaded) {
+function drawStationPin(ctx,pin,icon,span,loaded) {
   if (loaded && Math.hypot(pin.x-icon.x,pin.y-icon.y)<=.25*span) return;
   ctx.beginPath();
   ctx.arc(pin.x,pin.y,3.25,0,2*Math.PI);
@@ -407,7 +407,7 @@ export function createFlightScene(layer,invalidate) {
     if (showCells) {
       const side = cellSize(level);
       const shown = occupied ? getCells() : [xyz.map(x=>(Math.floor(x/side)+.5)*side)];
-      drawCells(ctx,view,shown,false,level<16?1.75:1.1);
+      drawCells(ctx,view,shown);
     }
     drawStationPin(ctx,pin,icon,span,!!occupied);
     ctx.restore();

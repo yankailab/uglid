@@ -63,6 +63,20 @@ test("Wide views cover both sides of the date line with bounded requests", () =>
   }
 });
 
+test("Tile sampling follows a repositioned focus and a resized viewport",()=>{
+  function tiles(w,h,x,y) {
+    const {wanted} = plan({...view,w,h,frame:{...frame,x,y},center:{x:640,y:400}},true);
+    return [...wanted.values()].map(t=>[t.x,t.y]);
+  }
+  const first = tiles(1440,820,935,388);
+  const shifted = tiles(1440,820,430,555);
+  // The same six tiles remain in view. Their priority changes across the equator.
+  assert.deepEqual(shifted.slice(0,3),[[2047,2048],[2048,2048],[2047,2047]]);
+  assert.deepEqual(new Set(shifted),new Set(first));
+  assert.equal(tiles(940,720,430,555).length,4);
+  assert.deepEqual(tiles(1440,820,935,388),first);
+});
+
 test("No network tiles at globe scale or beyond the imagery resolution", () => {
   assert.equal(plan({...view,planetRadius:310}),null);
   assert.equal(plan({...view,planetRadius:1e14}),null);

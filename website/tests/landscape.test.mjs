@@ -5,8 +5,25 @@ import { places } from "../js/landscape/places.js";
 import { decodeTerrain, terrainPatch } from "../js/landscape/terrain.js";
 import { makeMesh, localFrame } from "../js/landscape/mesh.js";
 import { landmarkCells, wireMesh } from "../js/landscape/render.js";
-import { voxelize } from "../js/landscape/voxel.js";
+import { voxelize } from "../js/voxel.js";
 import { fromECEF, wgs84ToECEF, cellSize } from "../js/uglid.js";
+
+test("Growing a landmark mesh keeps positions and shaded colors aligned",()=>{
+  const site=places[0],world=localFrame(site),count=8200;
+  const {positions,colors}=makeMesh(site,({tri})=>{
+    for (let i=0;i<count;i++) {
+      tri([0,0,i],[1,0,i],[0,1,i],i%2 ? "#ff0000" : "#0000ff");
+    }
+  });
+  assert.equal(positions.length,count*9);
+  assert.equal(colors.length,count*12);
+  for (const i of [0,8191,8192,count-1]) {
+    const xyz=[...world([0,0,i]),...world([1,0,i]),...world([0,1,i])];
+    assert.deepEqual(Array.from(positions.subarray(i*9,i*9+9)),xyz);
+    const rgba=i%2 ? [252,0,0,255] : [0,0,252,255];
+    assert.deepEqual(Array.from(colors.subarray(i*12,i*12+12)),[...rgba,...rgba,...rgba]);
+  }
+});
 
 test("Landscape layers share edges and preserve all twelve selected edges",()=>{
   const highlight=[255,211,82,255], normal=[55,226,255,96];

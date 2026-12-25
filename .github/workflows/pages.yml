@@ -64,13 +64,23 @@ jobs:
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git commit -m "Publish website from $GITHUB_SHA"
             git push origin HEAD:refs/heads/gh-pages
+            # Give Pages a moment to register a branch-triggered build.
+            sleep 3
           fi
 
-          # GITHUB_TOKEN pushes do not automatically trigger branch-based Pages.
+          # Reuse a matching build. An unconditional POST can cancel the one
+          # already deploying this commit. Token pushes may still need a POST.
           target=$(git rev-parse HEAD)
           builds="repos/$GITHUB_REPOSITORY/pages/builds"
-          previous=$(gh api "$builds/latest" --jq .url)
-          gh api --method POST "$builds" --silent
+          current=$(gh api "$builds/latest")
+          previous=""
+          if ! jq -e --arg sha "$target" --arg event "$GITHUB_EVENT_NAME" '
+            .commit == $sha and (.status == "queued" or .status == "building" or
+              (.status == "built" and $event != "workflow_dispatch"))
+          ' <<<"$current" >/dev/null; then
+            previous=$(jq -r .url <<<"$current")
+            gh api --method POST "$builds" --silent
+          fi
 
           for attempt in {1..60}; do
             result=$(gh api "$builds/latest")

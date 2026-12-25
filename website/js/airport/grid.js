@@ -1,7 +1,8 @@
 // A local window into the Draft 1.3 ECEF grid. Local X is east, Y is up,
 // Z is south. The stand anchor is illustrative, not a surveyed position.
-import { Box3, Matrix4, Triangle, Vector3 } from "../vendor/three/three.module.min.js";
+import { Matrix4, Vector3 } from "../vendor/three/three.module.min.js";
 import { cellSize, fromECEF, wgs84ToECEF } from "../uglid.js";
+import { voxelize } from "../voxel.js";
 
 const lat=22.308, lon=113.918, rad=Math.PI/180;
 const origin=new Vector3(...wgs84ToECEF(lat,lon,8));
@@ -194,32 +195,26 @@ export class StandGrid {
     return result;
   }
 
-  // Index the actual aircraft skin once. A triangle with any extent
-  // across several cells is tested against each candidate cube.
+  // Share the surface rasterizer with the city and landscape. Keeping metre
+  // coordinates relative to a local cell corner avoids rounding ECEF offsets.
   aircraft(group) {
-    const occupied=new Set(), tri=new Triangle(), cell=new Box3(), bounds=new Box3();
-    const vertexPosition=new Vector3(), vertices=[];
     group.updateWorldMatrix(true,true);
+    const occupied=new Set(), point=new Vector3();
+    const offset=this.shift.clone().multiplyScalar(this.size);
     group.traverseVisible(mesh=>{
       if(!mesh.isMesh) return;
       const {attributes:{position},index:indices}=mesh.geometry;
-      for(let i=0;i<position.count;i++) {
-        vertexPosition.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).sub(this.translation);
-        this.project(vertexPosition,vertices[i]??=new Vector3());
+      const n=indices?.count??position.count;
+      // One mesh at a time bounds temporary storage even for the full hall.
+      const triangles=new Float64Array(n*3);
+      for(let i=0;i<n;i++) {
+        point.fromBufferAttribute(position,indices?indices.getX(i):i).applyMatrix4(mesh.matrixWorld).sub(this.translation);
+        point.applyMatrix4(rotation).add(offset).toArray(triangles,3*i);
       }
-      const vertex=i=>vertices[indices?indices.getX(i):i];
-      for(let t=0;t<(indices?.count??position.count);t+=3) {
-        tri.set(vertex(t),vertex(t+1),vertex(t+2));
-        bounds.makeEmpty().expandByPoint(tri.a).expandByPoint(tri.b).expandByPoint(tri.c);
-        const {min,max}=bounds;
-        min.floor(); max.floor();
-        for(let i=min.x;i<=max.x;i++) for(let j=min.y;j<=max.y;j++) for(let k=min.z;k<=max.z;k++) {
-          const key=index(i,j,k);
-          if(occupied.has(key)) continue;
-          cell.min.set(i,j,k);
-          cell.max.set(i+1,j+1,k+1);
-          if(cell.intersectsTriangle(tri)) occupied.add(key);
-        }
+      const cells=voxelize(triangles,this.level);
+      for(let i=0;i<cells.length;i+=3) {
+        point.fromArray(cells,i).divideScalar(this.size).floor();
+        occupied.add(index(point.x,point.y,point.z));
       }
     });
     return occupied;

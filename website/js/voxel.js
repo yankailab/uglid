@@ -1,8 +1,9 @@
-import { cellSize } from "../uglid.js";
+import { cellSize } from "./uglid.js";
 
 const halfRange = cellSize(0) / 2;
 
-// Triangle soup in metres, already transformed to Earth-fixed coordinates.
+// Shared by the city, MRO and landscape. Input triangles are in metres,
+// on Earth-fixed axes with the origin at a grid corner for the given level.
 // Return flat xyz centres of the UGLID cells intersecting the mesh surface.
 // Optional spherical focus retains cells touching it, even at their corners.
 export function voxelize(positions, level, {center, radius = Infinity} = {}) {

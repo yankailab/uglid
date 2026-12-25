@@ -6,7 +6,7 @@ const steel=0x60798e, navy=0x123854, cyan=0x008bc8, zinc=0xa1b6c6;
 const white=0xd9e6eb, graphite=0x1a2d40, safety=0xffb717;
 const sides=[-1,1];
 
-// Both the guided flight and the free camera enter through the west end.
+// The west end opens onto the apron.
 // The other walls and roof remain available for cutaways.
 export function openHall(parent) {
   const hall=createHall();
@@ -15,7 +15,7 @@ export function openHall(parent) {
   const facade=new T.Group();
   facade.name="Open sliding doors and exterior skin";
   parent.add(interior,facade);
-  const shell=mount(facade,"Journey • Hangar shell",({box,tube})=>{
+  const shell=mount(facade,"Hangar 02 • Shell",({box,tube})=>{
     box(-55.38,26.85,0,1.6,6.4,97,navy);
     box(-56.32,29.89,0,.42,.22,97.1,white);
     box(-56.33,24.04,0,.3,.36,97.1,cyan);
@@ -52,18 +52,18 @@ export function openHall(parent) {
     }
   });
   shell.castShadow=false;
-  const fittings=mount(facade,"Journey • Roof fittings",({box})=>{
-    for(const s of sides) {
-      for(let x=-49.5;x<55;x+=11) {
+  const fittings=mount(facade,"Hangar 02 • Roof fittings",({box})=>{
+    for(let x=-49.5;x<55;x+=11) {
+      for(const s of sides) {
         box(x,30.14,s*23,3.8,.19,39,0x64849b);
         box(x,30.45,s*42,2.5,.8,3.83,white);
         for(const t of sides) box(x,30.87,s*42+t*.92,1.65,.07,1.6,graphite);
-        box(x,30.15,0,.16,.22,96,white);
       }
+      box(x,30.15,0,.16,.22,96,white);
     }
   });
   fittings.castShadow=false;
-  mount(facade,"Journey • Bay lights",({box})=>{
+  mount(facade,"Hangar 02 • Bay lights",({box})=>{
     for(let z=-35;z<=35;z+=7) box(-56.42,23.21,z,.49,.095,2.8,0xe1faff);
     for(const z of [-47,47]) box(-56.3,30.28,z,.34,.58,.34,0xff6e25);
   },new T.MeshBasicMaterial({vertexColors:true}));

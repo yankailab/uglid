@@ -45,12 +45,12 @@ export async function prepareCity(){
 const corners=new T.Float32BufferAttribute([0,-1,0, 1,-1,0, 0,1,0, 1,1,0],3);
 const indices=new T.Uint16BufferAttribute([0,2,1, 2,3,1],1);
 
-function displayLayer(scene,{tiles,transform,d,tint,width,ground,highlight},drone){
+function displayLayer(scene,{tiles,transform,d,tint,width,ground,highlight},shared){
  const matrix=new T.Matrix4().fromArray(transform);
  const wide=width>1;
  const uniforms={ground:{value:ground},tint:{value:new T.Color(tint).convertLinearToSRGB()},
-   weight:{value:.45},horizon:{value:0},sideLength:{value:d},screen:{value:new T.Vector2()},
-   pixelRatio:{value:1},width:{value:width},fadeIn:{value:0},drone:{value:drone},highlight:{value:highlight}};
+   weight:{value:.45},horizon:{value:0},sideLength:{value:d},
+   width:{value:width},fadeIn:{value:0},highlight:{value:highlight},...shared};
  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,
    vertexShader:`uniform float weight,horizon,sideLength,width,fadeIn,ground;
    varying float a,edge,stroke;
@@ -118,10 +118,6 @@ function displayLayer(scene,{tiles,transform,d,tint,width,ground,highlight},dron
    geo.boundingSphere=new T.Sphere(new T.Vector3(...bounds.center),bounds.radius);
    const lines=wide?new T.Mesh(geo,material):new T.LineSegments(geo,material);
    lines.renderOrder=1;lines.matrixAutoUpdate=false;lines.matrix.copy(matrix);lines.matrixWorldNeedsUpdate=true;
-   if(wide)lines.onBeforeRender=renderer=>{
-     renderer.getDrawingBufferSize(uniforms.screen.value);
-     uniforms.pixelRatio.value=renderer.getPixelRatio();
-   };
    batches.push({lines,bounds:geo.boundingSphere.clone().applyMatrix4(matrix)});
    scene.add(lines);
  }
@@ -134,14 +130,17 @@ function displayLayer(scene,{tiles,transform,d,tint,width,ground,highlight},dron
  };
 }
 
-export function grid(scene,layers){
- const drone=new T.Vector4();
+export function grid(scene,layers,renderer){
+ // The viewport and flight position are identical across all visible tiles.
+ const shared={drone:{value:new T.Vector4()},screen:{value:new T.Vector2()},pixelRatio:{value:1}};
  const update=layers.map(([layer,weight,horizon,inner,scale=0])=>{
-   const set=displayLayer(scene,layer,drone);
+   const set=displayLayer(scene,layer,shared);
    return (eye,range)=>set(eye,weight,horizon+range*scale,inner);
  });
  return {adjust({eye,range,focus}){
-   drone.set(focus.x,focus.y,focus.z,1-ease(range,4,16));
+   renderer.getDrawingBufferSize(shared.screen.value);
+   shared.pixelRatio.value=renderer.getPixelRatio();
+   shared.drone.value.set(focus.x,focus.y,focus.z,1-ease(range,4,16));
    for(const set of update)set(eye,range);
  }};
 }

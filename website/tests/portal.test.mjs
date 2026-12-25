@@ -26,7 +26,8 @@ test("Fresh and incremental builds exclude retired pages, scripts, styles, fonts
     "assets/journey/relief.bin",
     "airport.html","hangar.html","explorer.html","hero.html",
     "assets/fonts/geist-sans.woff2","assets/fonts/Geist-OFL.txt",
-    "js/airport.js","js/hangar.js","js/hero.js","js/home.js","css/airport.css","css/portal.css","css/explorer.css",
+    "js/airport.js","js/hangar.js","js/hero.js","js/home.js","js/landscape/voxel.js",
+    "css/airport.css","css/portal.css","css/explorer.css",
     "assets/images/mark.svg","assets/logo/UGLID-logo-white.png","assets/logo/favicon.png",
     "assets/logo/stacked/UGLID-stacked-black.svg","assets/logo/favicon-sizes/favicon-192x192.png",
   ];

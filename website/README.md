@@ -107,9 +107,11 @@ All four pages share the [theme](css/site.css) and [navigation and dialogs](js/u
 
 The [assets](assets/) directory holds the font, imagery, QTX-3 and ISS models and terrain data. Third-party libraries and their licenses live in [js/vendor/](js/vendor/). The [tests](tests/) check the application and verify that the four pages reach every first-party script and stylesheet, including dynamically loaded modules.
 
+The city, aircraft and landscape use the same [triangle-to-cell calculation](js/voxel.js). It tests the mesh surface against grid cells and returns each occupied cell once. The city and landscape supply Earth-fixed coordinates. The MRO scene measures offsets from a nearby grid corner on the same axes to preserve precision.
+
 ## Automatic publishing
 
-[Publish website](../.github/workflows/pages.yml) runs on every push to `main`. It runs the website tests, builds the site in a clean directory and commits changed output to `gh-pages`. GitHub Pages serves the root of that branch. The workflow requests a Pages build and waits for GitHub to confirm the published commit.
+[Publish website](../.github/workflows/pages.yml) runs on every push to `main`. It runs the website tests, builds the site in a clean directory and commits changed output to `gh-pages`. GitHub Pages serves the root of that branch. The workflow uses an existing Pages build for the same commit when available, requests one when needed and waits for GitHub to confirm publication.
 
 To retry a deployment, open [Publish website in Actions](https://github.com/yankailab/uglid/actions/workflows/pages.yml), choose **Run workflow** and select `main`. The workflow uses GitHub’s built-in token with write access to repository contents and Pages.
 
