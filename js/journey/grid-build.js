@@ -141,8 +141,8 @@ export function buildGrid({points,meshes}){
    [layer(city,24,0x2fc7eb,78,{reach:150}),.37,150,62],
    [layer(city,25,0x31c8f5,32,{reach:62}),.44,62,34],
    [layer(city,26,0x5adbff,21,{reach:34,width:1.28,highlight:[20,34]}),.59,34,0],
-   [layer(trees,27,0x41d0f6,21,{reach:28,park:true}),.30,28,10],
-   [layer(trees,28,0x6ce6ff,10,{reach:10,park:true,width:1.1,highlight:[3,10]}),.37,10,0],
+   [layer(trees,27,0x41d0f6,21,{reach:28,park:true}),.30,28,13],
+   [layer(trees,28,0x6ce6ff,10,{reach:13,park:true,width:1.1,highlight:[4,10]}),.37,13,0],
    [layer(steel,25,0x2bc3eb,40),.26,340,40],
    [layer(steel,26,0x35ccf4,21,{reach:40}),.33,40,17],
    [layer(steel,27,0x60dcff,12,{reach:17,width:1.16,highlight:[2.5,10]}),.43,17,0]

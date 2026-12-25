@@ -29,6 +29,25 @@ function route(t){
  point.y=mix(point.y,hoverHeight,ease(t,64.5,cityEnd));
  return point;
 }
+
+// Walk the same spline as the drone, sampling by distance so the highlighted
+// stretch stays the same length through speed changes and the vertical turn.
+// Each point stores local XYZ and cumulative metres, capped at the final hover.
+export function sampleAhead(t,points){
+ const stride=5;
+ let a=route(t),b=a,from=0,to=0;
+ for(let i=0;i<points.length;i++){
+   const target=i*stride;
+   while(to<target && t<cityEnd){
+     t=Math.min(t+.12,cityEnd);
+     a=b;b=route(t);
+     from=to;to+=a.distanceTo(b);
+   }
+   const u=to>from?Math.min(1,(target-from)/(to-from)):0;
+   points[i].set(mix(a.x,b.x,u),mix(a.y,b.y,u),mix(a.z,b.z,u),Math.min(target,to));
+ }
+}
+
 function headingAt(t){
  // Keep the last approach bearing when the horizontal tangent vanishes.
  const key=Math.min(t,57.8);
